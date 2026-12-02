@@ -2,7 +2,8 @@
 requires = [
     "setuptools>=42",
     "wheel",
-    "cython",
+    # setup.py uses legacy_implicit_noexcept, a Cython 3 transition option
+    "cython>=3.0,<4",
     "numpy",
     "scipy"
 ]

@@ -5,6 +5,27 @@ import numpy as np
 from setuptools import setup, Extension
 
 
+def get_openmp_flags():
+    """
+    Compiler and linker flags for OpenMP.
+
+    Apple clang does not support -fopenmp. On macOS OpenMP is used only if the
+    libomp runtime is found (QMEQ_LIBOMP_PREFIX or Homebrew), otherwise QmeQ
+    is built without OpenMP and the parallel loops run serially.
+    """
+    if os.name != 'posix':
+        return ['/openmp'], ['/openmp']
+    if sys.platform != 'darwin':
+        return ['-fopenmp'], ['-fopenmp']
+    for prefix in [os.environ.get('QMEQ_LIBOMP_PREFIX', ''),
+                   '/opt/homebrew/opt/libomp', '/usr/local/opt/libomp']:
+        if prefix and os.path.isfile(os.path.join(prefix, 'include', 'omp.h')):
+            lib = os.path.join(prefix, 'lib')
+            return (['-Xpreprocessor', '-fopenmp', '-I' + os.path.join(prefix, 'include')],
+                    ['-L' + lib, '-lomp', '-Wl,-rpath,' + lib])
+    return [], []
+
+
 def get_ext_modules():
     """"
     Generate C extensions
@@ -41,7 +62,14 @@ def get_ext_modules():
         use_cython = True
         sys.argv.remove('--cython')
     else:
-        use_cython = False
+        # Regenerate the *.c files whenever Cython is available (it is a build
+        # requirement), since shipped *.c files only compile against the NumPy
+        # version they were generated with
+        try:
+            import Cython  # noqa: F401
+            use_cython = True
+        except ImportError:
+            use_cython = False
 
     if c_files_exist and not use_cython:
         cythonize = None
@@ -53,7 +81,7 @@ def get_ext_modules():
         # print('using cythonize to generate C files')
 
     ext = []
-    openmp_flag = '-fopenmp' if os.name == 'posix' else '/openmp'
+    compile_args, link_args = get_openmp_flags()
     for file_no_ext in file_list:
         file_base = file_no_ext[:-2]
         file_name = file_base + file_ext
@@ -62,12 +90,15 @@ def get_ext_modules():
             Extension(
                 module_name,
                 [file_name],
-                extra_compile_args=[openmp_flag],
-                extra_link_args=[openmp_flag],
+                extra_compile_args=compile_args,
+                extra_link_args=link_args,
             )
         )
 
-    cext = ext if cythonize is None else cythonize(ext)
+    # Keep the Cython 0.29 behavior of cdef functions under Cython 3, otherwise
+    # exception checks make the nogil loops acquire the GIL
+    cext = ext if cythonize is None else cythonize(
+        ext, compiler_directives={'legacy_implicit_noexcept': True})
     return cext
 
 

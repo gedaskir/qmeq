@@ -34,7 +34,7 @@ from ...specfunc.c_specfunc cimport pi
 from ...specfunc.c_specfunc cimport cabs
 from ...specfunc.c_specfunc cimport diag_matrix_multiply
 
-cimport openmp
+from ...wrappers cimport c_openmp as openmp
 cimport numpy as np
 cimport cython
 
