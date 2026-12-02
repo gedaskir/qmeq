@@ -4,7 +4,8 @@ requires = [
     "wheel",
     # setup.py uses legacy_implicit_noexcept, a Cython 3 transition option
     "cython>=3.0,<4",
-    "numpy",
+    # Extensions built against NumPy 2 also run with NumPy 1.x
+    "numpy>=2.0",
     "scipy"
 ]
 build-backend = "setuptools.build_meta"
