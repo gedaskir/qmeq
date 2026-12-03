@@ -3,3 +3,6 @@ include *.md
 
 # Include docs
 recursive-include docs *
+
+# Include Cython sources
+recursive-include qmeq *.pyx *.pxd
