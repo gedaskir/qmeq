@@ -56,3 +56,34 @@ jobs:
           tag: ${{ github.ref }}
           overwrite: true
           file_glob: true
+
+  # The wheels are built with Apple clang, so check that building from
+  # source with GCC also works on macOS
+  test_gcc_macos:
+    name: Test build with GCC on macOS
+    runs-on: macos-15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Build and install with GCC
+        run: python -m pip install -v .
+        env:
+          CC: gcc-15
+
+      - name: Check that the OpenMP runtime of GCC is used
+        working-directory: ${{ runner.temp }}
+        run: |
+          RTD=$(python -c "import qmeq.approach.base.c_RTD as m; print(m.__file__)")
+          otool -L "$RTD"
+          otool -L "$RTD" | grep -q libgomp
+
+      - name: Run tests
+        working-directory: ${{ runner.temp }}
+        run: |
+          python -m pip install pytest
+          python -m pytest --pyargs qmeq
