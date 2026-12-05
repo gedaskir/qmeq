@@ -5,8 +5,9 @@
 ### Fixed
 
 - Installation with current setuptools, Cython 3, NumPy 2 and SciPy (issue #6)
-- Build with compilers without OpenMP support, such as Apple clang. On macOS
-  OpenMP is used if libomp is found (`QMEQ_LIBOMP_PREFIX` or Homebrew)
+- Build with Apple clang on macOS, using libomp from Homebrew or
+  `QMEQ_LIBOMP_PREFIX`. OpenMP is required, and the build stops with a clear
+  message if the C compiler does not support it
 
 ### Changed
 
