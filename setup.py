@@ -26,13 +26,22 @@ def get_openmp_flags():
     return [], []
 
 
+def cython_major_version():
+    """Major version of the installed Cython, or 0 if Cython is not installed."""
+    try:
+        from Cython import __version__
+    except ImportError:
+        return 0
+    return int(__version__.split('.')[0])
+
+
 def get_ext_modules():
     """"
     Generate C extensions
 
-    1. By default already Cython generated *.c files are used.
-    2. If *.c files are not present Cython generates them.
-    3. If the option '--cython' is specified Cython generates new *.c files.
+    1. If Cython 3 or newer is installed, it generates the *.c files.
+    2. Otherwise already Cython generated *.c files are used.
+    3. If the option '--cython' is specified, Cython 3 or newer is required.
     """
 
     # Check if *.c files are already there
@@ -57,25 +66,28 @@ def get_ext_modules():
                  'qmeq/wrappers/c_mytypes.c',]
     c_files_exist = all([os.path.isfile(f) for f in file_list])
 
+    # The NumPy 2 Cython headers require Cython 3, so older versions of Cython
+    # cannot generate the *.c files
+    cython_3 = cython_major_version() >= 3
+
     # Check if --cython option is specified
     if '--cython' in sys.argv:
         use_cython = True
         sys.argv.remove('--cython')
     else:
-        # Regenerate the *.c files whenever Cython is available (it is a build
+        # Regenerate the *.c files whenever Cython 3 is available (it is a build
         # requirement), since shipped *.c files only compile against the NumPy
         # version they were generated with
-        try:
-            import Cython  # noqa: F401
-            use_cython = True
-        except ImportError:
-            use_cython = False
+        use_cython = cython_3
 
     if c_files_exist and not use_cython:
         cythonize = None
         file_ext = '.c'
         # print('using already Cython generated C files')
     else:
+        if not cython_3:
+            sys.exit('error: Cython 3 or newer is needed to generate the C '
+                     'files of QmeQ')
         from Cython.Build import cythonize
         file_ext = '.pyx'
         # print('using cythonize to generate C files')
