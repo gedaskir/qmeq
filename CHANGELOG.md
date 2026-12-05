@@ -11,7 +11,8 @@
 
 ### Changed
 
-- Wheels are built for Python 3.9 to 3.15 on Linux, macOS and Windows
+- Wheels are built for Python 3.9 to 3.15 on Linux, Windows, and macOS 15 and
+  newer
 
 ## [1.1] - 2021-06-04
 
