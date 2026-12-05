@@ -72,13 +72,15 @@ jobs:
         with:
           python-version: '3.13'
 
-      # This Python is a universal2 build, but GCC builds only for the
-      # architecture of the runner
+      # This Python is a universal2 build for macOS 10.13. GCC builds only for
+      # the architecture of the runner, and its libraries need macOS 11 or
+      # newer, so build for arm64 and macOS 15 like the wheels
       - name: Build and install with GCC
         run: python -m pip install -v .
         env:
           CC: gcc-15
           ARCHFLAGS: -arch arm64
+          MACOSX_DEPLOYMENT_TARGET: '15.0'
 
       - name: Check that the OpenMP runtime of GCC is used
         working-directory: ${{ runner.temp }}
