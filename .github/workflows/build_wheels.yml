@@ -72,10 +72,13 @@ jobs:
         with:
           python-version: '3.13'
 
+      # This Python is a universal2 build, but GCC builds only for the
+      # architecture of the runner
       - name: Build and install with GCC
         run: python -m pip install -v .
         env:
           CC: gcc-15
+          ARCHFLAGS: -arch arm64
 
       - name: Check that the OpenMP runtime of GCC is used
         working-directory: ${{ runner.temp }}
