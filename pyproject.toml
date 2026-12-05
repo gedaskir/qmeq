@@ -1,6 +1,7 @@
 [build-system]
 requires = [
-    "setuptools>=42",
+    # setup.py imports CompileError and LinkError from setuptools.errors
+    "setuptools>=59",
     "wheel",
     # setup.py uses legacy_implicit_noexcept, a Cython 3 transition option
     "cython>=3.0,<4",

@@ -2,6 +2,8 @@ name: Build
 
 on:
   push:
+    branches:
+      - master
     tags:
       - '*'
   pull_request:
@@ -13,8 +15,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macos-15-intel builds x86_64 and macos-26 arm64 wheels
-        os: [ubuntu-24.04, ubuntu-24.04-arm, windows-2022, macos-15-intel, macos-26]
+        # macos-15-intel builds x86_64 and macos-15 arm64 wheels
+        os: [ubuntu-24.04, ubuntu-24.04-arm, windows-2022, macos-15-intel, macos-15]
 
     steps:
       - uses: actions/checkout@v4
@@ -23,21 +25,14 @@ jobs:
         with:
           python-version: '3.12'
 
-      # Apple clang has no OpenMP runtime. libomp from conda-forge is built
-      # for macOS 11, so the wheels run on macOS 11 and newer.
+      # Apple clang has no OpenMP runtime, so install libomp, which setup.py
+      # finds in the Homebrew prefix. Homebrew builds libomp for the macOS
+      # version of the runner, so the wheels need macOS 15 or newer.
       - name: Install libomp (macOS)
         if: runner.os == 'macOS'
-        uses: mamba-org/setup-micromamba@v2
-        with:
-          environment-name: openmp
-          create-args: llvm-openmp
-          init-shell: none
-
-      - name: Configure libomp (macOS)
-        if: runner.os == 'macOS'
         run: |
-          echo "QMEQ_LIBOMP_PREFIX=$MAMBA_ROOT_PREFIX/envs/openmp" >> "$GITHUB_ENV"
-          echo "MACOSX_DEPLOYMENT_TARGET=11.0" >> "$GITHUB_ENV"
+          brew install libomp
+          echo "MACOSX_DEPLOYMENT_TARGET=15.0" >> "$GITHUB_ENV"
 
       - name: Build wheels
         run: |
@@ -63,3 +58,39 @@ jobs:
           tag: ${{ github.ref }}
           overwrite: true
           file_glob: true
+
+  # The wheels are built with Apple clang, so check that building from
+  # source with GCC also works on macOS
+  test_gcc_macos:
+    name: Test build with GCC on macOS
+    runs-on: macos-15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      # This Python is a universal2 build for macOS 10.13. GCC builds only for
+      # the architecture of the runner, and its libraries need macOS 11 or
+      # newer, so build for arm64 and macOS 15 like the wheels
+      - name: Build and install with GCC
+        run: python -m pip install -v .
+        env:
+          CC: gcc-15
+          ARCHFLAGS: -arch arm64
+          MACOSX_DEPLOYMENT_TARGET: '15.0'
+
+      - name: Check that the OpenMP runtime of GCC is used
+        working-directory: ${{ runner.temp }}
+        run: |
+          RTD=$(python -c "import qmeq.approach.base.c_RTD as m; print(m.__file__)")
+          otool -L "$RTD"
+          otool -L "$RTD" | grep -q libgomp
+
+      - name: Run tests
+        working-directory: ${{ runner.temp }}
+        run: |
+          python -m pip install pytest
+          python -m pytest --pyargs qmeq
