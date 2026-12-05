@@ -151,6 +151,7 @@ setup(name='qmeq',
                     'qmeq/specfunc':      ['*.pyx', '*.c', '*.pyd', '*.o', '*.so'],
                     'qmeq/wrappers':      ['*.pyx', '*.c', '*.pyd', '*.o', '*.so'], },
       zip_safe=False,
+      python_requires='>=3.9',
       install_requires=['numpy>=1.23', 'scipy>=1.9'],
       include_dirs=[np.get_include()],
       ext_modules=get_ext_modules())
