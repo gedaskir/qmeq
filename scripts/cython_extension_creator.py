@@ -69,10 +69,7 @@ class CythonExtensionCreator:
                      'files of QmeQ')
         from Cython.Build import cythonize
 
-        # Keep the Cython 0.29 behavior of cdef functions under Cython 3,
-        # otherwise exception checks make the nogil loops acquire the GIL
-        return cythonize(self.create_ext('.pyx'),
-                         compiler_directives={'legacy_implicit_noexcept': True})
+        return cythonize(self.create_ext('.pyx'))
 
     def check_and_remove_cython_option(self):
         """Check if the option '--cython' is specified and remove it."""

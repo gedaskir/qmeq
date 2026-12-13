@@ -2,7 +2,7 @@
 requires = [
     # License expression and license-files in [project] (PEP 639)
     "setuptools>=77",
-    # setup.py uses legacy_implicit_noexcept, a Cython 3 transition option
+    # The NumPy 2 Cython headers require Cython 3. Cython 4 is untested
     "cython>=3.0,<4",
     # Extensions built against NumPy 2 also run with NumPy 1.x
     "numpy>=2.0",
