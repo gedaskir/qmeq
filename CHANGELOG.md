@@ -13,6 +13,8 @@
 
 - Wheels are built for Python 3.9 to 3.15 on Linux, Windows, and macOS 15 and
   newer
+- The package metadata moved from `setup.py` to `pyproject.toml`, and lists all
+  authors of QmeQ
 
 ## [1.1] - 2021-06-04
 
