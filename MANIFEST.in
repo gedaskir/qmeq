@@ -6,3 +6,6 @@ recursive-include docs *
 
 # Include Cython sources
 recursive-include qmeq *.pyx *.pxd
+
+# Include the build helpers of setup.py
+recursive-include scripts *.py
