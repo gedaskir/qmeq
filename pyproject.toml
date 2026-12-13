@@ -1,13 +1,11 @@
-[project]
-requires-python = ">=3.6"
-
-
 [build-system]
 requires = [
     "setuptools>=42",
     "wheel",
-    "cython",
-    "numpy",
+    # setup.py uses legacy_implicit_noexcept, a Cython 3 transition option
+    "cython>=3.0,<4",
+    # Extensions built against NumPy 2 also run with NumPy 1.x
+    "numpy>=2.0",
     "scipy"
 ]
 build-backend = "setuptools.build_meta"
