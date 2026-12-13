@@ -39,7 +39,7 @@ cdef class ApproachLindblad(ApproachElPh):
 
     kerntype = 'Lindblad'
 
-    cdef void prepare_arrays(self):
+    cdef void prepare_arrays(self) noexcept:
         ApproachElPh.prepare_arrays(self)
         ApproachLindbladBase.prepare_arrays(self)
 
@@ -51,13 +51,13 @@ cdef class ApproachLindblad(ApproachElPh):
         self._tLbbp = self.tLbbp
         self._func_pauli_at_zero = self.func_pauli_at_zero
 
-    cdef void clean_arrays(self):
+    cdef void clean_arrays(self) noexcept:
         ApproachElPh.clean_arrays(self)
         ApproachLindbladBase.clean_arrays(self)
         self._tLbbp[::1] = 0.0
         self._func_pauli_at_zero[::1] = 0.0
 
-    cpdef void generate_fct(self):
+    cpdef void generate_fct(self) noexcept:
         ApproachLindbladBase.generate_fct(self)
 
         cdef complex_t [:, :, :] Vbbp = self._Vbbp
@@ -98,7 +98,7 @@ cdef class ApproachLindblad(ApproachElPh):
 
     cdef void generate_coupling_terms(self,
                 long_t b, long_t bp, long_t bcharge,
-                KernelHandler kh) nogil:
+                KernelHandler kh) noexcept nogil:
 
         ApproachLindbladBase.generate_coupling_terms(self, b, bp, bcharge, kh)
 
@@ -150,5 +150,5 @@ cdef class ApproachLindblad(ApproachElPh):
                 kh.set_matrix_element(1j*fct_bbpp, b, bp, bcharge, b, bpp, bcharge)
         # --------------------------------------------------
 
-    cpdef void generate_current(self):
+    cpdef void generate_current(self) noexcept:
         ApproachLindbladBase.generate_current(self)

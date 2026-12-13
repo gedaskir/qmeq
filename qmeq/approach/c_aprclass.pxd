@@ -49,22 +49,22 @@ cdef class Approach:
     cdef bool_t _symq
     cdef long_t _norm_row
 
-    cpdef void generate_fct(self)
-    cpdef void generate_kern(self)
-    cpdef void generate_current(self)
+    cpdef void generate_fct(self) noexcept
+    cpdef void generate_kern(self) noexcept
+    cpdef void generate_current(self) noexcept
     cpdef generate_vec(self, phi0)
 
     cdef void generate_coupling_terms(self,
                 long_t b, long_t bp, long_t bcharge,
-                KernelHandler kh) nogil
+                KernelHandler kh) noexcept nogil
 
-    cpdef void prepare_kern(self)
+    cpdef void prepare_kern(self) noexcept
 
-    cdef void prepare_arrays(self)
+    cdef void prepare_arrays(self) noexcept
 
-    cdef void clean_arrays(self)
+    cdef void clean_arrays(self) noexcept
 
-    cpdef void solve_kern(self)
+    cpdef void solve_kern(self) noexcept
 
 
 cdef class ApproachElPh(Approach):

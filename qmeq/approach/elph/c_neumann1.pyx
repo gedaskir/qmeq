@@ -36,7 +36,7 @@ cdef class Approach1vN(ApproachElPh):
 
     kerntype = '1vN'
 
-    cdef void prepare_arrays(self):
+    cdef void prepare_arrays(self) noexcept:
         ApproachElPh.prepare_arrays(self)
         Approach1vNBase.prepare_arrays(self)
 
@@ -47,13 +47,13 @@ cdef class Approach1vN(ApproachElPh):
         self._w1fct = self.w1fct
         self._func_1vN_elph_at_zero = self.func_1vN_elph_at_zero
 
-    cdef void clean_arrays(self):
+    cdef void clean_arrays(self) noexcept:
         ApproachElPh.clean_arrays(self)
         Approach1vNBase.clean_arrays(self)
         self._w1fct[::1] = 0.0
         self._func_1vN_elph_at_zero[::1] = 0.0
 
-    cpdef void generate_fct(self):
+    cpdef void generate_fct(self) noexcept:
         Approach1vNBase.generate_fct(self)
 
         cdef double_t [:] E = self._Ea
@@ -96,7 +96,7 @@ cdef class Approach1vN(ApproachElPh):
 
     cdef void generate_coupling_terms(self,
                 long_t b, long_t bp, long_t bcharge,
-                KernelHandler kh) nogil:
+                KernelHandler kh) noexcept nogil:
 
         Approach1vNBase.generate_coupling_terms(self, b, bp, bcharge, kh)
 
@@ -203,5 +203,5 @@ cdef class Approach1vN(ApproachElPh):
                 kh.set_matrix_element(fct_ccp, b, bp, bcharge, c, cp, ccharge)
         # --------------------------------------------------
 
-    cpdef void generate_current(self):
+    cpdef void generate_current(self) noexcept:
         Approach1vNBase.generate_current(self)

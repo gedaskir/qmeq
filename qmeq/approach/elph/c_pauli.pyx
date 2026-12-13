@@ -40,7 +40,7 @@ cdef class ApproachPauli(ApproachElPh):
     def get_kern_size(self):
         return self.si.npauli
 
-    cdef void prepare_arrays(self):
+    cdef void prepare_arrays(self) noexcept:
         ApproachElPh.prepare_arrays(self)
         ApproachPauliBase.prepare_arrays(self)
 
@@ -49,12 +49,12 @@ cdef class ApproachPauli(ApproachElPh):
 
         self._paulifct_elph = self.paulifct_elph
 
-    cdef void clean_arrays(self):
+    cdef void clean_arrays(self) noexcept:
         ApproachElPh.clean_arrays(self)
         ApproachPauliBase.clean_arrays(self)
         self._paulifct_elph[::1] = 0.0
 
-    cpdef void generate_fct(self):
+    cpdef void generate_fct(self) noexcept:
         ApproachPauliBase.generate_fct(self)
 
         cdef double_t [:] E = self._Ea
@@ -90,7 +90,7 @@ cdef class ApproachPauli(ApproachElPh):
 
     cdef void generate_coupling_terms(self,
                 long_t b, long_t bp, long_t bcharge,
-                KernelHandler kh) nogil:
+                KernelHandler kh) noexcept nogil:
 
         ApproachPauliBase.generate_coupling_terms(self, b, bp, bcharge, kh)
 
@@ -124,5 +124,5 @@ cdef class ApproachPauli(ApproachElPh):
                 fctp += paulifct[l, ba]
             kh.set_matrix_element_pauli(fctm, fctp, bb, aa)
 
-    cpdef void generate_current(self):
+    cpdef void generate_current(self) noexcept:
         ApproachPauliBase.generate_current(self)

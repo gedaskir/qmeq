@@ -9,11 +9,11 @@ from ..wrappers.c_mytypes cimport complex_t
 
 
 cdef class Func:
-    cpdef double_t eval(self, double_t x)
+    cpdef double_t eval(self, double_t x) noexcept
 
 
 cdef class FuncBose:
-    cdef double_t eval(self, double_t x)
+    cdef double_t eval(self, double_t x) noexcept
 
 
 cdef class FuncPauliElPh:
@@ -25,7 +25,7 @@ cdef class FuncPauliElPh:
     cdef bath_func
     cdef bool_t bath_func_q
     cdef public double_t val
-    cpdef void eval(self, double_t Ebbp, int_t l)
+    cpdef void eval(self, double_t Ebbp, int_t l) noexcept
 
 
 cdef class Func1vNElPh:
@@ -39,6 +39,6 @@ cdef class Func1vNElPh:
     cdef bath_func
     cdef bool_t bath_func_q
     cdef public complex_t val0, val1
-    cpdef double_t iplus(self, double_t x)
-    cpdef double_t iminus(self, double_t x)
-    cpdef void eval(self, double_t Ebbp, int_t l)
+    cpdef double_t iplus(self, double_t x) noexcept
+    cpdef double_t iminus(self, double_t x) noexcept
+    cpdef void eval(self, double_t Ebbp, int_t l) noexcept

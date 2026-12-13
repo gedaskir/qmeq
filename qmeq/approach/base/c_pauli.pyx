@@ -37,7 +37,7 @@ cdef class ApproachPauli(Approach):
     def get_kern_size(self):
         return self.si.npauli
 
-    cdef void prepare_arrays(self):
+    cdef void prepare_arrays(self) noexcept:
         Approach.prepare_arrays(self)
         nleads, ndm1 = self.si.nleads, self.si.ndm1
         self.paulifct = np.zeros((nleads, ndm1, 2), dtype=doublenp)
@@ -45,11 +45,11 @@ cdef class ApproachPauli(Approach):
         self._paulifct = self.paulifct
         self._rez_real = np.zeros(2, dtype=doublenp)
 
-    cdef void clean_arrays(self):
+    cdef void clean_arrays(self) noexcept:
         Approach.clean_arrays(self)
         self._paulifct[::1] = 0.0
 
-    cpdef void generate_fct(self):
+    cpdef void generate_fct(self) noexcept:
         cdef double_t [:] E = self._Ea
         cdef complex_t [:, :, :] Tba = self._Tba
         cdef double_t [:] mulst = self._mulst
@@ -81,7 +81,7 @@ cdef class ApproachPauli(Approach):
 
     cdef void generate_coupling_terms(self,
             long_t b, long_t bp, long_t bcharge,
-            KernelHandler kh) nogil:
+            KernelHandler kh) noexcept nogil:
 
         cdef long_t a, c, aa, bb, cc, ba, cb
         cdef double_t fctm, fctp
@@ -120,7 +120,7 @@ cdef class ApproachPauli(Approach):
                 fctp += paulifct[l, cb, 1]
             kh.set_matrix_element_pauli(fctm, fctp, bb, cc)
 
-    cpdef void generate_current(self):
+    cpdef void generate_current(self) noexcept:
         cdef double_t [:] phi0 = self._phi0
         cdef double_t [:] E = self._Ea
         cdef double_t [:, :, :] paulifct = self._paulifct

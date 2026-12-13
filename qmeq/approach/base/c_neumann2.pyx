@@ -99,7 +99,7 @@ cdef class TermsCalculator2vN:
                 for l in range(nleads):
                     self.phi1k_iterate(k, l, kh)
 
-    cdef void retrieve_approach_variables(self):
+    cdef void retrieve_approach_variables(self) noexcept:
         self.kernel_handler = self.appr.kernel_handler
 
         self.kpnt_left = self.appr.funcp.kpnt_left
@@ -118,7 +118,7 @@ cdef class TermsCalculator2vN:
         self.phi1k_delta = self.appr.phi1k_delta
         self.kern1k_inv = self.appr.kern1k_inv
 
-    cdef void phi1k_local(self, long_t k, long_t l, KernelHandler kh):
+    cdef void phi1k_local(self, long_t k, long_t l, KernelHandler kh) noexcept:
 
         cdef long_t i, j, j1, j2, l1
         cdef long_t acharge, bcharge, ccharge, dcharge, charge
@@ -233,7 +233,7 @@ cdef class TermsCalculator2vN:
         self.kern1k_inv[k, l, :] = kern1_inv
         self.phi1k_delta[k, l, :] = kern0
 
-    cdef void phi1k_iterate(self, long_t k, long_t l, KernelHandler kh):
+    cdef void phi1k_iterate(self, long_t k, long_t l, KernelHandler kh) noexcept:
 
         cdef long_t i, j, j1, j2, l1
         cdef long_t acharge, bcharge, ccharge, dcharge, charge
@@ -369,7 +369,7 @@ cdef class TermsCalculator2vN:
                             double_t Ek,
                             long_t l,
                             int_t eta,
-                            complex_t [:, :] hfk):
+                            complex_t [:, :] hfk) noexcept:
 
         cdef long_t b_idx, a_idx
         cdef double_t a, b
@@ -398,7 +398,7 @@ cdef class TermsCalculator2vN:
                         bint conj,
                         complex_t fct,
                         int_t eta,
-                        complex_t [:] term):
+                        complex_t [:] term) noexcept:
 
         cdef long_t b_idx, a_idx, bbp
         cdef double_t a, b

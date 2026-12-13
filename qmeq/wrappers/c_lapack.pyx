@@ -22,10 +22,10 @@ cimport scipy.linalg.cython_lapack
 
 cdef class LapackSolver:
 
-    cdef void solve(self):
+    cdef void solve(self) noexcept:
         pass
 
-    cdef void determine_pointer_a(self, a, make_copy):
+    cdef void determine_pointer_a(self, a, make_copy) noexcept:
         self.make_copy = make_copy
         cdef double [:, :] a_matrix
 
@@ -38,7 +38,7 @@ cdef class LapackSolver:
 
         self.a_double_pointer = &a_matrix[0, 0]
 
-    cdef void determine_pointer_b(self, b):
+    cdef void determine_pointer_b(self, b) noexcept:
         cdef double [:] b_vector
         cdef double [:, :] b_matrix
 
@@ -49,7 +49,7 @@ cdef class LapackSolver:
             b_matrix = b
             self.b_double_pointer = &b_matrix[0, 0]
 
-    cdef void make_copy_of_a_double(self):
+    cdef void make_copy_of_a_double(self) noexcept:
         if self.make_copy:
             self.a_double_copy[:] = self.a_double
 
@@ -80,7 +80,7 @@ cdef class LapackSolverDGESV(LapackSolverXGESV):
         self.determine_pointer_a(a, make_copy)
         self.determine_pointer_b(b)
 
-    cdef void solve(self):
+    cdef void solve(self) noexcept:
         self.make_copy_of_a_double()
         scipy.linalg.cython_lapack.dgesv(
             &self.n,
@@ -116,7 +116,7 @@ cdef class LapackSolverXGELSD(LapackSolver):
         if not self.iwork:
             raise MemoryError()
 
-    cdef void determine_work_size(self):
+    cdef void determine_work_size(self) noexcept:
         pass
 
     def __dealloc__(self):
@@ -138,7 +138,7 @@ cdef class LapackSolverDGELSD(LapackSolverXGELSD):
     def __dealloc__(self):
         free(self.work)
 
-    cdef void determine_work_size(self):
+    cdef void determine_work_size(self) noexcept:
         self.lwork = -1
         cdef double lwork
 
@@ -160,7 +160,7 @@ cdef class LapackSolverDGELSD(LapackSolverXGELSD):
 
         self.lwork = int(lwork)
 
-    cdef void solve(self):
+    cdef void solve(self) noexcept:
         self.make_copy_of_a_double()
         scipy.linalg.cython_lapack.dgelsd(
             &self.m,
