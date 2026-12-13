@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- The source code moved to the `src` folder (src layout)
+
 ### Removed
 
 - Wheels for macOS on Intel (x86_64). On Intel Macs, pip builds QmeQ from the

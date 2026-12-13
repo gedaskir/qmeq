@@ -8,8 +8,8 @@ dirs = [
     './build',
     './dist',
     './docs/build',
-    './qmeq.egg-info',
-    './qmeq/build',
+    './src/qmeq.egg-info',
+    './src/qmeq/build',
     ]
 
 for directory, _, _ in os.walk('./'):
@@ -23,14 +23,14 @@ for dr in dirs:
         pass
 
 dirs = [
-    './qmeq/',
-    './qmeq/approach/',
-    './qmeq/approach/base/',
-    './qmeq/approach/elph/',
-    './qmeq/builder/',
-    './qmeq/specfunc/',
-    './qmeq/tests/',
-    './qmeq/wrappers/',
+    './src/qmeq/',
+    './src/qmeq/approach/',
+    './src/qmeq/approach/base/',
+    './src/qmeq/approach/elph/',
+    './src/qmeq/builder/',
+    './src/qmeq/specfunc/',
+    './src/qmeq/tests/',
+    './src/qmeq/wrappers/',
     ]
 
 exts = ['*.o', '*.so', '*.pyd', '*.dll', '*.pyc', '*.c', '*.html']
