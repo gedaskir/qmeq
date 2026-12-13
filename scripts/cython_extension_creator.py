@@ -1,0 +1,91 @@
+"""Creation of the Cython extension modules of QmeQ."""
+
+import os
+import sys
+
+from setuptools import Extension
+
+
+def cython_major_version():
+    """Major version of the installed Cython, or 0 if Cython is not installed."""
+    try:
+        from Cython import __version__
+    except ImportError:
+        return 0
+    return int(__version__.split('.')[0])
+
+
+class CythonExtensionCreator:
+    """
+    Create the extension modules of QmeQ.
+
+    1. If Cython 3 or newer is installed, it generates the *.c files.
+    2. Otherwise already Cython generated *.c files are used.
+    3. If the option '--cython' is specified, Cython 3 or newer is required.
+    """
+
+    # The *.c files, which Cython generates from the *.pyx files
+    file_list = ['qmeq/approach/c_aprclass.c',
+                 'qmeq/approach/c_kernel_handler.c',
+                 # base
+                 'qmeq/approach/base/c_pauli.c',
+                 'qmeq/approach/base/c_lindblad.c',
+                 'qmeq/approach/base/c_redfield.c',
+                 'qmeq/approach/base/c_neumann1.c',
+                 'qmeq/approach/base/c_neumann2.c',
+                 'qmeq/approach/base/c_RTD.c',
+                 'qmeq/specfunc/c_specfunc.c',
+                 # elph
+                 'qmeq/approach/elph/c_pauli.c',
+                 'qmeq/approach/elph/c_lindblad.c',
+                 'qmeq/approach/elph/c_redfield.c',
+                 'qmeq/approach/elph/c_neumann1.c',
+                 'qmeq/specfunc/c_specfunc_elph.c',
+                 # wrappers
+                 'qmeq/wrappers/c_lapack.c',
+                 'qmeq/wrappers/c_mytypes.c',]
+
+    def __init__(self, sysargv):
+        self.sysargv = sysargv
+
+    def get_ext_modules(self):
+        """Generate the C extensions."""
+        c_files_exist = all(os.path.isfile(f) for f in self.file_list)
+
+        # The NumPy 2 Cython headers require Cython 3, so older versions of
+        # Cython cannot generate the *.c files
+        cython_3 = cython_major_version() >= 3
+
+        # Regenerate the *.c files whenever Cython 3 is available (it is a
+        # build requirement), since shipped *.c files only compile against the
+        # NumPy version they were generated with
+        use_cython = self.check_and_remove_cython_option() or cython_3
+
+        if c_files_exist and not use_cython:
+            return self.create_ext('.c')
+
+        if not cython_3:
+            sys.exit('error: Cython 3 or newer is needed to generate the C '
+                     'files of QmeQ')
+        from Cython.Build import cythonize
+
+        # Keep the Cython 0.29 behavior of cdef functions under Cython 3,
+        # otherwise exception checks make the nogil loops acquire the GIL
+        return cythonize(self.create_ext('.pyx'),
+                         compiler_directives={'legacy_implicit_noexcept': True})
+
+    def check_and_remove_cython_option(self):
+        """Check if the option '--cython' is specified and remove it."""
+        if '--cython' in self.sysargv:
+            self.sysargv.remove('--cython')
+            return True
+        return False
+
+    def create_ext(self, file_ext):
+        """Create the extensions from the source files ending with file_ext."""
+        ext = []
+        for file_no_ext in self.file_list:
+            file_base = file_no_ext[:-2]
+            module_name = file_base.replace('/', '.')
+            ext.append(Extension(module_name, [file_base + file_ext]))
+        return ext
