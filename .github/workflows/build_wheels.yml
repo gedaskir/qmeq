@@ -4,11 +4,12 @@ on:
   push:
     branches:
       - master
-    tags:
-      - '*'
   pull_request:
   # A manual run also publishes to TestPyPI
   workflow_dispatch:
+  # A published GitHub release also publishes to PyPI
+  release:
+    types: [published]
 
 jobs:
   build_wheels:
@@ -50,16 +51,6 @@ jobs:
         with:
           name: wheels-${{ matrix.os }}
           path: ./wheelhouse/*.whl
-
-      - name: Upload binaries to release
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: svenstaro/upload-release-action@v2
-        with:
-          repo_token: ${{ secrets.GITHUB_TOKEN }}
-          file: ./wheelhouse/*.whl
-          tag: ${{ github.ref }}
-          overwrite: true
-          file_glob: true
 
   build_sdist:
     name: Build the source package
@@ -184,3 +175,71 @@ jobs:
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
           repository-url: https://test.pypi.org/legacy/
+
+  # Publish the tested wheels and source package to PyPI when a GitHub release
+  # is published. Trusted publishing as for TestPyPI, with the pypi environment
+  publish_pypi:
+    name: Publish to PyPI
+    if: github.event_name == 'release'
+    needs: [build_wheels, build_sdist, test_wheels_macos_26, test_gcc_macos]
+    runs-on: ubuntu-24.04
+    environment:
+      name: pypi
+      url: https://pypi.org/p/qmeq
+    permissions:
+      id-token: write
+
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: wheels-*
+          path: dist
+          merge-multiple: true
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: sdist
+          path: dist
+
+      # The release tag is the version, as in the tags 1.0 and 1.1
+      - name: Check that the files have the version of the release tag
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          for f in dist/*; do
+            case "${f#dist/}" in
+              "qmeq-$TAG.tar.gz" | "qmeq-$TAG-"*.whl) ;;
+              *) echo "::error::$f does not have the version $TAG of the release tag"
+                 exit 1 ;;
+            esac
+          done
+
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+
+  # Attach the files that were published to PyPI to the GitHub release
+  upload_release_files:
+    name: Attach the files to the GitHub release
+    if: github.event_name == 'release'
+    needs: publish_pypi
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: wheels-*
+          path: dist
+          merge-multiple: true
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: sdist
+          path: dist
+
+      - name: Upload the files to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
