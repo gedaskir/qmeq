@@ -59,6 +59,31 @@ jobs:
           overwrite: true
           file_glob: true
 
+  build_sdist:
+    name: Build the source package
+    runs-on: ubuntu-24.04
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      # pip builds from the source package when no wheel fits, so also build a
+      # wheel from it to check that it contains everything the build needs.
+      # twine checks the metadata, for example that README.rst renders on PyPI
+      - name: Build the source package and a wheel from it
+        run: |
+          python -m pip install build twine
+          python -m build
+          python -m twine check --strict dist/*
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdist
+          path: ./dist/*.tar.gz
+
   # The macOS wheels target macOS 15 and are tested on macos-15, so also test
   # the arm64 wheels on a newer macOS
   test_wheels_macos_26:
