@@ -46,6 +46,13 @@ For **Linux** and **Mac** we recommend to use the C compiler in the conventional
 instructions how to setup these compilers to work with Cython are available
 [here][cext].
 
+QmeQ uses OpenMP, so the C compiler has to support it. On **Mac** the default
+Apple clang compiler needs the libomp library, which can be installed with
+[Homebrew][brew] by running `brew install libomp`. If libomp is installed
+elsewhere, set the environment variable `QMEQ_LIBOMP_PREFIX` to its location.
+Alternatively, GCC from Homebrew can be used by setting `CC`, for example
+`CC=gcc-15`.
+
 NumPy and ATLAS/OpenBLAS/MKL
 ----------------------------
 
@@ -124,6 +131,7 @@ The generated documentation should be in
 [pip]: http://pip.pypa.io
 [setpip]: http://pip.pypa.io/en/stable/installing
 [gcc]: http://gcc.gnu.org
+[brew]: https://brew.sh
 [cext]: https://github.com/cython/cython/wiki/CythonExtensionsOnWindows
 [mingw]: http://www.mingw.org
 [mingwpy]: https://mingwpy.github.io
