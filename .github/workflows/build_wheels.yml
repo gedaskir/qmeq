@@ -7,6 +7,8 @@ on:
     tags:
       - '*'
   pull_request:
+  # A manual run also publishes to TestPyPI
+  workflow_dispatch:
 
 jobs:
   build_wheels:
@@ -150,3 +152,35 @@ jobs:
         run: |
           python -m pip install pytest
           python -m pytest --pyargs qmeq
+
+  # Publish the tested wheels and source package to TestPyPI when the workflow
+  # is run manually. TestPyPI accepts each version only once, so give a test
+  # upload a new version, for example 1.2rc1. Trusted publishing: TestPyPI
+  # accepts uploads from this workflow file and environment without a token
+  publish_testpypi:
+    name: Publish to TestPyPI
+    if: github.event_name == 'workflow_dispatch'
+    needs: [build_wheels, build_sdist, test_wheels_macos_26, test_gcc_macos]
+    runs-on: ubuntu-24.04
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/p/qmeq
+    permissions:
+      id-token: write
+
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: wheels-*
+          path: dist
+          merge-multiple: true
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: sdist
+          path: dist
+
+      - name: Publish to TestPyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
