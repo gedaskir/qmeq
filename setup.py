@@ -1,4 +1,5 @@
 import os
+import shlex
 import sys
 import tempfile
 import numpy as np
@@ -54,10 +55,15 @@ def openmp_works(compiler, compile_args, link_args):
     """Check if a test program compiles and links with the OpenMP flags."""
     # Link for the same architectures as the extensions (macOS)
     compiler_so = getattr(compiler, 'compiler_so', [])
-    arch_args = []
+    pre_args = []
     for i, arg in enumerate(compiler_so[:-1]):
         if arg == '-arch':
-            arch_args += ['-arch', compiler_so[i + 1]]
+            pre_args += ['-arch', compiler_so[i + 1]]
+    # setuptools passes LDFLAGS to the linker of the extensions, but not to
+    # the linker of executables, so pass them here. They can locate an OpenMP
+    # runtime outside the default library paths
+    if compiler.compiler_type == 'unix':
+        pre_args += shlex.split(os.environ.get('LDFLAGS', ''))
     with tempfile.TemporaryDirectory() as tmp_dir:
         source = os.path.join(tmp_dir, 'openmp_test.c')
         with open(source, 'w') as f:
@@ -67,7 +73,7 @@ def openmp_works(compiler, compile_args, link_args):
                                        extra_postargs=compile_args)
             compiler.link_executable(objects, 'openmp_test',
                                      output_dir=tmp_dir,
-                                     extra_preargs=arch_args,
+                                     extra_preargs=pre_args,
                                      extra_postargs=link_args)
         except (CompileError, LinkError):
             return False
