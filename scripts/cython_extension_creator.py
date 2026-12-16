@@ -5,6 +5,10 @@ import sys
 
 from setuptools import Extension
 
+# Hide the NumPy C API that NumPy 1.7 deprecated, which the extensions do not
+# use. Otherwise older NumPy versions warn about it in every extension
+NUMPY_MACROS = [('NPY_NO_DEPRECATED_API', 'NPY_1_7_API_VERSION')]
+
 
 def cython_major_version():
     """Major version of the installed Cython, or 0 if Cython is not installed."""
@@ -84,5 +88,6 @@ class CythonExtensionCreator:
         for file_no_ext in self.file_list:
             file_base = file_no_ext[:-2]
             module_name = file_base.replace('/', '.')
-            ext.append(Extension(module_name, [file_base + file_ext]))
+            ext.append(Extension(module_name, [file_base + file_ext],
+                                 define_macros=NUMPY_MACROS))
         return ext
