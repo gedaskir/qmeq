@@ -13,7 +13,7 @@ build-backend = "setuptools.build_meta"
 # Package metadata (PEP 621). setup.py adds the Cython extensions.
 [project]
 name = "qmeq"
-version = "1.1"
+version = "1.1.1rc1"
 description = "Package for transport calculations in quantum dots using approximate quantum master equations"
 readme = "README.rst"
 license = "BSD-2-Clause"
