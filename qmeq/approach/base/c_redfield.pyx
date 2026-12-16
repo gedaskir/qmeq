@@ -34,18 +34,18 @@ cdef class ApproachRedfield(Approach):
 
     kerntype = 'Redfield'
 
-    cdef void prepare_arrays(self):
+    cdef void prepare_arrays(self) noexcept:
         Approach1vN.prepare_arrays(self)
 
-    cdef void clean_arrays(self):
+    cdef void clean_arrays(self) noexcept:
         Approach1vN.clean_arrays(self)
 
-    cpdef void generate_fct(self):
+    cpdef void generate_fct(self) noexcept:
         Approach1vN.generate_fct(self)
 
     cdef void generate_coupling_terms(self,
                 long_t b, long_t bp, long_t bcharge,
-                KernelHandler kh) nogil:
+                KernelHandler kh) noexcept nogil:
 
         cdef long_t a, ap, bpp, c, cp, \
                     ba, bpap, bppa, cb, cpbp, cbpp
@@ -125,7 +125,7 @@ cdef class ApproachRedfield(Approach):
                 kh.set_matrix_element(fct_ccp, b, bp, bcharge, c, cp, ccharge)
         # --------------------------------------------------
 
-    cpdef void generate_current(self):
+    cpdef void generate_current(self) noexcept:
         cdef double_t [:] E = self._Ea
         cdef complex_t [:, :, :] Tba = self._Tba
 

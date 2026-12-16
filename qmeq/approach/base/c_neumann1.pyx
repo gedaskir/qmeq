@@ -34,7 +34,7 @@ cdef class Approach1vN(Approach):
 
     kerntype = '1vN'
 
-    cdef void prepare_arrays(self):
+    cdef void prepare_arrays(self) noexcept:
         Approach.prepare_arrays(self)
         nleads, ndm1 = self.si.nleads, self.si.ndm1
         self.phi1fct = np.zeros((nleads, ndm1, 2), dtype=complexnp)
@@ -46,13 +46,13 @@ cdef class Approach1vN(Approach):
         self._phi1 = self.phi1
         self._rez_complex = np.zeros(4, dtype=complexnp)
 
-    cdef void clean_arrays(self):
+    cdef void clean_arrays(self) noexcept:
         Approach.clean_arrays(self)
         self._phi1fct[::1] = 0.0
         self._phi1fct_energy[::1] = 0.0
         self._phi1[::1] = 0.0
 
-    cpdef void generate_fct(self):
+    cpdef void generate_fct(self) noexcept:
         cdef double_t [:] E = self._Ea
         cdef double_t [:] mulst = self._mulst
         cdef double_t [:] tlst = self._tlst
@@ -86,7 +86,7 @@ cdef class Approach1vN(Approach):
 
     cdef void generate_coupling_terms(self,
                 long_t b, long_t bp, long_t bcharge,
-                KernelHandler kh) nogil:
+                KernelHandler kh) noexcept nogil:
 
         cdef long_t a, ap, bpp, c, cp, \
                     ba, bap, bpa, cb, cbp, cpb
@@ -166,7 +166,7 @@ cdef class Approach1vN(Approach):
                 kh.set_matrix_element(fct_ccp, b, bp, bcharge, c, cp, ccharge)
         # --------------------------------------------------
 
-    cpdef void generate_current(self):
+    cpdef void generate_current(self) noexcept:
         cdef double_t [:] E = self._Ea
         cdef complex_t [:, :, :] Tba = self._Tba
 

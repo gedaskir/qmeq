@@ -36,7 +36,7 @@ cdef class ApproachLindblad(Approach):
 
     kerntype = 'Lindblad'
 
-    cdef void prepare_arrays(self):
+    cdef void prepare_arrays(self) noexcept:
         Approach.prepare_arrays(self)
         Tba, mtype = self.leads.Tba, self.leads.mtype
         self.tLba = np.zeros(Tba.shape, dtype=mtype)
@@ -44,11 +44,11 @@ cdef class ApproachLindblad(Approach):
         self._tLba = self.tLba
         self._rez_real = np.zeros(2, dtype=doublenp)
 
-    cdef void clean_arrays(self):
+    cdef void clean_arrays(self) noexcept:
         Approach.clean_arrays(self)
         self._tLba[::1] = 0.0
 
-    cpdef void generate_fct(self):
+    cpdef void generate_fct(self) noexcept:
         cdef complex_t [:, :, :] Tba = self._Tba
         cdef double_t [:] E = self._Ea
         cdef double_t [:] mulst = self._mulst
@@ -79,7 +79,7 @@ cdef class ApproachLindblad(Approach):
 
     cdef void generate_coupling_terms(self,
                 long_t b, long_t bp, long_t bcharge,
-                KernelHandler kh) nogil:
+                KernelHandler kh) noexcept nogil:
 
         cdef long_t bpp, a, ap, c, cp
         cdef complex_t fct_aap, fct_bppbp, fct_bbpp, fct_ccp
@@ -150,7 +150,7 @@ cdef class ApproachLindblad(Approach):
                 kh.set_matrix_element(1j*fct_ccp, b, bp, bcharge, c, cp, ccharge)
         # --------------------------------------------------
 
-    cpdef void generate_current(self):
+    cpdef void generate_current(self) noexcept:
         cdef double_t [:] E = self._Ea
         cdef complex_t [:, :, :] tLba = self._tLba
 

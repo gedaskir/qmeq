@@ -1,12 +1,62 @@
 [build-system]
 requires = [
-    # setup.py imports CompileError and LinkError from setuptools.errors
-    "setuptools>=59",
-    "wheel",
-    # setup.py uses legacy_implicit_noexcept, a Cython 3 transition option
+    # License expression and license-files in [project] (PEP 639)
+    "setuptools>=77",
+    # The NumPy 2 Cython headers require Cython 3. Cython 4 is untested
     "cython>=3.0,<4",
     # Extensions built against NumPy 2 also run with NumPy 1.x
     "numpy>=2.0",
     "scipy"
 ]
 build-backend = "setuptools.build_meta"
+
+# Package metadata (PEP 621). setup.py adds the Cython extensions.
+[project]
+name = "qmeq"
+version = "1.1.1rc1"
+description = "Package for transport calculations in quantum dots using approximate quantum master equations"
+readme = "README.rst"
+license = "BSD-2-Clause"
+license-files = ["LICENSE.md"]
+authors = [
+    { name = "Gediminas Kirsanskas", email = "qmeq.package@gmail.com" },
+    { name = "Andreas Wacker" },
+    { name = "Martin Leijnse" },
+    { name = "Martin Josefsson" },
+]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Science/Research",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX",
+    "Operating System :: Unix",
+    "Programming Language :: Cython",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Physics",
+]
+requires-python = ">=3.9"
+dependencies = [
+    "numpy>=1.23",
+    "scipy>=1.9",
+]
+
+[project.urls]
+Homepage = "https://github.com/gedaskir/qmeq"
+
+[tool.setuptools]
+packages = [
+    "qmeq",
+    "qmeq.approach",
+    "qmeq.approach.base",
+    "qmeq.approach.elph",
+    "qmeq.builder",
+    "qmeq.specfunc",
+    "qmeq.tests",
+    "qmeq.wrappers",
+]
+
+# The wheels contain the Cython sources (*.pyx and *.pxd from MANIFEST.in), but
+# not the C files that Cython generates from them
+[tool.setuptools.exclude-package-data]
+"*" = ["*.c"]

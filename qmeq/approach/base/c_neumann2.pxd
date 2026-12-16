@@ -35,13 +35,13 @@ cdef class TermsCalculator2vN:
     cdef complex_t [:, :, : ,:] hphi1k_delta
 
 
-    cdef void retrieve_approach_variables(self)
+    cdef void retrieve_approach_variables(self) noexcept
 
-    cdef void phi1k_local(self, long_t k, long_t l, KernelHandler kh)
+    cdef void phi1k_local(self, long_t k, long_t l, KernelHandler kh) noexcept
 
-    cdef void phi1k_iterate(self, long_t k, long_t l, KernelHandler kh)
+    cdef void phi1k_iterate(self, long_t k, long_t l, KernelHandler kh) noexcept
 
-    cdef complex_t func_2vN(self, double_t Ek, long_t l, int_t eta, complex_t [:, :] hfk)
+    cdef complex_t func_2vN(self, double_t Ek, long_t l, int_t eta, complex_t [:, :] hfk) noexcept
 
     cdef void get_at_k1(self, double_t Ek, long_t l, long_t cb, bint conj,
-                              complex_t fct, int_t eta, complex_t [:] term)
+                              complex_t fct, int_t eta, complex_t [:] term) noexcept

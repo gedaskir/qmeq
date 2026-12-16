@@ -6,3 +6,9 @@ recursive-include docs *
 
 # Include Cython sources
 recursive-include qmeq *.pyx *.pxd
+
+# Cython generates the C files during the build, so leave them out
+global-exclude *.c
+
+# Include the build helpers of setup.py
+recursive-include scripts *.py

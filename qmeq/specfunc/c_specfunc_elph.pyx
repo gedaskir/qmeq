@@ -15,14 +15,14 @@ from libc.math cimport log
 
 
 cdef class Func:
-    cpdef double_t eval(self, double_t x):
+    cpdef double_t eval(self, double_t x) noexcept:
         return 1.
 
 
 @cython.cdivision(True)
 cdef class FuncBose:
     """Bose function."""
-    cdef double_t eval(self, double_t x):
+    cdef double_t eval(self, double_t x) noexcept:
         return 1./(exp(x)-1.)
 
 
@@ -42,7 +42,7 @@ cdef class FuncPauliElPh:
         self.bose, self.dos = FuncBose(), Func()
         self.val = 0.
 
-    cpdef void eval(self, double_t Ebbp, int_t l):
+    cpdef void eval(self, double_t Ebbp, int_t l) noexcept:
         cdef double_t T, omm, omp
         cdef double_t alpha, Rm, Rp
         T, omm, omp = self.tlst[l], self.dlst[l,0], self.dlst[l,1]
@@ -80,13 +80,13 @@ cdef class Func1vNElPh:
         self.bose, self.dos = FuncBose(), Func()
         self.val0, self.val1 = 0., 0.
 
-    cpdef double_t iplus(self, double_t x):
+    cpdef double_t iplus(self, double_t x) noexcept:
         return +self.dos.eval(self.T*x)*self.bose.eval(x)
 
-    cpdef double_t iminus(self, double_t x):
+    cpdef double_t iminus(self, double_t x) noexcept:
         return -self.dos.eval(self.T*x)*(1.+self.bose.eval(x))
 
-    cpdef void eval(self, double_t Ebbp, int_t l):
+    cpdef void eval(self, double_t Ebbp, int_t l) noexcept:
         cdef double_t T, omm, omp
         cdef double_t alpha, Rm, Rp, err
         cdef complex_t val0, val1

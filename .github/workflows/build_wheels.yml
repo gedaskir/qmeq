@@ -4,9 +4,16 @@ on:
   push:
     branches:
       - master
-    tags:
-      - '*'
   pull_request:
+  # A manual run also publishes to TestPyPI
+  workflow_dispatch:
+  # A published GitHub release also publishes to PyPI
+  release:
+    types: [published]
+
+# The jobs only read the repository, unless they ask for more
+permissions:
+  contents: read
 
 jobs:
   build_wheels:
@@ -19,9 +26,11 @@ jobs:
         os: [ubuntu-24.04, ubuntu-24.04-arm, windows-2022, macos-15-intel, macos-15]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
 
@@ -41,54 +50,97 @@ jobs:
         env:
           CIBW_BUILD: cp39-* cp310-* cp311-* cp312-* cp313-* cp314-* cp315-*
           CIBW_SKIP: "*-win32 *-win_arm64 *i686 *musllinux* *ppc64le *s390x *universal2"
+          # The Python of the manylinux images compiles with -g, and on Linux the
+          # debug information stays in the extension modules. Drop it when
+          # linking. CFLAGS=-g0 would replace the -O3 of Python as well
+          CIBW_ENVIRONMENT_LINUX: LDFLAGS="-Wl,--strip-debug"
           CIBW_TEST_REQUIRES: pytest
           CIBW_TEST_COMMAND: pytest --pyargs qmeq
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: wheels-${{ matrix.os }}
           path: ./wheelhouse/*.whl
 
-      - name: Upload binaries to release
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: svenstaro/upload-release-action@v2
+  build_sdist:
+    name: Build the source package
+    runs-on: ubuntu-24.04
+
+    steps:
+      - uses: actions/checkout@v7
         with:
-          repo_token: ${{ secrets.GITHUB_TOKEN }}
-          file: ./wheelhouse/*.whl
-          tag: ${{ github.ref }}
-          overwrite: true
-          file_glob: true
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      # pip builds from the source package when no wheel fits, so also build a
+      # wheel from it to check that it contains everything the build needs.
+      # twine checks the metadata, for example that README.rst renders on PyPI
+      - name: Build the source package and a wheel from it
+        run: |
+          python -m pip install build twine
+          python -m build
+          python -m twine check --strict dist/*
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sdist
+          path: ./dist/*.tar.gz
 
   # The macOS wheels target macOS 15 and are tested on macos-15, so also test
   # the arm64 wheels on a newer macOS
   test_wheels_macos_26:
-    name: Test macOS 15 wheels on macos-26 (Python ${{ matrix.python-version }})
+    name: Test macOS 15 wheels on macos-26
     needs: build_wheels
     runs-on: macos-26
-    strategy:
-      fail-fast: false
-      matrix:
-        python-version: ['3.9', '3.10', '3.11', '3.12', '3.13', '3.14', '3.15']
+    # One job for all versions: the tests take seconds, but each job has to
+    # wait for one of the scarce macOS arm64 runners
+    env:
+      PYTHON_VERSIONS: |
+        3.9
+        3.10
+        3.11
+        3.12
+        3.13
+        3.14
+        3.15
 
     steps:
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
-          python-version: ${{ matrix.python-version }}
+          python-version: ${{ env.PYTHON_VERSIONS }}
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: wheels-macos-15
           path: wheelhouse
 
-      # Install QmeQ only from the downloaded wheels, not from PyPI
-      - name: Install the wheel
-        run: |
-          python -m pip install --only-binary=:all: numpy scipy pytest
-          python -m pip install --no-index --find-links wheelhouse qmeq
-
-      - name: Run tests
+      # Install QmeQ only from the downloaded wheels, not from PyPI. Test all
+      # versions, also after a failure, and fail at the end
+      - name: Install and test the wheel with each Python
         working-directory: ${{ runner.temp }}
-        run: python -m pytest --pyargs qmeq
+        env:
+          WHEELHOUSE: ${{ github.workspace }}/wheelhouse
+        run: |
+          failed=
+          for v in $PYTHON_VERSIONS; do
+            echo "::group::Python $v"
+            if "python$v" -m pip install --only-binary=:all: numpy scipy pytest &&
+               "python$v" -m pip install --no-index --find-links "$WHEELHOUSE" qmeq &&
+               "python$v" -m pytest --pyargs qmeq; then
+              echo "::endgroup::"
+            else
+              echo "::endgroup::"
+              echo "::error::The tests failed with Python $v"
+              failed="$failed $v"
+            fi
+          done
+          if [ -n "$failed" ]; then
+            echo "The tests failed with Python$failed"
+            exit 1
+          fi
 
   # The wheels are built with Apple clang, so check that building from
   # source with GCC also works on macOS
@@ -97,9 +149,11 @@ jobs:
     runs-on: macos-15
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
 
@@ -125,3 +179,103 @@ jobs:
         run: |
           python -m pip install pytest
           python -m pytest --pyargs qmeq
+
+  # Publish the tested wheels and source package to TestPyPI when the workflow
+  # is run manually. TestPyPI accepts each version only once, so give a test
+  # upload a new version, for example 1.2rc1. Trusted publishing: TestPyPI
+  # accepts uploads from this workflow file and environment without a token
+  publish_testpypi:
+    name: Publish to TestPyPI
+    if: github.event_name == 'workflow_dispatch'
+    needs: [build_wheels, build_sdist, test_wheels_macos_26, test_gcc_macos]
+    runs-on: ubuntu-24.04
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/p/qmeq
+    permissions:
+      id-token: write
+
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: wheels-*
+          path: dist
+          merge-multiple: true
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: sdist
+          path: dist
+
+      - name: Publish to TestPyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+
+  # Publish the tested wheels and source package to PyPI when a GitHub release
+  # is published. Trusted publishing as for TestPyPI, with the pypi environment
+  publish_pypi:
+    name: Publish to PyPI
+    if: github.event_name == 'release'
+    needs: [build_wheels, build_sdist, test_wheels_macos_26, test_gcc_macos]
+    runs-on: ubuntu-24.04
+    environment:
+      name: pypi
+      url: https://pypi.org/p/qmeq
+    permissions:
+      id-token: write
+
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: wheels-*
+          path: dist
+          merge-multiple: true
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: sdist
+          path: dist
+
+      # The release tag is the version, as in the tags 1.0 and 1.1
+      - name: Check that the files have the version of the release tag
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          for f in dist/*; do
+            case "${f#dist/}" in
+              "qmeq-$TAG.tar.gz" | "qmeq-$TAG-"*.whl) ;;
+              *) echo "::error::$f does not have the version $TAG of the release tag"
+                 exit 1 ;;
+            esac
+          done
+
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+
+  # Attach the files that were published to PyPI to the GitHub release
+  upload_release_files:
+    name: Attach the files to the GitHub release
+    if: github.event_name == 'release'
+    needs: publish_pypi
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: wheels-*
+          path: dist
+          merge-multiple: true
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: sdist
+          path: dist
+
+      - name: Upload the files to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber

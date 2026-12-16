@@ -13,11 +13,11 @@ cdef class LapackSolver:
     cdef double [:, :] a_double
     cdef double [:, :] a_double_copy
 
-    cdef void solve(self)
+    cdef void solve(self) noexcept
 
-    cdef void determine_pointer_a(self, a, make_copy)
-    cdef void determine_pointer_b(self, b)
-    cdef void make_copy_of_a_double(self)
+    cdef void determine_pointer_a(self, a, make_copy) noexcept
+    cdef void determine_pointer_b(self, b) noexcept
+    cdef void make_copy_of_a_double(self) noexcept
 
 
 cdef class LapackSolverXGESV(LapackSolver):
@@ -55,7 +55,7 @@ cdef class LapackSolverXGELSD(LapackSolver):
 
     cdef int liwork
 
-    cdef void determine_work_size(self)
+    cdef void determine_work_size(self) noexcept
 
 
 cdef class LapackSolverDGELSD(LapackSolverXGELSD):

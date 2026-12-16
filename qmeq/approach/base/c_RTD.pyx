@@ -59,7 +59,7 @@ cdef class ApproachRTD(Approach):
         # For parallel
         self.nbr_Wdd2_copies = min(self.si.npauli, openmp.omp_get_max_threads())
 
-    cpdef long_t get_kern_size(self):
+    cpdef long_t get_kern_size(self) noexcept:
         return self._kernel_handler.npauli
 
 
@@ -72,7 +72,7 @@ cdef class ApproachRTD(Approach):
         ApproachPyRTD.restart(self)
 
 
-    cdef void prepare_arrays(self):
+    cdef void prepare_arrays(self) noexcept:
         ApproachPy.prepare_arrays(self)
         cdef KernelHandlerRTD kh = self._kernel_handler
 
@@ -140,7 +140,7 @@ cdef class ApproachRTD(Approach):
         kh.WE2 = self._WE2
 
 
-    cdef void clean_arrays(self):
+    cdef void clean_arrays(self) noexcept:
         self.ImGamma = False
 
         if not self._mfreeq:
@@ -165,7 +165,7 @@ cdef class ApproachRTD(Approach):
             self._Lnn[::1] = 0.0
 
 
-    cpdef void generate_kern(self):
+    cpdef void generate_kern(self) noexcept:
         cdef long_t bcharge, b, bp, bcount, i, j
         cdef KernelHandlerRTD kh = self.kernel_handler
         cdef long_t ncharge = kh.ncharge
@@ -220,7 +220,7 @@ cdef class ApproachRTD(Approach):
             self.add_off_diag_corrections(kh)
 
 
-    cdef void add_off_diag_corrections(self, KernelHandlerRTD kh):
+    cdef void add_off_diag_corrections(self, KernelHandlerRTD kh) noexcept:
         cdef double_t[:,:,:] Wcorr = np.zeros(self._Wdd.shape, dtype=doublenp)
         cdef long_t l
 
@@ -235,7 +235,7 @@ cdef class ApproachRTD(Approach):
         self.kern[:kern_size, :kern_size] += np.sum(Wcorr, 0)
 
 
-    cdef void generate_LN(self):
+    cdef void generate_LN(self) noexcept:
         cdef KernelHandlerRTD kh = self._kernel_handler
         cdef double_t[:] charge_lst = np.zeros(kh.npauli, doublenp)
         cdef long_t i, charge
@@ -247,7 +247,7 @@ cdef class ApproachRTD(Approach):
         self.LN = charge_lst
 
 
-    cpdef void generate_current(self):
+    cpdef void generate_current(self) noexcept:
         cdef long_t i,l, nleads
         cdef double_t[:] Ea, LE, mulst, current, energy_current, heat_current
         cdef KernelHandlerRTD kh = self._kernel_handler
@@ -286,7 +286,7 @@ cdef class ApproachRTD(Approach):
                       ' particle state is connected to more than one lead.')
                 self.nsingle_warning_printed = True
 
-    cpdef void generate_fct(self):
+    cpdef void generate_fct(self) noexcept:
         cdef int_t itype
         cdef long_t c, b, bcharge, cb, l, nleads
         cdef double_t Ecb, xcb
@@ -320,7 +320,7 @@ cdef class ApproachRTD(Approach):
 
 
     cdef void generate_row_1st_order_kernel(self,
-        long_t b, long_t bcharge, KernelHandlerRTD kh) nogil:
+        long_t b, long_t bcharge, KernelHandlerRTD kh) noexcept nogil:
         cdef long_t a, c, aa, bb, cc, ba, cb, i, l, acharge, ccharge, acount, ccount, nleads
         cdef double_t fctm, fctp
         cdef long_t [:, :] statesdm
@@ -356,7 +356,7 @@ cdef class ApproachRTD(Approach):
                 kh.set_matrix_element_dd(l, fctm, fctp, bb, cc, 0)
 
 
-    cdef void generate_row_1st_energy_kernel(self, long_t b, long_t bcharge, KernelHandlerRTD kh) nogil:
+    cdef void generate_row_1st_energy_kernel(self, long_t b, long_t bcharge, KernelHandlerRTD kh) noexcept nogil:
         cdef long_t i, a, aa, l, lp, n1, c, cc, acount, ccount, acharge, ccharge, nleads, nsingle
         cdef long_t [:, :] statesdm
         cdef double_t mu, Tr, dE, temp, PI, maxTemp, t_cutoff
@@ -428,7 +428,7 @@ cdef class ApproachRTD(Approach):
                 kh.set_matrix_element_dd(l, temp, temp, bb, cc, 1)
 
 
-    cdef void generate_row_2nd_energy_kernel(self, long_t b, long_t bcharge, KernelHandlerRTD kh) nogil:
+    cdef void generate_row_2nd_energy_kernel(self, long_t b, long_t bcharge, KernelHandlerRTD kh) noexcept nogil:
 
         cdef long_t i, a, aa, l, lp, n1, c, cc, acount, ccount, acharge, ccharge, nleads, nsingle
         cdef long_t [:, :] statesdm
@@ -500,7 +500,7 @@ cdef class ApproachRTD(Approach):
                 kh.set_matrix_element_dd(l, temp, temp, bb, cc, 2)
 
 
-    cdef void generate_matrix_element_2nd_order(self, long_t a0, long_t charge, KernelHandlerRTD kh) nogil:
+    cdef void generate_matrix_element_2nd_order(self, long_t a0, long_t charge, KernelHandlerRTD kh) noexcept nogil:
         cdef long_t nleads, acharge, bcharge, ccharge, dcharge, acount, bcount, ccount, dcount
         cdef long_t indx0, indx1, r0, r1, a1p, a2p, a2m, a3p, a3m, i, j, k, t_id
         cdef long_t [:, :] statesdm
@@ -712,7 +712,7 @@ cdef class ApproachRTD(Approach):
                                 kh.add_element_2nd_order(t_id, r1, tempX.real, indx0, indx1, a1p, ccharge, a3m, dcharge)
 
 
-    cdef void generate_col_nondiag_kern_1st_order_dn(self, long_t a1, long_t b1, long_t charge, KernelHandlerRTD kh) nogil:
+    cdef void generate_col_nondiag_kern_1st_order_dn(self, long_t a1, long_t b1, long_t charge, KernelHandlerRTD kh) noexcept nogil:
         cdef long_t a2, c, i, j, l, acharge, bcharge, ccharge, acount, bcount, ccount, nleads
         cdef long_t[:,:] statesdm
         cdef double_t E1, E2, f, phi0, temp1, temp2, PI
@@ -826,7 +826,7 @@ cdef class ApproachRTD(Approach):
                             kh.add_matrix_element(temp2, l, a2, a2, bcharge, a1, b1, bcharge, 4)
 
 
-    cdef void generate_col_nondiag_kern_1st_order_nd(self, long_t a1, long_t charge, KernelHandlerRTD kh) nogil:
+    cdef void generate_col_nondiag_kern_1st_order_nd(self, long_t a1, long_t charge, KernelHandlerRTD kh) noexcept nogil:
         cdef long_t a2, b2, c, i, j, k, l, acharge, bcharge, ccharge, acount, bcount, ccount, nleads
         cdef long_t[:,:] statesdm
         cdef double_t E1, E2, f, phi0, temp1, temp2, PI
@@ -946,7 +946,7 @@ cdef class ApproachRTD(Approach):
                                 kh.add_matrix_element(temp2, l, a2, b2, bcharge, a1, a1, bcharge, 6)
 
 
-    cdef void generate_row_inverse_Liouvillian(self, long_t a1, long_t b1, long_t charge, KernelHandlerRTD kh) nogil:
+    cdef void generate_row_inverse_Liouvillian(self, long_t a1, long_t b1, long_t charge, KernelHandlerRTD kh) noexcept nogil:
         cdef double_t minE, E1
         cdef double_t [:] E = self._Ea
 
@@ -960,7 +960,7 @@ cdef class ApproachRTD(Approach):
         kh.add_matrix_element(1.0/E1, 0, a1, b1, charge, a1, b1, charge, 7)
 
 
-    cdef void set_Ozaki_params(self):
+    cdef void set_Ozaki_params(self) noexcept:
         cdef double_t[:,:] Ozaki_poles_and_residues
 
         cdef double_t BW_T = (abs(self.leads.dlst[0][0]) + abs(self.leads.dlst[0][1])) / 2.0 / min(self.leads.tlst)

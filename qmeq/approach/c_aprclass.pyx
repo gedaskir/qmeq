@@ -101,7 +101,7 @@ cdef class Approach:
     def get_kern_size(self):
         return ApproachPy.get_kern_size(self)
 
-    cpdef void prepare_kern(self):
+    cpdef void prepare_kern(self) noexcept:
         if self.is_prepared and not self.si.states_changed:
             self.clean_arrays()
             return
@@ -117,7 +117,7 @@ cdef class Approach:
         self.si.states_changed = False
         self.is_prepared = True
 
-    cdef void clean_arrays(self):
+    cdef void clean_arrays(self) noexcept:
 
         if not self._mfreeq:
             self._kern[::1] = 0.0
@@ -128,7 +128,7 @@ cdef class Approach:
         self._energy_current[::1] = 0.0
         self._heat_current[::1] = 0.0
 
-    cdef void prepare_arrays(self):
+    cdef void prepare_arrays(self) noexcept:
         ApproachPy.prepare_arrays(self)
 
         self._kern = self.kern
@@ -184,10 +184,10 @@ cdef class Approach:
                 bb = kh.get_ind_dm0(b, b, bcharge)
                 norm_vec[bb] += 1
 
-    cpdef void generate_fct(self):
+    cpdef void generate_fct(self) noexcept:
         pass
 
-    cpdef void generate_kern(self):
+    cpdef void generate_kern(self) noexcept:
         cdef double_t [:] E = self._Ea
         cdef KernelHandler kh = self._kernel_handler
 
@@ -202,10 +202,10 @@ cdef class Approach:
 
     cdef void generate_coupling_terms(self,
             long_t b, long_t bp, long_t bcharge,
-            KernelHandler kh) nogil:
+            KernelHandler kh) noexcept nogil:
         pass
 
-    cpdef void generate_current(self):
+    cpdef void generate_current(self) noexcept:
         pass
 
     cpdef generate_vec(self, phi0):
@@ -229,7 +229,7 @@ cdef class Approach:
 
     #region Solution
 
-    cpdef void solve_kern(self):
+    cpdef void solve_kern(self) noexcept:
         """Finds the stationary state using least squares or using LU decomposition."""
 
         # Replace one equation by the normalisation condition
@@ -285,12 +285,12 @@ cdef class ApproachElPh(Approach):
 
         self._kernel_handler.elph = self.kernel_handler_elph
 
-    cdef void prepare_arrays(self):
+    cdef void prepare_arrays(self) noexcept:
         self._tlst_ph = self.baths.tlst_ph
         self._dlst_ph = self.baths.dlst_ph
         self._Vbbp = self.baths.Vbbp
 
-    cdef void clean_arrays(self):
+    cdef void clean_arrays(self) noexcept:
         pass
 
     def restart(self):
