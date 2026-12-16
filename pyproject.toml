@@ -56,9 +56,7 @@ packages = [
     "qmeq.wrappers",
 ]
 
-[tool.setuptools.package-data]
-"qmeq.approach" = ["*.pyx", "*.c", "*.pyd", "*.o", "*.so"]
-"qmeq.approach.base" = ["*.pyx", "*.c", "*.pyd", "*.o", "*.so"]
-"qmeq.approach.elph" = ["*.pyx", "*.c", "*.pyd", "*.o", "*.so"]
-"qmeq.specfunc" = ["*.pyx", "*.c", "*.pyd", "*.o", "*.so"]
-"qmeq.wrappers" = ["*.pyx", "*.c", "*.pyd", "*.o", "*.so"]
+# The wheels contain the Cython sources (*.pyx and *.pxd from MANIFEST.in), but
+# not the C files that Cython generates from them
+[tool.setuptools.exclude-package-data]
+"*" = ["*.c"]
