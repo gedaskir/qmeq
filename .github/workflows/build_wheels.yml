@@ -50,6 +50,10 @@ jobs:
         env:
           CIBW_BUILD: cp39-* cp310-* cp311-* cp312-* cp313-* cp314-* cp315-*
           CIBW_SKIP: "*-win32 *-win_arm64 *i686 *musllinux* *ppc64le *s390x *universal2"
+          # The Python of the manylinux images compiles with -g, and on Linux the
+          # debug information stays in the extension modules. Drop it when
+          # linking. CFLAGS=-g0 would replace the -O3 of Python as well
+          CIBW_ENVIRONMENT_LINUX: LDFLAGS="-Wl,--strip-debug"
           CIBW_TEST_REQUIRES: pytest
           CIBW_TEST_COMMAND: pytest --pyargs qmeq
 
