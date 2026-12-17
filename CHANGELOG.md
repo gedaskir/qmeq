@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-17
+
 ### Added
 
 - Wheels for Linux on ARM (aarch64) and for macOS on Apple silicon (arm64)
@@ -74,6 +76,7 @@
   * First order von Neumann (1vN)
   * Second order von Neumann (2vN)
 
-[unreleased]: https://github.com/gedaskir/qmeq/compare/1.1...HEAD
+[unreleased]: https://github.com/gedaskir/qmeq/compare/1.1.1...HEAD
+[1.1.1]: https://github.com/gedaskir/qmeq/releases/tag/1.1.1
 [1.1]: https://github.com/gedaskir/qmeq/releases/tag/1.1
 [1.0]: https://github.com/gedaskir/qmeq/releases/tag/1.0
