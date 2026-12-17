@@ -50,7 +50,7 @@ jobs:
           python -m pip install cibuildwheel==4.3.5
           python -m cibuildwheel --output-dir wheelhouse
         env:
-          CIBW_BUILD: cp39-* cp310-* cp311-* cp312-* cp313-* cp314-* cp315-*
+          CIBW_BUILD: cp311-* cp312-* cp313-* cp314-* cp315-*
           CIBW_SKIP: "*-win32 *-win_arm64 *i686 *musllinux* *ppc64le *s390x *universal2"
           # The Python of the manylinux images compiles with -g, and on Linux the
           # debug information stays in the extension modules. Drop it when
@@ -103,8 +103,6 @@ jobs:
     # wait for one of the scarce macOS arm64 runners
     env:
       PYTHON_VERSIONS: |
-        3.9
-        3.10
         3.11
         3.12
         3.13

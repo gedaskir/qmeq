@@ -6,6 +6,10 @@
 
 - Wheels for macOS on Intel (x86_64). On Intel Macs, pip builds QmeQ from the
   source package, which needs a C compiler and libomp (see INSTALL.md)
+- Support for Python 3.9 and 3.10, which reached their end of life on
+  2025-10-31 and 2026-10-01. QmeQ supports the Python versions that have not
+  reached their end of life, now 3.11 to 3.15. On older versions, pip keeps
+  installing QmeQ 1.1.1
 
 ## [1.1.1] - 2026-12-17
 
