@@ -92,9 +92,11 @@ jobs:
           path: ./dist/*.tar.gz
 
   # The macOS wheels target macOS 15 and are tested on macos-15, so also test
-  # the arm64 wheels on a newer macOS
+  # them on a newer macOS before they are published: on a manual run
+  # (TestPyPI) or a release (PyPI), not on every push and pull request
   test_wheels_macos_26:
     name: Test macOS 15 wheels on macos-26
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'release'
     needs: build_wheels
     runs-on: macos-26
     # One job for all versions: the tests take seconds, but each job has to
