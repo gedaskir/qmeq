@@ -24,7 +24,7 @@ copyright = u'2019, Gediminas Kirsanskas'
 author = u'Gediminas Kirsanskas'
 
 version = u'1.1'
-release = u'1.1.1rc1'
+release = u'1.1.1'
 
 language = None
 #today = ''
