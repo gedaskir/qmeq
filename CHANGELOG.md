@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Removed
+
+- Wheels for macOS on Intel (x86_64). On Intel Macs, pip builds QmeQ from the
+  source package, which needs a C compiler and libomp (see INSTALL.md)
+
 ## [1.1.1] - 2026-12-17
 
 ### Added

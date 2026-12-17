@@ -22,8 +22,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macos-15-intel builds x86_64 and macos-15 arm64 wheels
-        os: [ubuntu-24.04, ubuntu-24.04-arm, windows-2022, macos-15-intel, macos-15]
+        # macos-15 builds the arm64 wheels. There are no wheels for Intel Macs:
+        # Homebrew no longer supports them, GitHub drops their runners in 2027,
+        # and their build took about an hour
+        os: [ubuntu-24.04, ubuntu-24.04-arm, windows-2022, macos-15]
 
     steps:
       - uses: actions/checkout@v7
