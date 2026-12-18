@@ -45,9 +45,19 @@ jobs:
           brew install libomp
           echo "MACOSX_DEPLOYMENT_TARGET=15.0" >> "$GITHUB_ENV"
 
+      # Pull requests build only the oldest and the newest Python version.
+      # Pushes to master, manual runs (TestPyPI) and releases build all
       - name: Build wheels
+        shell: bash
         run: |
           python -m pip install cibuildwheel==4.3.5
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            minors=$(python -m cibuildwheel --print-build-identifiers |
+                     sed -n -E 's/^cp3([0-9]+)-.*/\1/p' | sort -n -u)
+            CIBW_BUILD="cp3$(echo "$minors" | head -n 1)-* cp3$(echo "$minors" | tail -n 1)-*"
+            echo "Pull request: building only $CIBW_BUILD"
+            export CIBW_BUILD
+          fi
           python -m cibuildwheel --output-dir wheelhouse
         env:
           # cibuildwheel builds the CPython versions that requires-python in
