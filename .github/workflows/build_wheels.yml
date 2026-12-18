@@ -50,8 +50,11 @@ jobs:
           python -m pip install cibuildwheel==4.3.5
           python -m cibuildwheel --output-dir wheelhouse
         env:
-          CIBW_BUILD: cp311-* cp312-* cp313-* cp314-* cp315-*
-          CIBW_SKIP: "*-win32 *-win_arm64 *i686 *musllinux* *ppc64le *s390x *universal2"
+          # cibuildwheel builds the CPython versions that requires-python in
+          # pyproject.toml allows, up to the newest one it knows. Skip the
+          # free-threaded builds (cp314t and newer): the Cython modules are not
+          # declared compatible with them
+          CIBW_SKIP: "*-win32 *-win_arm64 *i686 *musllinux* *ppc64le *s390x *universal2 cp3??t-*"
           # The Python of the manylinux images compiles with -g, and on Linux the
           # debug information stays in the extension modules. Drop it when
           # linking. CFLAGS=-g0 would replace the -O3 of Python as well
@@ -101,23 +104,29 @@ jobs:
     runs-on: macos-26
     # One job for all versions: the tests take seconds, but each job has to
     # wait for one of the scarce macOS arm64 runners
-    env:
-      PYTHON_VERSIONS: |
-        3.11
-        3.12
-        3.13
-        3.14
-        3.15
 
     steps:
-      - uses: actions/setup-python@v7
-        with:
-          python-version: ${{ env.PYTHON_VERSIONS }}
-
       - uses: actions/download-artifact@v8
         with:
           name: wheels-macos-15
           path: wheelhouse
+
+      # Test the Python versions that wheels were built for, for example 3.13
+      # for qmeq-1.2-cp313-cp313-macosx_15_0_arm64.whl
+      - name: Find the Python versions of the wheels
+        id: versions
+        run: |
+          versions=$(ls wheelhouse/*.whl | sed -E 's/.*-cp3([0-9]+)-.*/3.\1/' | sort -u -t. -k2,2n)
+          if [ -z "$versions" ]; then
+            echo "::error::No wheels to test"
+            exit 1
+          fi
+          echo "$versions"
+          { echo "list<<EOF"; echo "$versions"; echo "EOF"; } >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ steps.versions.outputs.list }}
 
       # Install QmeQ only from the downloaded wheels, not from PyPI. Test all
       # versions, also after a failure, and fail at the end
@@ -125,6 +134,7 @@ jobs:
         working-directory: ${{ runner.temp }}
         env:
           WHEELHOUSE: ${{ github.workspace }}/wheelhouse
+          PYTHON_VERSIONS: ${{ steps.versions.outputs.list }}
         run: |
           failed=
           for v in $PYTHON_VERSIONS; do
