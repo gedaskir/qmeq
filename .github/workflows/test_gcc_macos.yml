@@ -1,0 +1,48 @@
+name: Test build with GCC on macOS
+
+# The wheels are built with Apple clang, so check that building from source
+# with GCC also works on macOS. It runs only on demand, for example with
+#   gh workflow run test_gcc_macos.yml --repo gedaskir/qmeq --ref <branch>
+on:
+  workflow_dispatch:
+
+# The job only reads the repository
+permissions:
+  contents: read
+
+jobs:
+  test_gcc_macos:
+    name: Test build with GCC on macOS
+    runs-on: macos-15
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      # This Python is a universal2 build for macOS 10.13. GCC builds only for
+      # the architecture of the runner, and its libraries need macOS 11 or
+      # newer, so build for arm64 and macOS 15 like the wheels
+      - name: Build and install with GCC
+        run: python -m pip install -v .
+        env:
+          CC: gcc-15
+          ARCHFLAGS: -arch arm64
+          MACOSX_DEPLOYMENT_TARGET: '15.0'
+
+      - name: Check that the OpenMP runtime of GCC is used
+        working-directory: ${{ runner.temp }}
+        run: |
+          RTD=$(python -c "import qmeq.approach.base.c_RTD as m; print(m.__file__)")
+          otool -L "$RTD"
+          otool -L "$RTD" | grep -q libgomp
+
+      - name: Run tests
+        working-directory: ${{ runner.temp }}
+        run: |
+          python -m pip install pytest
+          python -m pytest --pyargs qmeq

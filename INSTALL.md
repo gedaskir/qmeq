@@ -4,7 +4,9 @@ Installation of QmeQ
 QmeQ can be installed through [pip][pip] or by building it from source.
 To be able to use and build QmeQ you need to have:
 
-* [Python][Python] 3 with [setuptools][setuptools] installed,
+* [Python][Python] 3.11 or newer with [setuptools][setuptools] installed
+  (QmeQ supports the Python versions that have not reached their
+  [end of life][pyversions]),
 * [Cython][Cython] and a C compiler compatible with it,
 * [NumPy][NumPy] package,
 * [SciPy][Scipy] package.
@@ -119,6 +121,7 @@ The generated documentation should be in
 *'path to qmeq source'/docs/build/index.html*
 
 [Python]: http://www.python.org
+[pyversions]: https://devguide.python.org/versions/
 [Cython]: http://cython.org
 [NumPy]: http://www.numpy.org
 [SciPy]: http://www.scipy.org
