@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - master
+  # A pull request with the label "skip ci" builds nothing (see build_wheels)
   pull_request:
   # A manual run builds all wheels and tests the macOS wheels on macOS 26.
   # It publishes to TestPyPI only with testpypi set, for example with
@@ -23,8 +24,14 @@ permissions:
   contents: read
 
 jobs:
+  # Skip the build of a pull request that has the label "skip ci", for example
+  # one whose change a manual run has already tested. The label counts from
+  # the next run: set it when creating the pull request
+  # (gh pr create --label "skip ci") or before the next push. The other jobs
+  # wait for the build jobs or only run on a manual run or a release
   build_wheels:
     name: Build wheels on ${{ matrix.os }}
+    if: github.event_name != 'pull_request' || !contains(github.event.pull_request.labels.*.name, 'skip ci')
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -86,6 +93,8 @@ jobs:
 
   build_sdist:
     name: Build the source package
+    # The same condition as for build_wheels
+    if: github.event_name != 'pull_request' || !contains(github.event.pull_request.labels.*.name, 'skip ci')
     runs-on: ubuntu-24.04
 
     steps:
