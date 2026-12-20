@@ -35,10 +35,7 @@ class KernelHandler:
             true if it's included
         """
         bbp = self.si.get_ind_dm0(b, bp, bcharge)
-        if bbp == -1:
-            return False
-
-        return True
+        return bbp != -1
 
     def is_unique(self, b, bp, bcharge):
         """ Check if the entry :math:`|b><bp|` is unique.
@@ -63,7 +60,7 @@ class KernelHandler:
     def set_energy(self, energy, b, bp, bcharge):
         bbp = self.si.get_ind_dm0(b, bp, bcharge)
         bbpi = self.ndm0 + bbp - self.npauli
-        bbpi_bool = True if bbpi >= self.ndm0 else False
+        bbpi_bool = bbpi >= self.ndm0
 
         if bbpi_bool:
             self.kern[bbp, bbpi] = self.kern[bbp, bbpi] + energy
@@ -93,7 +90,7 @@ class KernelHandler:
         """
         bbp = self.si.get_ind_dm0(b, bp, bcharge)
         bbpi = self.ndm0 + bbp - self.npauli
-        bbpi_bool = True if bbpi >= self.ndm0 else False
+        bbpi_bool = bbpi >= self.ndm0
 
         aap = self.si.get_ind_dm0(a, ap, acharge)
         aapi = self.ndm0 + aap - self.npauli
@@ -153,7 +150,7 @@ class KernelHandler:
             return 0.0
 
         bbpi = self.ndm0 + bbp - self.npauli
-        bbpi_bool = True if bbpi >= self.ndm0 else False
+        bbpi_bool = bbpi >= self.ndm0
 
         phi0_real = self.phi0[bbp]
         phi0_imag = 0
@@ -212,7 +209,7 @@ class KernelHandlerMatrixFree(KernelHandler):
         """
         bbp = self.si.get_ind_dm0(b, bp, bcharge)
         bbpi = self.ndm0 + bbp - self.npauli
-        bbpi_bool = True if bbpi >= self.ndm0 else False
+        bbpi_bool = bbpi >= self.ndm0
 
         phi0aap = self.get_phi0_element(a, ap, acharge)
         dphi0_dt_bbp = -1j*fct*phi0aap

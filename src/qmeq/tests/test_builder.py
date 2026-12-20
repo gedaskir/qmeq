@@ -143,9 +143,8 @@ def test_Builder_double_dot_spinful():
     itypes = [0, 1, 2]
     repetitions = 3
     for kerntype, itype in itertools.product(kerns, itypes):
-        if kerntype in {'Pauli', 'pyPauli', 'Lindblad', 'pyLindblad'} and itype in [0, 1]:
-            continue
-        elif kerntype in {'RTD', 'pyRTD'} and itype in [0, 2]:
+        if ((kerntype in {'Pauli', 'pyPauli', 'Lindblad', 'pyLindblad'} and itype in [0, 1])
+                or (kerntype in {'RTD', 'pyRTD'} and itype in [0, 2])):
             continue
 
         system = Builder(p.nsingle, p.hsingle, p.coulomb, p.nleads, p.tleads, p.mulst, p.tlst, p.dlst,
@@ -314,7 +313,7 @@ def test_Builder_coulomb_symmetry_spin():
     # Spinless, m_less_n=False, herm_c=True
     coulomb1 = {}
     for m, n, k, l in itertools.product(range(nsingle), repeat=4):
-        if not ((l, k, n, m) in coulomb1.keys()):
+        if not ((l, k, n, m) in coulomb1):
             coulomb1.update({(m, n, k, l): Vmnkl(m,n,k,l)/2})
 
     sys1_spinless = Builder(nsingle=nsingle, coulomb=coulomb1, mtype_qd=complex, m_less_n=False, herm_c=True)
@@ -332,7 +331,7 @@ def test_Builder_coulomb_symmetry_spin():
     # Spinless, m_less_n=True, herm_c=True
     coulomb3 = {}
     for m, n, k, l in itertools.product(range(nsingle), repeat=4):
-        if m <= n and not ((l, k, n, m) in coulomb3.keys()):
+        if m <= n and not ((l, k, n, m) in coulomb3):
             coulomb3.update({(m, n, k, l): Vmnkl(m,n,k,l)})
 
     sys3_spinless = Builder(nsingle=nsingle, coulomb=coulomb3, mtype_qd=complex, m_less_n=True, herm_c=True)
@@ -384,9 +383,8 @@ def serial_triple_dot_coulomb_symmetry_spin():
     for m, n, k, l in itertools.product(range(nsingle), repeat=4):
         if m == n == k == l:
             coulomb.append([m,m,m,m,u/2]) # Direct
-        if dotindex[m] == dotindex[k]:
-            if m == n and k == l and m != k:
-                coulomb.append([m,m,k,k,uex/2]) # Exchange
+        if dotindex[m] == dotindex[k] and m == n and k == l and m != k:
+            coulomb.append([m,m,k,k,uex/2]) # Exchange
         if m != n and k != l:
             # Intradot
             if dotindex[m] == dotindex[n]:

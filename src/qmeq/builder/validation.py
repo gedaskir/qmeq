@@ -2,14 +2,13 @@
 
 
 def validate_kerntype(kerntype):
-    if isinstance(kerntype, str):
-        if kerntype not in {'Pauli', 'Lindblad', 'Redfield', '1vN', '2vN', 'pyPauli',
-                    'pyLindblad', 'pyRedfield', 'py1vN', 'py2vN', 'pyRTD', 'RTD'}:
-            print("WARNING: Allowed kerntype values are: " +
-                  "\'Pauli\', \'Lindblad\', \'Redfield\', \'1vN\', \'2vN\', " +
-                  "\'pyPauli\', \'pyLindblad\', \'pyRedfield\', \'py1vN\', \'py2vN\', \'RTD\'. " +
-                  "Using default kerntype=\'Pauli\'.")
-            kerntype = 'Pauli'
+    if isinstance(kerntype, str) and kerntype not in {'Pauli', 'Lindblad', 'Redfield', '1vN', '2vN', 'pyPauli',
+                                                      'pyLindblad', 'pyRedfield', 'py1vN', 'py2vN', 'pyRTD', 'RTD'}:
+        print("WARNING: Allowed kerntype values are: " +
+              "\'Pauli\', \'Lindblad\', \'Redfield\', \'1vN\', \'2vN\', " +
+              "\'pyPauli\', \'pyLindblad\', \'pyRedfield\', \'py1vN\', \'py2vN\', \'RTD\'. " +
+              "Using default kerntype=\'Pauli\'.")
+        kerntype = 'Pauli'
     return kerntype
 
 

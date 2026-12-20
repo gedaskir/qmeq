@@ -91,7 +91,6 @@ def test_ssquare_eigenstates():
     assert norm(ssquare_eigenstates(2,  0, si)[0] - np.array([[1.0, 0.0, 0.0], [0.0, -0.5*np.sqrt(2), 0.0], [0.0, -0.5*np.sqrt(2), 0.0], [0.0, 0.0, 1.0]])) < EPS
     assert norm(ssquare_eigenstates(2,  0, si)[1] - np.array([[0.0], [-0.5*np.sqrt(2)], [0.5*np.sqrt(2)], [0.0]])) < EPS
     assert ssquare_eigenstates(2, -2, si)[0].tolist() == [[1]]
-    pass
 
 
 def test_ssquare_all_szlow():
@@ -192,13 +191,7 @@ def test_QuantumDot(symmetry=None):
         #
         qd.diagonalise()
         assert norm(qd.Ea - data0[indexing]) < EPS
-        if indexing == 'Lin':
-            assert qd.hamlst[0].tolist() == [[0.0]]
-            assert qd.hamlst[1].tolist() == [[2.0, 20.0, 0.0, 0.0], [20.0, 1.0, 0.0, 0.0], [0.0, 0.0, 2.0, 20.0], [0.0, 0.0, 20.0, 1.0]]
-            assert qd.hamlst[2].tolist() == [[33.0, 0.0, 0.0, 0.0, 0.0, 0.0], [0.0, 84.0, 20.0, 20.0, 0.0, 0.0], [0.0, 20.0, 33.0, 0.0, 20.0, 0.0], [0.0, 20.0, 0.0, 33.0, 20.0, 0.0], [0.0, 0.0, 20.0, 20.0, 82.0, 0.0], [0.0, 0.0, 0.0, 0.0, 0.0, 33.0]]
-            assert qd.hamlst[3].tolist() == [[145.0, 20.0, 0.0, 0.0], [20.0, 144.0, 0.0, 0.0], [0.0, 0.0, 145.0, 20.0], [0.0, 0.0, 20.0, 144.0]]
-            assert qd.hamlst[4].tolist() == [[286.0]]
-        elif indexing == 'charge':
+        if indexing in ('Lin', 'charge'):
             assert qd.hamlst[0].tolist() == [[0.0]]
             assert qd.hamlst[1].tolist() == [[2.0, 20.0, 0.0, 0.0], [20.0, 1.0, 0.0, 0.0], [0.0, 0.0, 2.0, 20.0], [0.0, 0.0, 20.0, 1.0]]
             assert qd.hamlst[2].tolist() == [[33.0, 0.0, 0.0, 0.0, 0.0, 0.0], [0.0, 84.0, 20.0, 20.0, 0.0, 0.0], [0.0, 20.0, 33.0, 0.0, 20.0, 0.0], [0.0, 20.0, 0.0, 33.0, 20.0, 0.0], [0.0, 0.0, 20.0, 20.0, 82.0, 0.0], [0.0, 0.0, 0.0, 0.0, 0.0, 33.0]]
@@ -242,13 +235,7 @@ def test_QuantumDot(symmetry=None):
 
         qd.diagonalise()
         assert norm(qd.Ea - data1[indexing]) < EPS
-        if indexing == 'Lin':
-            assert norm(qd.hamlst[0] - [[0.0]]) < EPS
-            assert norm(qd.hamlst[1] - [[2.0, 0.77, 0.0, 0.0], [0.77, 1.23, 0.0, 0.0], [0.0, 0.0, 2.0, 0.77], [0.0, 0.0, 0.77, 1.23]]) < EPS
-            assert norm(qd.hamlst[2] - [[33.23, 0.0, 0.0, 0.0, 0.0, 0.0], [0.0, 84.0, 0.77, 0.77, 0.0, 0.0], [0.0, 0.77, 33.23, 0.0, 0.77, 0.0], [0.0, 0.77, 0.0, 33.23, 0.77, 0.0], [0.0, 0.0, 0.77, 0.77, 3.01, 0.0], [0.0, 0.0, 0.0, 0.0, 0.0, 33.23]]) < EPS
-            assert norm(qd.hamlst[3] - [[145.23, 0.77, 0.0, 0.0], [0.77, 65.01, 0.0, 0.0], [0.0, 0.0, 145.23, 0.77], [0.0, 0.0, 0.77, 65.01]]) < EPS
-            assert norm(qd.hamlst[4] - [[207.01]]) < EPS
-        elif indexing == 'charge':
+        if indexing in ('Lin', 'charge'):
             assert norm(qd.hamlst[0] - [[0.0]]) < EPS
             assert norm(qd.hamlst[1] - [[2.0, 0.77, 0.0, 0.0], [0.77, 1.23, 0.0, 0.0], [0.0, 0.0, 2.0, 0.77], [0.0, 0.0, 0.77, 1.23]]) < EPS
             assert norm(qd.hamlst[2] - [[33.23, 0.0, 0.0, 0.0, 0.0, 0.0], [0.0, 84.0, 0.77, 0.77, 0.0, 0.0], [0.0, 0.77, 33.23, 0.0, 0.77, 0.0], [0.0, 0.77, 0.0, 33.23, 0.77, 0.0], [0.0, 0.0, 0.77, 0.77, 3.01, 0.0], [0.0, 0.0, 0.0, 0.0, 0.0, 33.23]]) < EPS

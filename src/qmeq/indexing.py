@@ -733,10 +733,8 @@ class StateIndexingPauli(StateIndexing):
         """
         for j1 in range(self.ncharge):
             self.shiftlst0[j1+1] = self.shiftlst0[j1] + len(self.statesdm[j1])
-            counter = 0
-            for j2 in self.statesdm[j1]:
+            for counter, j2 in enumerate(self.statesdm[j1]):
                 self.dictdm[j2] = counter
-                counter += 1
         self.set_mapdm()
 
     def set_mapdm(self):
@@ -916,10 +914,8 @@ class StateIndexingDM(StateIndexing):
             if j1 < self.ncharge-1:
                 self.shiftlst1[j1+1] = (self.shiftlst1[j1]
                                         + len(self.statesdm[j1])*len(self.statesdm[j1+1]))
-            counter = 0
-            for j2 in self.statesdm[j1]:
+            for counter, j2 in enumerate(self.statesdm[j1]):
                 self.dictdm[j2] = counter
-                counter += 1
         self.set_mapdm()
 
     def set_mapdm(self):
@@ -965,16 +961,15 @@ class StateIndexingDM(StateIndexing):
                 elif self.indexing == 'ssq':
                     (b_ch,  b_sz,  b_ssq,  b_alpha) = self.ind_qn[b]
                     (bp_ch, bp_sz, bp_ssq, bp_alpha) = self.ind_qn[bp]
-                    if (b_sz, b_ssq) == (bp_sz, bp_ssq):
-                        if b_ssq == -b_sz:
-                            add_elem(counter, bp, b, charge, dictq=False, conjq=False)
-                            add_elem(counter, b, bp, charge)
-                            for sz in range(b_sz+2, b_ssq+1, 2):
-                                b1 = self.qn_ind[(b_ch,  sz, b_ssq,  b_alpha)]
-                                b1p = self.qn_ind[(bp_ch, sz, bp_ssq, bp_alpha)]
-                                add_elem(counter, b1p, b1, charge, dictq=False, conjq=False)
-                                add_elem(counter, b1, b1p, charge, dictq=False)
-                            counter = counter+1
+                    if (b_sz, b_ssq) == (bp_sz, bp_ssq) and b_ssq == -b_sz:
+                        add_elem(counter, bp, b, charge, dictq=False, conjq=False)
+                        add_elem(counter, b, bp, charge)
+                        for sz in range(b_sz+2, b_ssq+1, 2):
+                            b1 = self.qn_ind[(b_ch,  sz, b_ssq,  b_alpha)]
+                            b1p = self.qn_ind[(bp_ch, sz, bp_ssq, bp_alpha)]
+                            add_elem(counter, b1p, b1, charge, dictq=False, conjq=False)
+                            add_elem(counter, b1, b1p, charge, dictq=False)
+                        counter = counter+1
                 else:
                     add_elem(counter, bp, b, charge, dictq=False, conjq=False)
                     counter = add_elem(counter, b, bp, charge)
@@ -1118,10 +1113,8 @@ class StateIndexingDMc(StateIndexing):
             if j1 < self.ncharge-1:
                 self.shiftlst1[j1+1] = (self.shiftlst1[j1]
                                         + len(self.statesdm[j1])*len(self.statesdm[j1+1]))
-            counter = 0
-            for j2 in self.statesdm[j1]:
+            for counter, j2 in enumerate(self.statesdm[j1]):
                 self.dictdm[j2] = counter
-                counter += 1
         self.set_mapdm()
 
     def set_mapdm(self):
@@ -1167,14 +1160,13 @@ class StateIndexingDMc(StateIndexing):
                 elif self.indexing == 'ssq':
                     (b_ch,  b_sz,  b_ssq,  b_alpha) = self.ind_qn[b]
                     (bp_ch, bp_sz, bp_ssq, bp_alpha) = self.ind_qn[bp]
-                    if (b_sz, b_ssq) == (bp_sz, bp_ssq):
-                        if b_ssq == -b_sz:
-                            add_elem(counter, b, bp, charge)
-                            for sz in range(b_sz+2, b_ssq+1, 2):
-                                b1 = self.qn_ind[(b_ch,  sz, b_ssq,  b_alpha)]
-                                b1p = self.qn_ind[(bp_ch, sz, bp_ssq, bp_alpha)]
-                                add_elem(counter, b1, b1p, charge, dictq=False)
-                            counter = counter+1
+                    if (b_sz, b_ssq) == (bp_sz, bp_ssq) and b_ssq == -b_sz:
+                        add_elem(counter, b, bp, charge)
+                        for sz in range(b_sz+2, b_ssq+1, 2):
+                            b1 = self.qn_ind[(b_ch,  sz, b_ssq,  b_alpha)]
+                            b1p = self.qn_ind[(bp_ch, sz, bp_ssq, bp_alpha)]
+                            add_elem(counter, b1, b1p, charge, dictq=False)
+                        counter = counter+1
                 else:
                     counter = add_elem(counter, b, bp, charge)
         self.ndm0 = counter

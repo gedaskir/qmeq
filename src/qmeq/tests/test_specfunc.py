@@ -22,12 +22,12 @@ def test_func_pauli():
         fp = f(+2, mu, T, Dm, Dp, itype)
         assert norm(fm+fp - 2*np.pi*np.ones(2)) < EPS
         #
-        for itype in {0, 2, 4}:
+        for itype in (0, 2, 4):
             Ecb = 4.99
             assert norm( f(Ecb, mu, T, Dm, Dp, itype) - [0.04247219960243555, 6.240713107577151] ) < EPS
             Ecb = 5.01
             assert f(Ecb, mu, T, Dm, Dp, itype).tolist() == [0., 0.]
-        for itype in {1, 3}:
+        for itype in (1, 3):
             assert norm( f(Ecb, mu, T, Dm, Dp, itype) - [0.04163676679420959, 6.241548540385377] ) < EPS
 
 
@@ -56,7 +56,7 @@ def test_func_1vN():
         assert norm(r0 - rr0-1j*ri) < EPS2
         assert norm(r1 - rr1-1j*ri) < EPS2
         assert norm(r2 - 1j*ri) < EPS2
-        for itype in {0, 2}:
+        for itype in (0, 2):
             r0 = f(Dp+0.1, mu, T, Dm, Dp, itype, 10000)
             assert norm(r0.imag - np.zeros(4)) < EPS
             r0 = f(Dm-0.1, mu, T, Dm, Dp, itype, 10000)

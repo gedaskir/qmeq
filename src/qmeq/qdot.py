@@ -662,11 +662,11 @@ def make_coulomb_dict(qd, coulomb):
             m, n, k, l = j0
             U = coulomb_dict[j0]
             # up, down, down, up
-            if not herm_c or (l, k+nss, n+nss, m) not in coulomb_dict_spin.keys():
+            if not herm_c or (l, k+nss, n+nss, m) not in coulomb_dict_spin:
                 coulomb_dict_spin.update({(m, n+nss, k+nss, l): U})
             # down, up, up, down
             if m_less_n:
-                if not herm_c or (k, l+nss, m+nss, n) not in coulomb_dict_spin.keys():
+                if not herm_c or (k, l+nss, m+nss, n) not in coulomb_dict_spin:
                     coulomb_dict_spin.update({(n, m+nss, l+nss, k): U})
             else:
                 coulomb_dict_spin.update({(m+nss, n, k, l+nss): U})

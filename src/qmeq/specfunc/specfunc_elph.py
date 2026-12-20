@@ -30,7 +30,7 @@ class FuncPauliElPh:
     def __init__(self, tlst, dlst, bath_func, eps):
         self.tlst, self.dlst = tlst, dlst
         self.bath_func = bath_func
-        self.bath_func_q = False if bath_func is None else True
+        self.bath_func_q = bath_func is not None
         self.eps = eps
         #
         self.bose, self.dos = FuncBose(), Func()
@@ -63,7 +63,7 @@ class Func1vNElPh:
         self.tlst, self.dlst = tlst, dlst
         self.itype, self.limit = itype, limit
         self.bath_func = bath_func
-        self.bath_func_q = False if bath_func is None else True
+        self.bath_func_q = bath_func is not None
         self.eps = eps
         #
         self.bose, self.dos = FuncBose(), Func()

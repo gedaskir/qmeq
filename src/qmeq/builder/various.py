@@ -401,7 +401,6 @@ def print_state(self, b_, eps=0.0, prntq=True, filename=None, separator=''):
             f.writelines(sout+'\n')
     if prntq:
         print(sout)
-    pass
 
 
 def print_all_states(self, filename, eps=0.0, separator='', mode='w'):
@@ -427,4 +426,3 @@ def print_all_states(self, filename, eps=0.0, separator='', mode='w'):
         f.close()
     for ind in range(self.si.nmany):
         print_state(self, ind, eps, False, filename, separator)
-    pass

@@ -236,13 +236,12 @@ class ApproachPyRTD(Approach):
                       'when calculating the energy current.')
                 self.printed_warning_ImGamma = True
 
-        if self.si.nsingle == 0:
-            if not self.nsingle_warning_printed:
-                print('Warning! No single particle tunneling amplitudes (tleads) detected. Corrections to the energy ' +
-                      'current in the RTD approach uses tleads. Please specify BuilderManyBody.tleads_array and ' +
-                      'BuilderManyBody.nsingle, if possible.\n\nThe correction terms can be neglected if no single' +
-                      ' particle state is connected to more than one lead.')
-                self.nsingle_warning_printed = True
+        if self.si.nsingle == 0 and not self.nsingle_warning_printed:
+            print('Warning! No single particle tunneling amplitudes (tleads) detected. Corrections to the energy ' +
+                  'current in the RTD approach uses tleads. Please specify BuilderManyBody.tleads_array and ' +
+                  'BuilderManyBody.nsingle, if possible.\n\nThe correction terms can be neglected if no single' +
+                  ' particle state is connected to more than one lead.')
+            self.nsingle_warning_printed = True
 
     def generate_fct(self):
         """
