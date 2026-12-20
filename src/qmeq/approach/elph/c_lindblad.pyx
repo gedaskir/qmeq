@@ -12,15 +12,12 @@
 # Python imports
 
 import numpy as np
-import itertools
 
 from ...wrappers.mytypes import doublenp
-from ...wrappers.mytypes import complexnp
 
 # Cython imports
 
 cimport numpy as np
-cimport cython
 
 from libc.math cimport sqrt
 
@@ -66,7 +63,7 @@ cdef class ApproachLindblad(ApproachElPh):
         cdef KernelHandler kh = self._kernel_handler.elph
         cdef long_t nbaths = kh.nbaths
 
-        cdef long_t b, bp, bcharge, l, i
+        cdef long_t b, bp, l, i
         cdef double_t Ebbp
 
         func_pauli = FuncPauliElPh(self._tlst_ph, self._dlst_ph,

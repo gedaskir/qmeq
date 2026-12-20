@@ -12,15 +12,12 @@
 # Python imports
 
 import numpy as np
-import itertools
 
 from ...wrappers.mytypes import doublenp
-from ...wrappers.mytypes import complexnp
 
 # Cython imports
 
 cimport numpy as np
-cimport cython
 
 from libc.math cimport sqrt
 

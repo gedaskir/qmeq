@@ -9,20 +9,7 @@
 """Module containing cython functions, which generate first order Redfield kernel.
    For docstrings see documentation of module neumann1."""
 
-# Python imports
-
-import numpy as np
-import itertools
-
-from ...wrappers.mytypes import doublenp
-from ...wrappers.mytypes import complexnp
-
 # Cython imports
-
-cimport numpy as np
-cimport cython
-
-from ...specfunc.c_specfunc_elph cimport Func1vNElPh
 
 from ..c_aprclass cimport ApproachElPh
 from ..c_kernel_handler cimport KernelHandler

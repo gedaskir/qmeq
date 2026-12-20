@@ -12,15 +12,12 @@
 # Python imports
 
 import numpy as np
-import itertools
 
 from ...wrappers.mytypes import doublenp
-from ...wrappers.mytypes import complexnp
 
 # Cython imports
 
 cimport numpy as np
-cimport cython
 
 from ...specfunc.c_specfunc cimport func_pauli
 from ..c_aprclass cimport Approach
@@ -125,13 +122,12 @@ cdef class ApproachPauli(Approach):
         cdef double_t [:] E = self._Ea
         cdef double_t [:, :, :] paulifct = self._paulifct
 
-        cdef long_t i, j, l
-        cdef long_t bcharge, ccharge, bcount, ccount
+        cdef long_t i, l
+        cdef long_t bcharge, ccharge
         cdef long_t b, c, bb, cc, cb
         cdef double_t fct1, fct2
 
         cdef KernelHandler kh = self._kernel_handler
-        cdef long_t [:, :] statesdm = kh.statesdm
         cdef long_t nleads = kh.nleads
 
         cdef double_t [:] current = self._current
@@ -144,9 +140,6 @@ cdef class ApproachPauli(Approach):
 
             bcharge = kh.all_ba[i, 2]
             ccharge = bcharge+1
-
-            bcount = kh.statesdm_count[bcharge]
-            ccount = kh.statesdm_count[ccharge] if ccharge <= kh.ncharge else 0
 
             bb = kh.get_ind_dm0(b, b, bcharge)
             cc = kh.get_ind_dm0(c, c, ccharge)

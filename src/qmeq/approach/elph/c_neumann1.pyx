@@ -12,15 +12,12 @@
 # Python imports
 
 import numpy as np
-import itertools
 
-from ...wrappers.mytypes import doublenp
 from ...wrappers.mytypes import complexnp
 
 # Cython imports
 
 cimport numpy as np
-cimport cython
 
 from ...specfunc.c_specfunc_elph cimport Func1vNElPh
 
@@ -61,7 +58,7 @@ cdef class Approach1vN(ApproachElPh):
         cdef KernelHandler kh = self._kernel_handler.elph
         cdef long_t nbaths = kh.nbaths
 
-        cdef long_t b, bp, bbp, bb, bcharge, l, i
+        cdef long_t b, bp, bbp, bcharge, l, i
         cdef double_t Ebbp
 
         func_1vN_elph = Func1vNElPh(self._tlst_ph, self._dlst_ph,

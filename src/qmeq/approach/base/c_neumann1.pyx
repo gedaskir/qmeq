@@ -12,15 +12,12 @@
 # Python imports
 
 import numpy as np
-import itertools
 
-from ...wrappers.mytypes import doublenp
 from ...wrappers.mytypes import complexnp
 
 # Cython imports
 
 cimport numpy as np
-cimport cython
 
 from ...specfunc.c_specfunc cimport func_1vN
 
@@ -167,7 +164,6 @@ cdef class Approach1vN(Approach):
         # --------------------------------------------------
 
     cpdef void generate_current(self) noexcept:
-        cdef double_t [:] E = self._Ea
         cdef complex_t [:, :, :] Tba = self._Tba
 
         cdef complex_t [:, :, :] phi1fct = self._phi1fct

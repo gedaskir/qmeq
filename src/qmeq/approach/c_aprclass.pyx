@@ -8,19 +8,12 @@
 
 # Python imports
 
-import numpy as np
-
 from .aprclass import Approach as ApproachPy
 from .aprclass import ApproachElPh as ApproachElPhPy
 
-from ..wrappers.mytypes import longnp
 from ..wrappers.mytypes import doublenp
-from ..wrappers.mytypes import complexnp
 
 # Cython imports
-
-cimport numpy as np
-cimport cython
 
 from cython.parallel cimport prange
 from ..wrappers.c_lapack cimport LapackSolverDGESV

@@ -12,15 +12,12 @@
 # Python imports
 
 import numpy as np
-import itertools
 
-from ...wrappers.mytypes import complexnp
 from ...wrappers.mytypes import doublenp
 
 # Cython imports
 
 cimport numpy as np
-cimport cython
 
 from ...specfunc.c_specfunc_elph cimport FuncPauliElPh
 

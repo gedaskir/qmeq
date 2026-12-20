@@ -12,24 +12,15 @@
 # Python imports
 
 import numpy as np
-import itertools
 
 from .neumann2 import get_htransf_phi1k
-from .neumann2 import get_htransf_fk
 from .neumann2 import Approach2vN as Approach2vNPy
 
-from ..aprclass import ApproachBase2vN
-
-from ...specfunc.specfunc import kernel_fredriksen
-from ...specfunc.specfunc import hilbert_fredriksen
-
-from ...wrappers.mytypes import doublenp
 from ...wrappers.mytypes import complexnp
 
 # Cython imports
 
 cimport numpy as np
-cimport cython
 
 cdef double_t pi = 3.14159265358979323846
 
@@ -134,7 +125,6 @@ cdef class TermsCalculator2vN:
 
         cdef double_t [:] Ek_grid = self.Ek_grid_ext
 
-        cdef long_t ncharge = kh.ncharge
         cdef long_t nleads = kh.nleads
         cdef long_t ndm0 = kh.ndm0
         cdef long_t ndm1 = kh.ndm1
@@ -235,21 +225,16 @@ cdef class TermsCalculator2vN:
 
     cdef void phi1k_iterate(self, long_t k, long_t l, KernelHandler kh) noexcept:
 
-        cdef long_t i, j, j1, j2, l1
+        cdef long_t i, j1, j2, l1
         cdef long_t acharge, bcharge, ccharge, dcharge, charge
         cdef long_t c, b, cb, a1, b1, c1, d1, ba1, c1b1, c1b, d1c1, d1c, b1a1, cb1, bbp
 
         cdef double_t [:] E = self.Ea
         cdef complex_t [:, :, :] Tba = self.Tba
 
-        cdef complex_t [:, :, :, :] phi1k = self.phi1k_delta_old
-        cdef complex_t [:, :, :, :] kern1k_inv = self.kern1k_inv
-        cdef complex_t [:, :, : ,:] hphi1k = self.hphi1k_delta
-
         cdef double_t [:, :] fk = self.fkp
         cdef double_t [:] Ek_grid = self.Ek_grid_ext
 
-        cdef long_t ncharge = kh.ncharge
         cdef long_t nleads = kh.nleads
         cdef long_t ndm0 = kh.ndm0
         cdef long_t ndm1 = kh.ndm1

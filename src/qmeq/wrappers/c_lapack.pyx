@@ -13,7 +13,6 @@ import numpy as np
 # Cython imports
 
 cimport numpy as np
-cimport cython
 
 from libc.stdlib cimport malloc, free
 

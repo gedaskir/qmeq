@@ -17,9 +17,7 @@ from libc.math cimport sin
 from libc.math cimport cos
 from libc.math cimport tanh
 from libc.math cimport atan
-from libc.math cimport floor
 from libc.math cimport sqrt
-from libc.math cimport tan
 from libc.math cimport fabs
 
 #Factors needed to evaluate the digamma function
@@ -169,12 +167,12 @@ cdef int_t func_1vN(double_t Ecb, double_t mu, double_t T,
                     double_t Dm, double_t Dp,
                     int_t itype, int_t limit,
                     complex_t [:] rez) noexcept:
-    cdef double_t alpha, Rm, Rp, err
+    cdef double_t alpha, Rm, Rp, _err
     cdef complex_t cur0, cur1, en0, en1, const0, const1
     # -------------------------
     if itype == 0:
         alpha, Rm, Rp = (Ecb-mu)/T, (Dm-mu)/T, (Dp-mu)/T
-        cur0, err = quad(fermi_func, Rm, Rp,
+        cur0, _err = quad(fermi_func, Rm, Rp,
                          weight='cauchy', wvar=alpha,
                          epsabs=1.0e-6, epsrel=1.0e-6, limit=limit)
         cur0 = cur0 + (-1.0j*pi*fermi_func(alpha) if Rm < alpha < Rp else 0.0j)
@@ -256,8 +254,8 @@ cdef complex_t digamma(complex_t z) noexcept nogil:
 cdef complex_t polygamma( complex_t U, long_t K ) noexcept nogil:
     """Calculates the Kth derivative of the digamma function with argument U."""
     cdef complex_t hh1, hh2, hh3, V, H, R, P
-    cdef double X, A, B, T, Y
-    cdef long_t i, K1
+    cdef double X, A, B, T
+    cdef long_t i, _i, K1
 
     X = U.real
     A = fabs( X )
@@ -273,7 +271,7 @@ cdef complex_t polygamma( complex_t U, long_t K ) noexcept nogil:
 
     if A < 15:
         H = 1/(V**float(K1))
-        for i in range(15-<int>A):
+        for _i in range(15-<int>A):
             V = V + 1.0
             H = H + 1/(V**float(K1))
         V = V + 1.0
@@ -298,7 +296,6 @@ cdef complex_t polygamma( complex_t U, long_t K ) noexcept nogil:
     if X < 0 :
         V =  V * pi
         X = V.real
-        Y = V.imag
         A = sin( X )
         B = cos( X )
         T = tanh( X )

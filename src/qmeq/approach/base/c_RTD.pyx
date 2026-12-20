@@ -17,11 +17,9 @@ from ...approach.base.RTD import ApproachPyRTD as ApproachPyRTD
 from ...approach.aprclass import Approach as ApproachPy
 
 from ...wrappers.mytypes import doublenp
-from ...wrappers.mytypes import complexnp
 
 # Cython imports
 from cython.parallel cimport prange
-from cython.parallel cimport parallel
 from libc.math cimport fabs
 from ...specfunc.c_specfunc cimport phi
 from ...specfunc.c_specfunc cimport integralD
@@ -36,7 +34,6 @@ from ...specfunc.c_specfunc cimport diag_matrix_multiply
 
 cimport openmp
 cimport numpy as np
-cimport cython
 
 from ..c_aprclass cimport Approach
 from ..c_kernel_handler cimport KernelHandlerRTD
@@ -504,7 +501,7 @@ cdef class ApproachRTD(Approach):
         cdef long_t nleads, acharge, bcharge, ccharge, dcharge, acount, bcount, ccount, dcount
         cdef long_t indx0, indx1, r0, r1, a1p, a2p, a2m, a3p, a3m, i, j, k, t_id
         cdef long_t [:, :] statesdm
-        cdef double_t T1, T2, mu1, mu2, D, temp, E1, E2, E3, t_cutoff1, t_cutoff2, t_cutoff3, maxTemp
+        cdef double_t T1, T2, mu1, mu2, D, E1, E2, E3, t_cutoff1, t_cutoff2, t_cutoff3, maxTemp
         cdef double_t[:] E, mulst, tlst
         cdef double_t[:,:] b_and_R, dlst
         cdef complex_t t, t1, t2D, t2X, tempD, tempX
@@ -961,8 +958,6 @@ cdef class ApproachRTD(Approach):
 
 
     cdef void set_Ozaki_params(self) noexcept:
-        cdef double_t[:,:] Ozaki_poles_and_residues
-
         cdef double_t BW_T = (abs(self.leads.dlst[0][0]) + abs(self.leads.dlst[0][1])) / 2.0 / min(self.leads.tlst)
 
         if self.BW_Ozaki_expansion < BW_T:

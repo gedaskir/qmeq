@@ -17,7 +17,6 @@ from ..indexing import StateIndexingDMc
 # Cython imports
 
 cimport numpy as np
-cimport cython
 
 
 cdef class KernelHandler:
@@ -232,7 +231,6 @@ cdef class KernelHandlerMatrixFree(KernelHandler):
         cdef long_t bbp = self.get_ind_dm0(b, bp, bcharge)
         cdef long_t bbpi = self.ndm0 + bbp - self.npauli
         cdef bool_t bbpi_bool = True if bbpi >= self.ndm0 else False
-        cdef long_t aap = self.get_ind_dm0(a, ap, acharge)
 
         cdef complex_t phi0aap = self.get_phi0_element(a, ap, acharge)
         cdef complex_t dphi0_dt_bbp = -1j*fct*phi0aap

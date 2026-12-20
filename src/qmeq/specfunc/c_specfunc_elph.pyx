@@ -1,17 +1,12 @@
 """Module containing various special functions, cython implementation."""
 
-import numpy as np
 from scipy.integrate import quad
 
-from ..wrappers.mytypes import doublenp
-from ..wrappers.mytypes import complexnp
 
-cimport numpy as np
 cimport cython
 
 cdef double_t pi = 3.14159265358979323846
 from libc.math cimport exp
-from libc.math cimport log
 
 
 cdef class Func:
@@ -89,7 +84,6 @@ cdef class Func1vNElPh:
     cpdef void eval(self, double_t Ebbp, int_t l) noexcept:
         cdef double_t T, omm, omp
         cdef double_t alpha, Rm, Rp, err
-        cdef complex_t val0, val1
         T, omm, omp = self.tlst[l], self.dlst[l,0], self.dlst[l,1]
         # alpha, Rm, Rp = Ebbp/T, omm/T, omp/T
         alpha = max(abs(Ebbp/T), self.eps) * (1 if Ebbp >= 0 else -1)
