@@ -61,4 +61,5 @@ lint = [
     "actionlint-py==1.7.12.25",
     # actionlint runs shellcheck on the shell scripts in the workflows
     "shellcheck-py==0.12.0.1",
+    "zizmor==1.33.1",
 ]

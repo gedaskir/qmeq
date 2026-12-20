@@ -31,3 +31,10 @@ jobs:
 
       - name: Check the workflows with actionlint
         run: actionlint
+
+      # With the token, zizmor also checks the pinned actions on GitHub
+      - name: Check the security of the workflows with zizmor
+        if: ${{ !cancelled() }}
+        run: zizmor .
+        env:
+          GH_TOKEN: ${{ github.token }}
