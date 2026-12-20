@@ -15,6 +15,11 @@
   reached their end of life, now 3.11 to 3.15. On older versions, pip keeps
   installing QmeQ 1.1.1
 
+### Fixed
+
+- Python no longer warns `"is" with 'str' literal` when QmeQ is installed or
+  first imported
+
 ## [1.1.1] - 2026-12-17
 
 ### Added
