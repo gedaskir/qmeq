@@ -62,10 +62,13 @@ lint = [
     # actionlint runs shellcheck on the shell scripts in the workflows
     "shellcheck-py==0.12.0.1",
     "zizmor==1.33.1",
+    # Within required-version in [tool.ruff]
+    "ruff==0.17.8",
 ]
 
 [tool.ruff]
-# ruff 0.16 grew its default rule set, so pin the minor version
+# ruff 0.16 grew its default rule set, so pin the minor version. The exact
+# version for CI is in the dependency group lint
 required-version = ">=0.17,<0.18"
 line-length = 120
 # The Sphinx configuration stays close to the template that Sphinx generates
