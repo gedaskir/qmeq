@@ -14,6 +14,7 @@ class ParametersDoubleDotSpinful:
 
     def __init__(self):
         tL, tR = 2.0, 1.0
+        # fmt: off
         self.tleads = {(0,0): tL, (2,2): tL,
                        (1,1): tR, (3,3): tR,
                        (0,1): 0.3*tL, (2,3): 0.3*tL,
@@ -27,6 +28,7 @@ class ParametersDoubleDotSpinful:
         self.coulomb = {(0,2,2,0):uintra, (1,3,3,1):uintra,
                         (0,1,1,0):uinter, (0,3,3,0):uinter,
                         (1,2,2,1):uinter, (2,3,3,2):uinter}
+        # fmt: on
         #
         vbias, temp, dband = 5.0, 50.0, 1000.0
         self.mulst = [vbias/2, -vbias/2, vbias/2, -vbias/2]
@@ -81,14 +83,16 @@ class ParametersDoubleOrbitalSpinful:
 
     def __init__(self):
         tL, tR = np.sqrt(1 / (2 * np.pi)), np.sqrt(1 / (2 * np.pi))
+        # fmt: off
         self.tleads = {(0, 0): tL, (1, 0): tR, (2, 1): tL, (3, 1): tR,
-                  (0, 2): tL, (1, 2): tR, (2, 3): tL, (3, 3): tR}
+                       (0, 2): tL, (1, 2): tR, (2, 3): tL, (3, 3): tR}
         #
         U = 100000
         Up = U / 8
         delta = U / 4
         self.coulomb = {(0, 1, 1, 0): U, (2, 3, 3, 2): U, (0, 2, 2, 0): Up, (0, 3, 3, 0): Up,
-                   (1, 2, 2, 1): Up, (1, 3, 3, 1): Up}
+                        (1, 2, 2, 1): Up, (1, 3, 3, 1): Up}
+        # fmt: on
         #
         vgate = 6500
         e0, e1, e2, e3 = -delta / 2, delta / 2, 2 * U - delta / 2, 2 * U + delta / 2
@@ -228,12 +232,14 @@ def test_Builder_double_dot_spinless_2vN():
 
 
 def test_Builder_single_orbital_spinful():
+    # fmt: off
     data_current = {'Pauli': [0.08368833245372147, -0.08368833245372037, 0.08368833245372147, -0.08368833245372037],
                     '2vN':   [0.0735967870902393, -0.07359678709023731, 0.07359678709023965, -0.07359678709023706],
                     'RTD':   [0.0201086094980386, -0.0201086094980385,  0.0201086094980385, -0.0201086094980385]}
     data_energy_current = {'Pauli': [0.1254772916094682, -0.12547729160946774, 0.1254772916094682, -0.12547729160946774],
                            '2vN':   [0.8745228418442359, -0.8753178905524672, 0.8745228418440387, -0.8753178905524854],
                            'RTD':  [ 0.1020455310853108, -0.1020455310853086, 0.1020455310853103, -0.102045531085309 ]}
+    # fmt: on
     #
     kerns = ['Pauli', 'Redfield', '1vN', 'Lindblad']
     kerns += ['pyPauli', 'pyRedfield', 'py1vN', 'pyLindblad'] if CHECK_PY else []
@@ -407,6 +413,7 @@ def serial_triple_dot_coulomb_symmetry_spin():
                     coulomb.append([m,n,k,l,usc/2])  # Charge-quadrupole
     coulomb0 = coulomb
 
+    # fmt: off
     coulomb1 = {(0,0,0,0):u, (1,1,1,1):u, (2,2,2,2):u, (3,3,3,3):u, (4,4,4,4):u,
                 (0,1,1,0):u, (2,3,3,2):u,
                 #
@@ -445,6 +452,7 @@ def serial_triple_dot_coulomb_symmetry_spin():
                 #
                 (0,2,3,1):usc, (0,3,2,1):usc
                 }
+    # fmt: on
 
     sys0_spinless = qmeq.Builder(nsingle=5, coulomb=coulomb0, symmetry=None, m_less_n=False, herm_c=False)
     sys0_spinless.solve(masterq=False)
