@@ -38,8 +38,9 @@ jobs:
         working-directory: ${{ runner.temp }}
         run: |
           RTD=$(python -c "import qmeq.approach.base.c_RTD as m; print(m.__file__)")
-          otool -L "$RTD"
-          otool -L "$RTD" | grep -q libgomp
+          LIBS=$(otool -L "$RTD")
+          echo "$LIBS"
+          grep -q libgomp <<< "$LIBS"
 
       - name: Run tests
         working-directory: ${{ runner.temp }}

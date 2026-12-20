@@ -53,3 +53,12 @@ namespaces = false
 # not the C files that Cython generates from them
 [tool.setuptools.exclude-package-data]
 "*" = ["*.c"]
+
+# The checks in .github/workflows/lint.yml. To run them locally:
+# pip install --group lint (pip 25.1 or newer), then for example actionlint
+[dependency-groups]
+lint = [
+    "actionlint-py==1.7.12.25",
+    # actionlint runs shellcheck on the shell scripts in the workflows
+    "shellcheck-py==0.12.0.1",
+]

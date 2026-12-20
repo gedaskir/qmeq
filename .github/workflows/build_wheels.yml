@@ -16,6 +16,7 @@ on:
       - INSTALL.md
       - .gitignore
       - clean.py
+      - .github/workflows/lint.yml
       - .github/workflows/test_gcc_macos.yml
   # A pull request with the label "skip ci" builds nothing (see build_wheels)
   pull_request:
@@ -27,6 +28,7 @@ on:
       - INSTALL.md
       - .gitignore
       - clean.py
+      - .github/workflows/lint.yml
       - .github/workflows/test_gcc_macos.yml
   # A manual run builds all wheels and tests the macOS wheels on macOS 26.
   # It publishes to TestPyPI only with testpypi set, for example with
@@ -165,7 +167,7 @@ jobs:
       - name: Find the Python versions of the wheels
         id: versions
         run: |
-          versions=$(ls wheelhouse/*.whl | sed -E 's/.*-cp3([0-9]+)-.*/3.\1/' | sort -u -t. -k2,2n)
+          versions=$(find wheelhouse -name '*.whl' | sed -E 's/.*-cp3([0-9]+)-.*/3.\1/' | sort -u -t. -k2,2n)
           if [ -z "$versions" ]; then
             echo "::error::No wheels to test"
             exit 1
