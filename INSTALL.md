@@ -34,7 +34,7 @@ $ pip install qmeq
 or by going into the [downloaded source][qmeqsrc] directory and running
 
 ```bash
-$ python setup.py install
+$ pip install .
 ```
 
 We note that the binaries **pip** and **python** have to be in the system path.
@@ -87,11 +87,10 @@ To install it run
 $ pip install pytest
 ```
 
-Then the tests can be performed by calling
+Then the tests of the installed QmeQ can be performed by calling
 
 ```bash
-$ cd 'path to qmeq source'/qmeq
-$ pytest tests
+$ pytest --pyargs qmeq
 ```
 
 Documentation
@@ -143,4 +142,4 @@ The generated documentation should be in
 
 [qmeqdocs]: http://github.com/gedaskir/qmeq/tree/master/docs
 [qmeqsrc]: http://github.com/gedaskir/qmeq/archive/master.zip
-[qmeqtest]: http://github.com/gedaskir/qmeq/tree/master/qmeq/tests
+[qmeqtest]: http://github.com/gedaskir/qmeq/tree/master/src/qmeq/tests

@@ -29,25 +29,25 @@ class CythonExtensionCreator:
     """
 
     # The *.c files, which Cython generates from the *.pyx files
-    file_list = ['qmeq/approach/c_aprclass.c',
-                 'qmeq/approach/c_kernel_handler.c',
+    file_list = ['src/qmeq/approach/c_aprclass.c',
+                 'src/qmeq/approach/c_kernel_handler.c',
                  # base
-                 'qmeq/approach/base/c_pauli.c',
-                 'qmeq/approach/base/c_lindblad.c',
-                 'qmeq/approach/base/c_redfield.c',
-                 'qmeq/approach/base/c_neumann1.c',
-                 'qmeq/approach/base/c_neumann2.c',
-                 'qmeq/approach/base/c_RTD.c',
-                 'qmeq/specfunc/c_specfunc.c',
+                 'src/qmeq/approach/base/c_pauli.c',
+                 'src/qmeq/approach/base/c_lindblad.c',
+                 'src/qmeq/approach/base/c_redfield.c',
+                 'src/qmeq/approach/base/c_neumann1.c',
+                 'src/qmeq/approach/base/c_neumann2.c',
+                 'src/qmeq/approach/base/c_RTD.c',
+                 'src/qmeq/specfunc/c_specfunc.c',
                  # elph
-                 'qmeq/approach/elph/c_pauli.c',
-                 'qmeq/approach/elph/c_lindblad.c',
-                 'qmeq/approach/elph/c_redfield.c',
-                 'qmeq/approach/elph/c_neumann1.c',
-                 'qmeq/specfunc/c_specfunc_elph.c',
+                 'src/qmeq/approach/elph/c_pauli.c',
+                 'src/qmeq/approach/elph/c_lindblad.c',
+                 'src/qmeq/approach/elph/c_redfield.c',
+                 'src/qmeq/approach/elph/c_neumann1.c',
+                 'src/qmeq/specfunc/c_specfunc_elph.c',
                  # wrappers
-                 'qmeq/wrappers/c_lapack.c',
-                 'qmeq/wrappers/c_mytypes.c',]
+                 'src/qmeq/wrappers/c_lapack.c',
+                 'src/qmeq/wrappers/c_mytypes.c',]
 
     def __init__(self, sysargv):
         self.sysargv = sysargv
@@ -87,7 +87,7 @@ class CythonExtensionCreator:
         ext = []
         for file_no_ext in self.file_list:
             file_base = file_no_ext[:-2]
-            module_name = file_base.replace('/', '.')
+            module_name = file_base[len('src/'):].replace('/', '.')
             ext.append(Extension(module_name, [file_base + file_ext],
                                  define_macros=NUMPY_MACROS))
         return ext

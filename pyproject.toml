@@ -44,17 +44,10 @@ dependencies = [
 [project.urls]
 Homepage = "https://github.com/gedaskir/qmeq"
 
-[tool.setuptools]
-packages = [
-    "qmeq",
-    "qmeq.approach",
-    "qmeq.approach.base",
-    "qmeq.approach.elph",
-    "qmeq.builder",
-    "qmeq.specfunc",
-    "qmeq.tests",
-    "qmeq.wrappers",
-]
+# src layout: the packages are in the src folder
+[tool.setuptools.packages.find]
+where = ["src"]
+namespaces = false
 
 # The wheels contain the Cython sources (*.pyx and *.pxd from MANIFEST.in), but
 # not the C files that Cython generates from them
