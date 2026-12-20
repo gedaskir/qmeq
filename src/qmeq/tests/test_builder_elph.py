@@ -38,7 +38,7 @@ class SpinfulDoubleDotWithElPh(BuilderElPh):
                  d=120,
                  a=5.8,
                  alpha=pi/3*1j,
-                 bath_func=[JFunc()],
+                 bath_func=None,
                  dband_ph_min=1e-8,
                  dband_ph_max=100,
                  # Master equation parameters
@@ -49,6 +49,8 @@ class SpinfulDoubleDotWithElPh(BuilderElPh):
                  symq=True,
                  mfreeq=False):
         """Initialization of the Model class."""
+        if bath_func is None:
+            bath_func = [JFunc()]
 
         self.p = ModelParameters(locals())
         self.p.delta = eL-eR

@@ -883,8 +883,9 @@ class ApproachPyRTD(Approach):
                                 kh.add_matrix_element(temp2, l, a2, b2, charge, a1, a1, charge, 6)
 
     def generate_row_inverse_Liouvillian(self, a1, b1, charge):
-        """ Calculates a row of :math:`1/(L_{nn})` (in practice only the diagonal is needed) where :math:`L_{nn}` is the part
-        of the Liouvillian connecting non-diagonal states :math:`|i><j|` with non-diagonal states :math:`|k><l|`.
+        """ Calculates a row of :math:`1/(L_{nn})` (in practice only the diagonal is needed) where :math:`L_{nn}` is
+        the part of the Liouvillian connecting non-diagonal states :math:`|i><j|` with non-diagonal states
+        :math:`|k><l|`.
 
         Parameters
         ----------
@@ -933,5 +934,4 @@ class ApproachPyRTD(Approach):
             self.BW_Ozaki_expansion = BW_T
 
     def generate_vec(self, phi0):
-        """"""
         raise NotImplementedError('Matrix free methods are not supported by the RTD approach.')

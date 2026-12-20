@@ -323,7 +323,8 @@ class Approach:
 
             self.phi0[:] = self.sol0[0]
             self.success = True
-        except Exception as exept:
+        # Report any failure of the solver, and continue with phi0 = 0
+        except Exception as exept:  # noqa: BLE001
             self.funcp.print_error(exept)
             self.phi0.fill(0.0)
             self.success = False
@@ -347,7 +348,8 @@ class Approach:
             self.sol0 = optimize.root(self.generate_vec, phi0_init, method=solmethod)
             self.phi0[:] = self.sol0.x
             self.success = self.sol0.success
-        except Exception as exept:
+        # Report any failure of the solver, and continue with phi0 = 0
+        except Exception as exept:  # noqa: BLE001
             self.funcp.print_error(exept)
             self.phi0.fill(0.0)
             self.success = False

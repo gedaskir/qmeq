@@ -29,7 +29,7 @@ class CythonExtensionCreator:
     """
 
     # The *.c files, which Cython generates from the *.pyx files
-    file_list = ['src/qmeq/approach/c_aprclass.c',
+    file_list = ('src/qmeq/approach/c_aprclass.c',
                  'src/qmeq/approach/c_kernel_handler.c',
                  # base
                  'src/qmeq/approach/base/c_pauli.c',
@@ -47,7 +47,7 @@ class CythonExtensionCreator:
                  'src/qmeq/specfunc/c_specfunc_elph.c',
                  # wrappers
                  'src/qmeq/wrappers/c_lapack.c',
-                 'src/qmeq/wrappers/c_mytypes.c',]
+                 'src/qmeq/wrappers/c_mytypes.c')
 
     def __init__(self, sysargv):
         self.sysargv = sysargv
