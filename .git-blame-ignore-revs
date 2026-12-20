@@ -1,0 +1,9 @@
+# Commits that only reformat the code or rewrite it mechanically. GitHub skips
+# them in its blame view, and git blame skips them after:
+# git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# Drop Python 2 idioms
+a2821eb77e90c8e2ac4e38587535859a2ba1fd1f
+
+# Format the code with ruff format
+a25a47773228c562f174a84a46925f00700442af
