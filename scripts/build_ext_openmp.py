@@ -85,8 +85,8 @@ class BuildExtOpenMP(build_ext):
 
     def build_extensions(self):
         for compile_args, link_args in openmp_flag_candidates(self.compiler):
-            print('Checking OpenMP with compiler flags {} and linker flags {}'
-                  .format(compile_args, link_args), flush=True)
+            print(f'Checking OpenMP with compiler flags {compile_args} and linker flags {link_args}',
+                  flush=True)
             if openmp_works(self.compiler, compile_args, link_args):
                 break
         else:

@@ -393,7 +393,7 @@ def make_array_dlst(dlst_old, dlst, si, npar=None, use_symmetry=True):
 # ---------------------------------------------------------------------------------------------------
 
 
-class LeadsTunneling(object):
+class LeadsTunneling:
     """
     Class for defining tunneling amplitude from leads to the quantum dot.
 

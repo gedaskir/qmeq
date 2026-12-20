@@ -177,7 +177,7 @@ def make_velph_dict(velph, si, add_zeros=False):
         return velph_dict
 
 
-class PhononBaths(object):
+class PhononBaths:
     """
     Class for defining electron-phonon couplings from baths to the quantum dot.
 

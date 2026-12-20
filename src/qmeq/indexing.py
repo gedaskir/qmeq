@@ -417,7 +417,7 @@ def make_quantum_numbers(si):
     return qn_ind, ind_qn
 
 
-class StateIndexing(object):
+class StateIndexing:
     """
     Class for indexing many-body states.
 

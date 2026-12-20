@@ -5,7 +5,7 @@ import qmeq
 EPS = 1e-14
 
 
-class ParametersDoubleDotSpinful(object):
+class ParametersDoubleDotSpinful:
 
     def __init__(self):
         tL, tR = 2.0, 1.0
@@ -31,7 +31,7 @@ class ParametersDoubleDotSpinful(object):
         self.nsingle, self.nleads = 4, 4
 
 
-class ParametersDoubleDotSpinless(object):
+class ParametersDoubleDotSpinless:
 
     def __init__(self):
         tL, tR = 2.0, 1.0

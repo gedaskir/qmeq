@@ -10,7 +10,7 @@ PRNTQ = False
 SERIAL_TRIPLE_DOT = False
 
 
-class ParametersDoubleDotSpinful(object):
+class ParametersDoubleDotSpinful:
 
     def __init__(self):
         tL, tR = 2.0, 1.0
@@ -35,7 +35,7 @@ class ParametersDoubleDotSpinful(object):
         self.nsingle, self.nleads = 4, 4
 
 
-class ParametersDoubleDotSpinless(object):
+class ParametersDoubleDotSpinless:
 
     def __init__(self):
         tL, tR = 2.0, 1.0
@@ -55,7 +55,7 @@ class ParametersDoubleDotSpinless(object):
         self.kpnt = np.power(2, 9)
 
 
-class ParametersSingleOrbitalSpinful(object):
+class ParametersSingleOrbitalSpinful:
 
     def __init__(self):
         tL, tR = 2.0, 1.0
@@ -77,7 +77,7 @@ class ParametersSingleOrbitalSpinful(object):
         self.nsingle, self.nleads = 2, 4
         self.kpnt = np.power(2, 9)
 
-class ParametersDoubleOrbitalSpinful(object):
+class ParametersDoubleOrbitalSpinful:
 
     def __init__(self):
         tL, tR = np.sqrt(1 / (2 * np.pi)), np.sqrt(1 / (2 * np.pi))
@@ -104,7 +104,7 @@ class ParametersDoubleOrbitalSpinful(object):
         self.nsingle, self.nleads = 4, 4
 
 
-class Calcs(object):
+class Calcs:
     def __init__(self):
         pass
 

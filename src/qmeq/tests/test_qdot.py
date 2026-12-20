@@ -5,7 +5,7 @@ from qmeq.qdot import *
 EPS = 1e-13
 
 
-class ParametersDoubleDotSpinful(object):
+class ParametersDoubleDotSpinful:
 
     def __init__(self):
         e1, e2, omega = 1, 2, 20

@@ -74,7 +74,7 @@ attribute_map = dict(
     )
 
 
-class ModelParameters(object):
+class ModelParameters:
 
     def __init__(self, params):
         for i in params:
@@ -82,7 +82,7 @@ class ModelParameters(object):
                 setattr(self, i, copy.deepcopy(params[i]))
 
 
-class BuilderBase(object):
+class BuilderBase:
     """
     Class for building the system for stationary transport calculations.
 
@@ -149,7 +149,7 @@ class BuilderBase(object):
     def __getattr__(self, item):
         sub_class_str = attribute_map.get(item)
         if sub_class_str is None:
-            return super(BuilderBase, self).__getattribute__(item)
+            return super().__getattribute__(item)
         else:
             sub_class = getattr(self, attribute_map[item])
             return getattr(sub_class, item)
@@ -157,7 +157,7 @@ class BuilderBase(object):
     def __setattr__(self, item, value):
         sub_class_str = attribute_map.get(item)
         if sub_class_str is None:
-            super(BuilderBase, self).__setattr__(item, value)
+            super().__setattr__(item, value)
         else:
             sub_class = getattr(self, attribute_map[item])
             setattr(sub_class, item, value)

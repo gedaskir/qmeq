@@ -12,7 +12,7 @@ from .kernel_handler import KernelHandler
 from .kernel_handler import KernelHandlerMatrixFree
 
 
-class Approach(object):
+class Approach:
     """
     Sample class used to define different approaches.
 
@@ -411,7 +411,7 @@ class ApproachElPh(Approach):
         self.baths.rotate(self.qd.vecslst)
 
 
-class Iterations2vN(object):
+class Iterations2vN:
     """
     Class for storing some properties of the system after 2vN iteration.
     """

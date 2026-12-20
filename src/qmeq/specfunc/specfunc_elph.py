@@ -6,7 +6,7 @@ from scipy.integrate import quad
 
 
 # -----------------------------------------------------------------------
-class Func(object):
+class Func:
     """
     Sample class for functions which can be used to derive
     density of states functions.
@@ -21,7 +21,7 @@ class FuncBose(Func):
         return 1/(exp(x)-1)
 
 
-class FuncPauliElPh(object):
+class FuncPauliElPh:
     """
     Class for function used when generating Pauli master equation kernel
     due to electron-phonon coupling.
@@ -53,7 +53,7 @@ class FuncPauliElPh(object):
             self.val = 0
 
 
-class Func1vNElPh(object):
+class Func1vNElPh:
     """
     Class for function used when generating 1vN or Redfield approach kernel
     due to electron-phonon coupling.

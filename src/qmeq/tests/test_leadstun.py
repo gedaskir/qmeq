@@ -5,7 +5,7 @@ from qmeq.leadstun import *
 EPS = 1e-14
 
 
-class ParametersDoubleDotSpinful(object):
+class ParametersDoubleDotSpinful:
 
     def __init__(self):
         tL, tR = 2.0, 1.0

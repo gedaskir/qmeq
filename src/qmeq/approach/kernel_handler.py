@@ -1,7 +1,7 @@
 """Module containing python functions, which generate second order RTD kernels."""
 
 
-class KernelHandler(object):
+class KernelHandler:
     """Class responsible for inserting matrix elements into the various matrices used."""
     def __init__(self, si):
         self.si = si

@@ -1,7 +1,7 @@
 """Module containing FunctionProperties class."""
 
 
-class FunctionProperties(object):
+class FunctionProperties:
     """
     Class containing miscellaneous variables for Approach and Approach2vN classes.
 

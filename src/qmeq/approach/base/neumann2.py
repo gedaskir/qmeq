@@ -364,7 +364,7 @@ class Approach2vN(ApproachBase2vN):
     #endregion Generation
 
 
-class TermsCalculator2vN(object):
+class TermsCalculator2vN:
 
     def __init__(self, appr):
         self.appr = appr

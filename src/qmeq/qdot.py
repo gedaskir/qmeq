@@ -678,7 +678,7 @@ def make_coulomb_dict(qd, coulomb):
 # ---------------------------------------------------------------------------------------------------
 
 
-class QuantumDot(object):
+class QuantumDot:
     """
     Class for constructing and diagonalising many-body Hamiltonian describing
     the quantum dot.
