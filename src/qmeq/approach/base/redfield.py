@@ -1,11 +1,8 @@
 """Module containing python functions, which generate first order Redfield kernel.
    For docstrings see documentation of module neumann1."""
 
-import numpy as np
 import itertools
 
-from ...wrappers.mytypes import doublenp
-from ...wrappers.mytypes import complexnp
 
 from ..aprclass import Approach
 from .neumann1 import Approach1vN
@@ -83,7 +80,7 @@ class ApproachRedfield(Approach):
         # --------------------------------------------------
 
     def generate_current(self):
-        E, Tba = self.qd.Ea, self.leads.Tba
+        Tba = self.leads.Tba
         phi1fct, phi1fct_energy = self.phi1fct, self.phi1fct_energy
 
         si = self.si

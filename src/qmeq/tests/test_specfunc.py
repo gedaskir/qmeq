@@ -38,10 +38,10 @@ def test_func_1vN():
         def f1(x): return -(1-1/(exp((x-mu)/T)+1))
         def f2(x): return x/(exp((x-mu)/T)+1)
         def f3(x): return -x*(1-1/(exp((x-mu)/T)+1))
-        cur0, err = quad(f0, Dm, Dp, weight='cauchy', wvar=Ecb, epsabs=1.0e-6, epsrel=1.0e-6, limit=10000)
-        cur1, err = quad(f1, Dm, Dp, weight='cauchy', wvar=Ecb, epsabs=1.0e-6, epsrel=1.0e-6, limit=10000)
-        en0, err = quad(f2, Dm, Dp, weight='cauchy', wvar=Ecb, epsabs=1.0e-6, epsrel=1.0e-6, limit=10000)
-        en1, err = quad(f3, Dm, Dp, weight='cauchy', wvar=Ecb, epsabs=1.0e-6, epsrel=1.0e-6, limit=10000)
+        cur0, _err = quad(f0, Dm, Dp, weight='cauchy', wvar=Ecb, epsabs=1.0e-6, epsrel=1.0e-6, limit=10000)
+        cur1, _err = quad(f1, Dm, Dp, weight='cauchy', wvar=Ecb, epsabs=1.0e-6, epsrel=1.0e-6, limit=10000)
+        en0, _err = quad(f2, Dm, Dp, weight='cauchy', wvar=Ecb, epsabs=1.0e-6, epsrel=1.0e-6, limit=10000)
+        en1, _err = quad(f3, Dm, Dp, weight='cauchy', wvar=Ecb, epsabs=1.0e-6, epsrel=1.0e-6, limit=10000)
         return np.array([cur0, cur1, en0, en1])
 
     for f in [func_1vN, c_func_1vN]:

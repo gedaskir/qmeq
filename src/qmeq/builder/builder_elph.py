@@ -3,7 +3,8 @@
 from .builder_base import BuilderBase
 from .builder_base import attribute_map
 from .builder_base import BuilderManyBody
-from ..indexing import StateIndexingDM
+# The indexing classes are looked up by name in globals()
+from ..indexing import StateIndexingDM  # noqa: F401
 from ..indexing import StateIndexingDMc
 from ..baths import PhononBaths
 

@@ -3,8 +3,6 @@
 import numpy as np
 import itertools
 
-from ...wrappers.mytypes import complexnp
-from ...wrappers.mytypes import doublenp
 
 from ...specfunc.specfunc import func_pauli
 from ..aprclass import Approach
@@ -108,8 +106,7 @@ class ApproachLindblad(Approach):
         heat_current : array
             (Modifies) Values of the heat current having nleads entries.
         """
-        phi0p, E, tLba, si = self.phi0, self.qd.Ea, self.tLba, self.si
-        ndm0, npauli = si.ndm0, si.npauli
+        E, tLba, si = self.qd.Ea, self.tLba, self.si
         ncharge, nleads, statesdm = si.ncharge, si.nleads, si.statesdm
 
         current = self.current

@@ -3,7 +3,6 @@
 import numpy as np
 import itertools
 
-from ...wrappers.mytypes import doublenp
 
 from ...specfunc.specfunc_elph import FuncPauliElPh
 
@@ -61,7 +60,7 @@ class ApproachLindblad(ApproachElPh):
 
         tLbbp = self.tLbbp
         si, kh = self.si, self.kernel_handler
-        nbaths, statesdm = si.nbaths, si.statesdm
+        statesdm = si.statesdm
 
         acharge = bcharge
 

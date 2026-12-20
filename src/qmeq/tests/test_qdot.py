@@ -43,10 +43,10 @@ def test_construct_manybody_eigenstates():
     p = ParametersDoubleDotSpinful()
     qd = QuantumDot({}, {}, si)
     statelst = [1, 2, 4, 8]  # si.chargelst[1]
-    ham_vals, ham_vecs = construct_manybody_eigenstates(qd, p.hsingle, p.coulomb, statelst)
+    ham_vals, _ham_vecs = construct_manybody_eigenstates(qd, p.hsingle, p.coulomb, statelst)
     assert norm(ham_vals - np.array([-18.506249023742555, -18.506249023742555, 21.50624902374256, 21.50624902374256])) < EPS
     statelst = [3, 5, 6, 9, 10, 12]  # si.chargelst[2]
-    ham_vals, ham_vecs = construct_manybody_eigenstates(qd, p.hsingle, p.coulomb, statelst)
+    ham_vals, _ham_vecs = construct_manybody_eigenstates(qd, p.hsingle, p.coulomb, statelst)
     assert norm(ham_vals - np.array([10.82683790853667, 33.0, 33.0, 33.0, 82.96879990127198, 105.20436219019136])) < EPS
 
 
@@ -114,17 +114,17 @@ def test_construct_manybody_eigenstates_ssq():
     p = ParametersDoubleDotSpinful()
     qd = QuantumDot({}, {}, si)
     #
-    eigvalp, eigvecssq = construct_manybody_eigenstates_ssq(qd, 2, 0, 0, p.hsingle, p.coulomb)
+    eigvalp, _eigvecssq = construct_manybody_eigenstates_ssq(qd, 2, 0, 0, p.hsingle, p.coulomb)
     assert norm(eigvalp - data[(0,0)]) < EPS
     #
-    eigvalp, eigvecssq = construct_manybody_eigenstates_ssq(qd, 2, -2, 2, p.hsingle, p.coulomb)
+    eigvalp, _eigvecssq = construct_manybody_eigenstates_ssq(qd, 2, -2, 2, p.hsingle, p.coulomb)
     assert norm(eigvalp - data[(-2,2)]) < EPS
-    eigvalp, eigvecssq = construct_manybody_eigenstates_ssq(qd, 2,  0, 2, p.hsingle, p.coulomb)
+    eigvalp, _eigvecssq = construct_manybody_eigenstates_ssq(qd, 2,  0, 2, p.hsingle, p.coulomb)
     assert norm(eigvalp - data[( 0,2)]) < EPS
-    eigvalp, eigvecssq = construct_manybody_eigenstates_ssq(qd, 2, +2, 2, p.hsingle, p.coulomb)
+    eigvalp, _eigvecssq = construct_manybody_eigenstates_ssq(qd, 2, +2, 2, p.hsingle, p.coulomb)
     assert norm(eigvalp - data[(+2,2)]) < EPS
     #
-    valslst, vecslst = construct_manybody_eigenstates_ssq_all(qd, 2, p.hsingle, p.coulomb)
+    valslst, _vecslst = construct_manybody_eigenstates_ssq_all(qd, 2, p.hsingle, p.coulomb)
     assert norm(valslst[0][0] - data[(-2,2)]) < EPS
     assert norm(valslst[1][0] - data[( 0,0)]) < EPS
     assert norm(valslst[1][1] - data[( 0,2)]) < EPS

@@ -89,7 +89,7 @@ def func_1vN(Ecb, mu, T, Dm, Dp, itype, limit):
     """
     if itype == 0:
         alpha, Rm, Rp = (Ecb-mu)/T, (Dm-mu)/T, (Dp-mu)/T
-        cur0, err = quad(fermi_func, Rm, Rp,
+        cur0, _err = quad(fermi_func, Rm, Rp,
                          weight='cauchy', wvar=alpha, epsabs=1.0e-6,
                          epsrel=1.0e-6, limit=limit)
         cur0 = cur0 + (-1.0j*pi*fermi_func(alpha) if Rm < alpha < Rp else 0)
@@ -436,7 +436,7 @@ def polygamma(U, K):
 
     if X < 0:
         V = V * PI
-        X, Y = V.real, V.imag
+        X = V.real
         A = np.sin(X)
         B = np.cos(X)
         T = np.tanh(X)

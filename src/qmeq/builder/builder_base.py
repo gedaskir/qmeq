@@ -6,8 +6,9 @@ import numpy as np
 from ..wrappers.mytypes import longnp
 
 from ..approach.aprclass import Approach
-from ..indexing import StateIndexingDM
-from ..indexing import StateIndexingDMc
+# The indexing classes are looked up by name in globals()
+from ..indexing import StateIndexingDM  # noqa: F401
+from ..indexing import StateIndexingDMc  # noqa: F401
 from ..qdot import QuantumDot
 from ..leadstun import LeadsTunneling
 from .funcprop import FunctionProperties
@@ -33,7 +34,7 @@ from ..approach.base.lindblad import ApproachLindblad as ApproachPyLindblad
 from ..approach.base.redfield import ApproachRedfield as ApproachPyRedfield
 from ..approach.base.neumann1 import Approach1vN as ApproachPy1vN
 from ..approach.base.neumann2 import Approach2vN as ApproachPy2vN
-from ..approach.base.RTD import ApproachPyRTD as ApproachPyRTD
+from ..approach.base.RTD import ApproachPyRTD
 
 # Cython compiled modules
 
@@ -44,7 +45,7 @@ try:
     from ..approach.base.c_neumann1 import Approach1vN
     from ..approach.base.c_neumann2 import Approach2vN
     from ..approach.base.c_RTD import ApproachRTD
-except ImportError as ie:
+except ImportError:
     print("WARNING: Cannot import Cython compiled modules for the approaches (builder_base.py).")
     ApproachPauli = ApproachPyPauli
     ApproachLindblad = ApproachPyLindblad

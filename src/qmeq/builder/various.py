@@ -348,7 +348,7 @@ def print_state(self, b_, eps=0.0, prntq=True, filename=None, separator=''):
             'Eigenstate coefficients:')
     #
     if si.indexing == 'sz':
-        charge, sz, alpha = si.ind_qn[b]
+        charge, sz, _alpha = si.ind_qn[b]
         sout = 'S^z [in units of 1/2]: ' + str(sz) + '\n' + sout
         szind = sz_to_ind(sz, charge, si.nsingle)
         ind = si.szlst[charge][szind].index(b)
@@ -362,7 +362,7 @@ def print_state(self, b_, eps=0.0, prntq=True, filename=None, separator=''):
             if abs(val) >= eps:
                 sout = sout + '\n'+'    |'+si.get_state(sn, strq=True)+'>: ' + str(val)
     elif si.indexing == 'ssq':
-        charge, sz, ssq, alpha = si.ind_qn[b]
+        charge, sz, ssq, _alpha = si.ind_qn[b]
         sout = ('S^z [in units of 1/2]: ' + str(sz) + '\n' +
                 'S^2 [in units of 1/2]: ' + str(ssq) + '\n' + sout)
         szind = sz_to_ind(sz, charge, si.nsingle)
@@ -378,7 +378,7 @@ def print_state(self, b_, eps=0.0, prntq=True, filename=None, separator=''):
             if abs(val) >= eps:
                 sout = sout + '\n'+'    |'+si.get_state(sn, strq=True)+'>: ' + str(val)
     else:
-        charge, alpha = si.ind_qn[b]
+        charge, _alpha = si.ind_qn[b]
         # ind = si.dictdm[b]
         ind = si.chargelst[charge].index(b)
         coeffs = np.array([abs(self.qd.vecslst[charge][:, ind]),
