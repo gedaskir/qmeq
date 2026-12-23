@@ -116,6 +116,7 @@ cdef class TermsCalculator2vN:
         cdef long_t acount, bcount, ccount, dcount
         cdef long_t c, b, cb, a1, b1, c1, d1, b1a1, b1b, cb1, c1b, cc1, d1c1
         cdef complex_t gamma_b1c1_c1b, gamma_b1a1_a1b, gamma_cb1_b1c1, gamma_cd1_d1c1
+        cdef complex_t gamma_cb1_a1b, gamma_cd1_c1b
 
         cdef double_t [:] E = self.Ea
         cdef complex_t [:, :, :] Tba = self.Tba
@@ -180,9 +181,13 @@ cdef class TermsCalculator2vN:
                     a1 = statesdm[acharge, j2]
                     b1a1 = kh.get_ind_dm1(b1, a1, acharge)
                     for l1 in range(nleads):
-                        kern1[cb, b1a1] = kern1[cb, b1a1] - Tba[l1, c, b1]*Tba[l1, a1, b]*(
-                                           + self.func_2vN(+(Ek-E[b1]+E[b]), l1, +1, hfkp)
-                                           - self.func_2vN(-(Ek-E[c]+E[a1]), l1, -1, hfkp) )
+                        gamma_cb1_a1b = Tba[l1, c, b1]*Tba[l1, a1, b]
+                        kern1[cb, b1a1] = (
+                            kern1[cb, b1a1] - gamma_cb1_a1b*self.func_2vN(+(Ek-E[b1]+E[b]), l1, +1, hfkp)
+                        )
+                        kern1[cb, b1a1] = (
+                            kern1[cb, b1a1] + gamma_cb1_a1b*self.func_2vN(-(Ek-E[c]+E[a1]), l1, -1, hfkp)
+                        )
             # 6th and 8th terms
             for j1 in range(bcount):
                 b1 = statesdm[bcharge, j1]
@@ -224,9 +229,13 @@ cdef class TermsCalculator2vN:
                     c1 = statesdm[ccharge, j2]
                     d1c1 = kh.get_ind_dm1(d1, c1, ccharge)
                     for l1 in range(nleads):
-                        kern1[cb, d1c1] = kern1[cb, d1c1] - Tba[l1, c, d1]*Tba[l1, c1, b]*(
-                                           + self.func_2vN(+(Ek-E[c]+E[c1]), l1, +1, hfkm)
-                                           - self.func_2vN(-(Ek-E[d1]+E[b]), l1, -1, hfkm) )
+                        gamma_cd1_c1b = Tba[l1, c, d1]*Tba[l1, c1, b]
+                        kern1[cb, d1c1] = (
+                            kern1[cb, d1c1] - gamma_cd1_c1b*self.func_2vN(+(Ek-E[c]+E[c1]), l1, +1, hfkm)
+                        )
+                        kern1[cb, d1c1] = (
+                            kern1[cb, d1c1] + gamma_cd1_c1b*self.func_2vN(-(Ek-E[d1]+E[b]), l1, -1, hfkm)
+                        )
 
         kern1_inv = np.linalg.inv(kern1)
         kern0 = np.dot(kern1_inv, kern0)
