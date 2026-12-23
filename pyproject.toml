@@ -97,3 +97,10 @@ ignore = [
 "src/qmeq/approach/base/RTD.py" = ["N999"]
 # The reference data in the tests keeps its rows on one line each
 "src/qmeq/tests/*" = ["E501"]
+
+[tool.cython-lint]
+# The same line length as for ruff
+max-line-length = 120
+ignore = [
+    "E741",  # l is the usual index of the leads
+]

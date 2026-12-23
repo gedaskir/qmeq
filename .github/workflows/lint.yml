@@ -48,7 +48,6 @@ jobs:
         if: ${{ !cancelled() }}
         run: ruff format --check --diff
 
-      # Without the style rules of pycodestyle, which the files do not follow yet
       - name: Check the Cython files with cython-lint
         if: ${{ !cancelled() }}
-        run: cython-lint --no-pycodestyle src
+        run: cython-lint src
