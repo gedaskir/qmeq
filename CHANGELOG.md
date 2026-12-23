@@ -19,6 +19,9 @@
 
 - Python no longer warns `"is" with 'str' literal` when QmeQ is installed or
   first imported
+- The warnings for an unknown kerntype or indexing list all allowed values,
+  including `'pyRTD'` and `'ssq'`, and two warnings of the indexing no longer
+  print a run of spaces in the middle
 
 ## [1.1.1] - 2026-12-17
 

@@ -503,8 +503,7 @@ class StateIndexing:
             if indexing == 'ssq':
                 self.ssqlst = construct_ssqlst(self.szlst, nsingle)
         elif (indexing == 'sz' or indexing == 'ssq') and self.nsingle % 2 != 0:
-            print("WARNING: For 'sz' or 'ssq' indexing, nsingle has to be even. \
-                   Using 'Lin' indexing.")
+            print("WARNING: For 'sz' or 'ssq' indexing, nsingle has to be even. Using 'Lin' indexing.")
             self.indexing = 'Lin'
             self.chargelst = construct_chargelst(nsingle)
             self.i = list(range(self.nmany))
@@ -512,8 +511,7 @@ class StateIndexing:
             self.chargelst = construct_chargelst(nsingle)
             self.i = list(range(self.nmany))
         else:
-            print("WARNING: The indexing has to be 'Lin', 'charge', or 'sz'. \
-                   Using 'Lin' indexing.")
+            print("WARNING: The indexing has to be 'Lin', 'charge', 'sz', or 'ssq'. Using 'Lin' indexing.")
             self.indexing = 'Lin'
             self.chargelst = construct_chargelst(nsingle)
             self.i = list(range(self.nmany))
