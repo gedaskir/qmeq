@@ -107,8 +107,8 @@ def elph_rotate_Vbbp(Vbbp0, vecslst, si, indexing=None, mtype=complex):
                     continue
                 i1 = si.szlst[charge][szind][0]
                 i2 = si.szlst[charge][szind][-1] + 1
-                Vbbp[l, i1:i2][:, i1:i2] = np.dot(vecslst[charge][szind].conj().T,
-                                                  np.dot(Vbbp0[l, i1:i2][:, i1:i2], vecslst[charge][szind]))
+                vecslst1 = vecslst[charge][szind]
+                Vbbp[l, i1:i2][:, i1:i2] = np.dot(vecslst1.conj().T, np.dot(Vbbp0[l, i1:i2][:, i1:i2], vecslst1))
     elif indexingp == 'ssq':
         for l, charge in itertools.product(range(si.nbaths), range(si.ncharge)):
             szrng = szrange(charge, si.nsingle)
@@ -124,8 +124,8 @@ def elph_rotate_Vbbp(Vbbp0, vecslst, si, indexing=None, mtype=complex):
                 continue
             i1 = si.chargelst[charge][0]
             i2 = si.chargelst[charge][-1] + 1
-            Vbbp[l, i1:i2][:, i1:i2] = np.dot(vecslst[charge].conj().T,
-                                              np.dot(Vbbp0[l, i1:i2][:, i1:i2], vecslst[charge]))
+            vecslst1 = vecslst[charge]
+            Vbbp[l, i1:i2][:, i1:i2] = np.dot(vecslst1.conj().T, np.dot(Vbbp0[l, i1:i2][:, i1:i2], vecslst1))
     return Vbbp
 
 

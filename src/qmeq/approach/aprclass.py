@@ -339,8 +339,8 @@ class Approach:
         phi0_init = self.funcp.phi0_init
 
         if phi0_init is None:
-            self.funcp.print_warning(0, "WARNING: For mfreeq=True no phi0_init is specified. " +
-                                     "Using phi0_init[0]=1.0 as a default. " +
+            self.funcp.print_warning(0, "WARNING: For mfreeq=True no phi0_init is specified. "
+                                     "Using phi0_init[0]=1.0 as a default. "
                                      "This warning will not be shown again.")
             phi0_init = self.set_phi0_init()
 

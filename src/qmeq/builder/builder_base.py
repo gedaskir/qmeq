@@ -90,12 +90,23 @@ class BuilderBase:
     """
 
     def __init__(self,
+                 # Quantum dot
                  nsingle=0, hsingle={}, coulomb={},
+                 # Leads
                  nleads=0, tleads={}, mulst={}, tlst={}, dband={},
-                 indexing=None, kpnt=None,
+                 # Indexing of the many-body states
+                 indexing=None,
+                 # Energy grid of the 2vN approach
+                 kpnt=None,
+                 # Approach and solution of the master equation
                  kerntype='Pauli', symq=True, norm_row=0, solmethod=None,
-                 itype=0, dqawc_limit=10000, mfreeq=False, phi0_init=None,
+                 # Integrals in the first-order approaches
+                 itype=0, dqawc_limit=10000,
+                 # Matrix-free solution
+                 mfreeq=False, phi0_init=None,
+                 # Types of the many-body matrices
                  mtype_qd=complex, mtype_leads=complex,
+                 # Symmetry, and conventions for hsingle and coulomb
                  symmetry=None, herm_hs=True, herm_c=False, m_less_n=True):
 
         self._init_copy_data(locals())
@@ -130,11 +141,17 @@ class BuilderBase:
 
     def _init_create_setup(self):
         data = self.data
-        self.funcp = FunctionProperties(symq=data.symq, norm_row=data.norm_row, solmethod=data.solmethod,
-                                        itype=data.itype, dqawc_limit=data.dqawc_limit,
-                                        mfreeq=data.mfreeq, phi0_init=data.phi0_init,
-                                        mtype_qd=data.mtype_qd, mtype_leads=data.mtype_leads,
-                                        kpnt=data.kpnt, dband=data.dband)
+        self.funcp = FunctionProperties(
+            # Solution of the master equation
+            symq=data.symq, norm_row=data.norm_row, solmethod=data.solmethod,
+            # Integrals in the first-order approaches
+            itype=data.itype, dqawc_limit=data.dqawc_limit,
+            # Matrix-free solution
+            mfreeq=data.mfreeq, phi0_init=data.phi0_init,
+            # Types of the many-body matrices
+            mtype_qd=data.mtype_qd, mtype_leads=data.mtype_leads,
+            # Energy grid of the 2vN approach, and bandwidths of the leads
+            kpnt=data.kpnt, dband=data.dband)
 
         icn = self.Approach.indexing_class_name
         self.si = self.globals[icn](data.nsingle, data.indexing, data.symmetry)
@@ -196,8 +213,8 @@ class BuilderBase:
 
     def set_indexing(self, value):
         if self.si.indexing != value:
-            print('WARNING: Cannot change indexing from \''+self.si.indexing+'\' to \''+value
-                  + '\' Consider constructing a new system using \'indexing='+value+'\'')
+            print(f"WARNING: Cannot change indexing from '{self.si.indexing}' to '{value}' "
+                  f"Consider constructing a new system using 'indexing={value}'")
     indexing = property(get_indexing, set_indexing)
 
     # dband
@@ -317,23 +334,42 @@ class BuilderManyBody(BuilderBase):
     """
 
     def __init__(self,
-                 Ea=None, Na=[0], Tba=None,
-                 mulst={}, tlst={}, dband={}, kpnt=None,
+                 # Many-body states
+                 Ea=None, Na=[0],
+                 # Leads
+                 Tba=None, mulst={}, tlst={}, dband={},
+                 # Energy grid of the 2vN approach
+                 kpnt=None,
+                 # Approach and solution of the master equation
                  kerntype='Pauli', symq=True, norm_row=0, solmethod=None,
-                 itype=0, dqawc_limit=10000, mfreeq=False, phi0_init=None,
+                 # Integrals in the first-order approaches
+                 itype=0, dqawc_limit=10000,
+                 # Matrix-free solution
+                 mfreeq=False, phi0_init=None,
+                 # Types of the many-body matrices
                  mtype_qd=complex, mtype_leads=complex,
+                 # Symmetry, and conventions for hsingle and coulomb
                  symmetry=None, herm_hs=True, herm_c=False, m_less_n=True):
 
         nleads = Tba.shape[0] if Tba is not None else 0
 
-        # noinspection PyPep8
         BuilderBase.__init__(self,
-            nleads=nleads, mulst=mulst, tlst=tlst, dband=dband, kpnt=kpnt,
-            kerntype=kerntype, symq=symq, norm_row=norm_row, solmethod=solmethod,
-            itype=itype, dqawc_limit=dqawc_limit, mfreeq=mfreeq, phi0_init=phi0_init,
-            mtype_qd=mtype_qd, mtype_leads=mtype_leads,
-            symmetry=symmetry, herm_hs=herm_hs, herm_c=herm_c, m_less_n=m_less_n,
-            indexing='charge')
+                             # Leads
+                             nleads=nleads, mulst=mulst, tlst=tlst, dband=dband,
+                             # Energy grid of the 2vN approach
+                             kpnt=kpnt,
+                             # Approach and solution of the master equation
+                             kerntype=kerntype, symq=symq, norm_row=norm_row, solmethod=solmethod,
+                             # Integrals in the first-order approaches
+                             itype=itype, dqawc_limit=dqawc_limit,
+                             # Matrix-free solution
+                             mfreeq=mfreeq, phi0_init=phi0_init,
+                             # Types of the many-body matrices
+                             mtype_qd=mtype_qd, mtype_leads=mtype_leads,
+                             # Symmetry, and conventions for hsingle and coulomb
+                             symmetry=symmetry, herm_hs=herm_hs, herm_c=herm_c, m_less_n=m_less_n,
+                             # Indexing of the many-body states
+                             indexing='charge')
 
         self._init_state_indexing(Na, Ea)
 

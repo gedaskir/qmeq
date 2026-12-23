@@ -91,32 +91,31 @@ def construct_full_pmtr(vecslst, si, mtype=complex):
             # Iterate over spin projection sz
             for sz in szrange(charge, si.nsingle):
                 szind = sz_to_ind(sz, charge, si.nsingle)
+                szlst = si.szlst[charge][szind]
                 # Iterate over many-body states for given charge
-                for j1, j2 in itertools.product(range(len(si.szlst[charge][szind])),
-                                                range(len(si.szlst[charge][szind]))):
-                    (pmtr[si.szlst[charge][szind][j1], si.szlst[charge][szind][j2]]) = (
-                        vecslst[charge][szind][j1, j2])
+                for j1, j2 in itertools.product(range(len(szlst)), range(len(szlst))):
+                    pmtr[szlst[j1], szlst[j2]] = vecslst[charge][szind][j1, j2]
     elif si.indexing == 'ssq':
         # Iterate over charges
         for charge in range(si.ncharge):
             # Iterate over spin projection sz
             for sz in szrange(charge, si.nsingle):
                 szind = sz_to_ind(sz, charge, si.nsingle)
+                szlst = si.szlst[charge][szind]
                 # Iterate over total spin ssq
                 for ssq in ssqrange(charge, sz, si.nsingle):
                     ssqind = ssq_to_ind(ssq, sz)
+                    ssqlst = si.ssqlst[charge][szind][ssqind]
                     # Iterate over many-body states for given charge
-                    for j1, j2 in itertools.product(range(len(si.szlst[charge][szind])),
-                                                    range(len(si.ssqlst[charge][szind][ssqind]))):
-                        (pmtr[si.szlst[charge][szind][j1], si.ssqlst[charge][szind][ssqind][j2]]) = (
-                            vecslst[charge][szind][ssqind][j1, j2])
+                    for j1, j2 in itertools.product(range(len(szlst)), range(len(ssqlst))):
+                        pmtr[szlst[j1], ssqlst[j2]] = vecslst[charge][szind][ssqind][j1, j2]
     else:
         # Iterate over charges
         for charge in range(si.ncharge):
+            chargelst = si.chargelst[charge]
             # Iterate over many-body states for given charge
-            for j1, j2 in itertools.product(range(len(si.chargelst[charge])),
-                                            range(len(si.chargelst[charge]))):
-                pmtr[si.chargelst[charge][j1], si.chargelst[charge][j2]] = vecslst[charge][j1, j2]
+            for j1, j2 in itertools.product(range(len(chargelst)), range(len(chargelst))):
+                pmtr[chargelst[j1], chargelst[j2]] = vecslst[charge][j1, j2]
     return pmtr
 
 
@@ -174,9 +173,9 @@ def rotate_Tba(Tba0, vecslst, si, indexing=None, mtype=complex):
                 i2 = si.szlst[charge][szind][-1] + 1
                 i3 = si.szlst[charge+1][szind2][0]
                 i4 = si.szlst[charge+1][szind2][-1] + 1
-                Tba[l, i1:i2][:, i3:i4] = np.dot(vecslst[charge][szind].conj().T,
-                                                 np.dot(Tba0[l, i1:i2][:, i3:i4],
-                                                        vecslst[charge+1][szind2]))
+                vecslst1 = vecslst[charge][szind]
+                vecslst2 = vecslst[charge+1][szind2]
+                Tba[l, i1:i2][:, i3:i4] = np.dot(vecslst1.conj().T, np.dot(Tba0[l, i1:i2][:, i3:i4], vecslst2))
                 Tba[l, i3:i4][:, i1:i2] = Tba[l, i1:i2][:, i3:i4].conj().T
     elif indexingp == 'ssq':
         for l, charge in itertools.product(range(si.nleads), range(si.ncharge-1)):
@@ -208,9 +207,9 @@ def rotate_Tba(Tba0, vecslst, si, indexing=None, mtype=complex):
             i2 = si.chargelst[charge][-1] + 1
             i3 = si.chargelst[charge+1][0]
             i4 = si.chargelst[charge+1][-1] + 1
-            Tba[l, i1:i2][:, i3:i4] = np.dot(vecslst[charge].conj().T,
-                                             np.dot(Tba0[l, i1:i2][:, i3:i4],
-                                                    vecslst[charge+1]))
+            vecslst1 = vecslst[charge]
+            vecslst2 = vecslst[charge+1]
+            Tba[l, i1:i2][:, i3:i4] = np.dot(vecslst1.conj().T, np.dot(Tba0[l, i1:i2][:, i3:i4], vecslst2))
             Tba[l, i3:i4][:, i1:i2] = Tba[l, i1:i2][:, i3:i4].conj().T
     return Tba
 # ---------------------------------------------------------------------------------------------------

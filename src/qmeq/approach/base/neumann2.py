@@ -45,9 +45,9 @@ def get_htransf_phi1k(phi1k, funcp):
         funcp.ht_ker = kernel_fredriksen(Eklen_ext)
     # Make phi1k on extended grid Ek_grid_ext
     # Pad phi1k values with zeros from the left and the right
-    phi1k = np.concatenate((np.zeros((funcp.kpnt_left, nleads, ndm1, ndm0)),
-                            phi1k,
-                            np.zeros((funcp.kpnt_right, nleads, ndm1, ndm0))), axis=0)
+    zeros_left = np.zeros((funcp.kpnt_left, nleads, ndm1, ndm0))
+    zeros_right = np.zeros((funcp.kpnt_right, nleads, ndm1, ndm0))
+    phi1k = np.concatenate((zeros_left, phi1k, zeros_right), axis=0)
     # Make the Hilbert transformation
     hphi1k = np.zeros(phi1k.shape, dtype=complexnp)
     for l, cb, bbp in itertools.product(range(nleads), range(ndm1), range(ndm0)):
@@ -114,7 +114,7 @@ class Approach2vN(ApproachBase2vN):
         ApproachBase2vN.prepare_kern(self)
 
     def prepare_energy_grid(self):
-        """"Prepares the energy grid."""
+        """Prepares the energy grid."""
         self.make_Ek_grid()
 
         # Define the extended grid Ek_grid_ext for calculations outside the bandwidth
@@ -141,10 +141,11 @@ class Approach2vN(ApproachBase2vN):
                     print("WARNING: Ek_grid has changed. Restarting the calculation.")
                     self.restart()
                 #
-                if ((dmin * np.ones(self.si.nleads)).tolist() != self.leads.dlst.T[0].tolist() or
-                    (dmax * np.ones(self.si.nleads)).tolist() != self.leads.dlst.T[1].tolist()):
-                    print("WARNING: The bandwidth and Ek_grid for all leads will be the same: from " +
-                          "dmin=" + str(dmin) + " to dmax=" + str(dmax) + ".")
+                # Lower and upper band edges of each lead
+                dmin_lst, dmax_lst = self.leads.dlst.T
+                if np.any(dmin_lst != dmin) or np.any(dmax_lst != dmax):
+                    print("WARNING: The bandwidth and Ek_grid for all leads will be the same: "
+                          f"from dmin={dmin} to dmax={dmax}.")
 
     def determine_emin_emax(self):
         """
@@ -202,7 +203,7 @@ class Approach2vN(ApproachBase2vN):
         self.funcp.kpnt_left, self.funcp.kpnt_right = len(ext_left), len(ext_right)
 
     def prepare_distribution(self):
-        """"
+        """
         Prepares the Fermi distribution functions
         and their Hilbert transform on the energy grid.
 
@@ -464,8 +465,10 @@ class TermsCalculator2vN:
         Ek = Ek_grid[ind]
 
         # Note that the bias is put in the distributions and not in the dispersion
-        fp = fk[l, ind]  # fermi_func(+(Ek-mulst[l])/tlst[l])
-        fm = 1-fp        # fermi_func(-(Ek-mulst[l])/tlst[l])
+        # fermi_func(+(Ek-mulst[l])/tlst[l])
+        fp = fk[l, ind]
+        # fermi_func(-(Ek-mulst[l])/tlst[l])
+        fm = 1-fp
 
         for charge in range(ncharge-1):
             dcharge = charge+2
@@ -496,21 +499,21 @@ class TermsCalculator2vN:
                     cb1 = si.get_ind_dm1(c, b1, bcharge)
                     for l1 in range(nleads):
                         for c1 in statesdm[ccharge]:
-                            kern1[cb, cb1] -= (+Tba[l1, b1, c1]*Tba[l1, c1, b]
-                                               * func_2vN(+(Ek-E[c]+E[c1]), l1, +1, hfkp))
+                            gamma_b1c1_c1b = Tba[l1, b1, c1]*Tba[l1, c1, b]
+                            kern1[cb, cb1] -= +gamma_b1c1_c1b*func_2vN(+(Ek-E[c]+E[c1]), l1, +1, hfkp)
                         for a1 in statesdm[acharge]:
-                            kern1[cb, cb1] -= (-Tba[l1, b1, a1]*Tba[l1, a1, b]
-                                               * func_2vN(-(Ek-E[c]+E[a1]), l1, -1, hfkm))
+                            gamma_b1a1_a1b = Tba[l1, b1, a1]*Tba[l1, a1, b]
+                            kern1[cb, cb1] -= -gamma_b1a1_a1b*func_2vN(-(Ek-E[c]+E[a1]), l1, -1, hfkm)
                 # 1st and 3rd terms
                 for c1 in statesdm[ccharge]:
                     c1b = si.get_ind_dm1(c1, b, bcharge)
                     for l1 in range(nleads):
                         for b1 in statesdm[bcharge]:
-                            kern1[cb, c1b] -= (+Tba[l1, c, b1]*Tba[l1, b1, c1]
-                                               * func_2vN(+(Ek-E[b1]+E[b]), l1, +1, hfkm))
+                            gamma_cb1_b1c1 = Tba[l1, c, b1]*Tba[l1, b1, c1]
+                            kern1[cb, c1b] -= +gamma_cb1_b1c1*func_2vN(+(Ek-E[b1]+E[b]), l1, +1, hfkm)
                         for d1 in statesdm[dcharge]:
-                            kern1[cb, c1b] -= (-Tba[l1, c, d1]*Tba[l1, d1, c1]
-                                               * func_2vN(-(Ek-E[d1]+E[b]), l1, -1, hfkp))
+                            gamma_cd1_d1c1 = Tba[l1, c, d1]*Tba[l1, d1, c1]
+                            kern1[cb, c1b] -= -gamma_cd1_d1c1*func_2vN(-(Ek-E[d1]+E[b]), l1, -1, hfkp)
                 # 5th and 4th terms
                 for d1, c1 in itertools.product(statesdm[dcharge], statesdm[ccharge]):
                     d1c1 = si.get_ind_dm1(d1, c1, ccharge)

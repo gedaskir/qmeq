@@ -96,8 +96,9 @@ def func_1vN(Ecb, mu, T, Dm, Dp, itype, limit):
         cur1 = cur0 + log(abs((Rm-alpha)/(Rp-alpha)))
         cur1 = cur1 + (1.0j*pi if Rm < alpha < Rp else 0)
         #
-        const0 = T*((-Rm if Rm < -40 else log(1+exp(-Rm))) -
-                    (-Rp if Rp < -40 else log(1+exp(-Rp))))
+        logm = -Rm if Rm < -40 else log(1+exp(-Rm))
+        logp = -Rp if Rp < -40 else log(1+exp(-Rp))
+        const0 = T*(logm - logp)
         const1 = const0 + Dm-Dp
         #
         en0 = const0 + Ecb*cur0
@@ -586,28 +587,32 @@ def _D_integral_equal_T(p1, p2, E1, deltaE, E2, Dp, Dm):
 
     if np.abs(E1 - E2) < E_MIN:
         if np.abs(deltaE) < E_MIN:
-            ret = (p1 * p2 * (-diff2_phi(E1) + diff_fermi(E1) * phi(-E1, Dp, Dm) - diff_phi(-E1) * fermi_func(E1)
-                              - 0.5 * diff_phi(E1)) + 0.5 * p2 * diff_phi(E1))
+            term1 = diff2_phi(E1)
+            term2 = diff_fermi(E1) * phi(-E1, Dp, Dm)
+            term3 = diff_phi(-E1) * fermi_func(E1)
+            term4 = 0.5 * diff_phi(E1)
+            ret = p1 * p2 * (-term1 + term2 - term3 - term4) + 0.5 * p2 * diff_phi(E1)
 
         else:
-            ret = (p1 * p2 * (-fermi_func(E1) * diff_phi(deltaE - E1) - bose(deltaE) * diff_phi(deltaE - E1)
-                              + diff_fermi(E1) * phi(deltaE - E1, Dp, Dm) - (bose(deltaE) + 0.5) * diff_phi(E1)) +
-                   0.5 * p2 * diff_phi(E1))
+            term1 = fermi_func(E1) * diff_phi(deltaE - E1)
+            term2 = bose(deltaE) * diff_phi(deltaE - E1)
+            term3 = diff_fermi(E1) * phi(deltaE - E1, Dp, Dm)
+            term4 = (bose(deltaE) + 0.5) * diff_phi(E1)
+            ret = p1 * p2 * (-term1 - term2 + term3 - term4) + 0.5 * p2 * diff_phi(E1)
 
     else:
         if np.abs(deltaE) < E_MIN:
-            ret = (1.0 / (E1 - E2) * (p1 * p2 * (-(diff_phi(E1) - diff_phi(E2)) + fermi_func(E1) * phi(-E1, Dp, Dm)
-                                                 - fermi_func(E2) * phi(-E2, Dp, Dm) - 0.5 * delta_phi(E1, E2, Dp,
-                                                                                                       Dm)) +
-                                      0.5 * p2 * delta_phi(E1, E2, Dp, Dm)))
+            term1 = diff_phi(E1) - diff_phi(E2)
+            term2 = fermi_func(E1) * phi(-E1, Dp, Dm)
+            term3 = fermi_func(E2) * phi(-E2, Dp, Dm)
+            term4 = 0.5 * delta_phi(E1, E2, Dp, Dm)
+            ret = 1.0 / (E1 - E2) * (p1 * p2 * (-term1 + term2 - term3 - term4) + 0.5 * p2 * delta_phi(E1, E2, Dp, Dm))
 
         else:
-            ret = (1.0 / (E1 - E2) * (p1 * p2 * ((fermi_func(E1) + bose(deltaE)) * phi(deltaE - E1, Dp, Dm) -
-                                                 (fermi_func(E2) + bose(deltaE)) * phi(deltaE - E2, Dp, Dm)
-                                                 - (bose(deltaE) + 0.5) * delta_phi(E1, E2, Dp,
-                                                                                    Dm)) + 0.5 * p2 * delta_phi(E1, E2,
-                                                                                                                Dp,
-                                                                                                                Dm)))
+            term1 = (fermi_func(E1) + bose(deltaE)) * phi(deltaE - E1, Dp, Dm)
+            term2 = (fermi_func(E2) + bose(deltaE)) * phi(deltaE - E2, Dp, Dm)
+            term3 = (bose(deltaE) + 0.5) * delta_phi(E1, E2, Dp, Dm)
+            ret = 1.0 / (E1 - E2) * (p1 * p2 * (term1 - term2 - term3) + 0.5 * p2 * delta_phi(E1, E2, Dp, Dm))
     return ret
 
 
@@ -645,15 +650,19 @@ def _X_integral_equal_T(p1, p2, E1, deltaE, E2, Dp, Dm):
         if np.abs(deltaE) < E_MIN:
             ret = (diff2_phi(E1) + fermi_func(E1) * diff_phi(-E1) + diff_phi(E1) * fermi_func(-E1))
         else:
-            ret = ((fermi_func(E1) + bose(E1 + E2)) * diff_phi(E2) + diff_phi(E1) * (fermi_func(E2)
-                                                                                     + bose(E1 + E2)))
+            term1 = (fermi_func(E1) + bose(E1 + E2)) * diff_phi(E2)
+            term2 = diff_phi(E1) * (fermi_func(E2) + bose(E1 + E2))
+            ret = term1 + term2
     else:
         if np.abs(deltaE) < E_MIN:
-            ret = (-1.0 / (E1 + E2) * (fermi_func(E1) * delta_phi(-E1, E2, Dp, Dm) + fermi_func(E2) *
-                                       delta_phi(-E2, E1, Dp, Dm) - (diff_phi(E1) + diff_phi(E2))))
+            term1 = fermi_func(E1) * delta_phi(-E1, E2, Dp, Dm)
+            term2 = fermi_func(E2) * delta_phi(-E2, E1, Dp, Dm)
+            term3 = diff_phi(E1) + diff_phi(E2)
+            ret = -1.0 / (E1 + E2) * (term1 + term2 - term3)
         else:
-            ret = (1.0 / (deltaE - E1 - E2) * ((fermi_func(E1) + bose(deltaE)) * delta_phi(deltaE - E1, E2, Dp, Dm)
-                                               + (fermi_func(E2) + bose(deltaE)) * delta_phi(deltaE - E2, E1, Dp, Dm)))
+            term1 = (fermi_func(E1) + bose(deltaE)) * delta_phi(deltaE - E1, E2, Dp, Dm)
+            term2 = (fermi_func(E2) + bose(deltaE)) * delta_phi(deltaE - E2, E1, Dp, Dm)
+            ret = 1.0 / (deltaE - E1 - E2) * (term1 + term2)
 
     return p1 * p2 * ret
 
@@ -719,8 +728,9 @@ def _D_integral(p1, p2, z1, z2, z3, T1, T2, mu1, mu2, Dp, Dm, b_and_R):
     temp_f1 *= - 8 * PI * T1 * 1j
 
     if (abs(z3/T1 - z1/T1) > E_MIN):
-        temp_f2 = (digamma(0.5 - (z3 + mu1) / (2 * PI * T1) * 1j) - digamma(0.5 - (z1 + mu1) / (2 * PI * T1) * 1j)) / (
-                    z3/T1 - z1/T1)
+        psi3 = digamma(0.5 - (z3 + mu1) / (2 * PI * T1) * 1j)
+        psi1 = digamma(0.5 - (z1 + mu1) / (2 * PI * T1) * 1j)
+        temp_f2 = (psi3 - psi1) / (z3/T1 - z1/T1)
         temp_f2 = temp_f2 * (-2 * PI * 1j)/T1
     else:
         temp_f2 = polygamma(0.5 - (z3 + mu1) / (2 * PI * T1) * 1j, 1) * (-1.0 / T1)

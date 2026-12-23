@@ -2,11 +2,12 @@
 
 
 def validate_kerntype(kerntype):
-    if isinstance(kerntype, str) and kerntype not in {'Pauli', 'Lindblad', 'Redfield', '1vN', '2vN', 'pyPauli',
-                                                      'pyLindblad', 'pyRedfield', 'py1vN', 'py2vN', 'pyRTD', 'RTD'}:
-        print("WARNING: Allowed kerntype values are: " +
-              "\'Pauli\', \'Lindblad\', \'Redfield\', \'1vN\', \'2vN\', \'RTD\', " +
-              "\'pyPauli\', \'pyLindblad\', \'pyRedfield\', \'py1vN\', \'py2vN\', \'pyRTD\'. " +
+    c_kerntypes = {'Pauli', 'Lindblad', 'Redfield', '1vN', '2vN', 'RTD'}
+    py_kerntypes = {'pyPauli', 'pyLindblad', 'pyRedfield', 'py1vN', 'py2vN', 'pyRTD'}
+    if isinstance(kerntype, str) and kerntype not in c_kerntypes | py_kerntypes:
+        print("WARNING: Allowed kerntype values are: "
+              "\'Pauli\', \'Lindblad\', \'Redfield\', \'1vN\', \'2vN\', \'RTD\', "
+              "\'pyPauli\', \'pyLindblad\', \'pyRedfield\', \'py1vN\', \'py2vN\', \'pyRTD\'. "
               "Using default kerntype=\'Pauli\'.")
         kerntype = 'Pauli'
     return kerntype
@@ -39,7 +40,7 @@ def validate_mfreeq(kerntype, mfreeq):
 def validate_indexing(indexing, symmetry, kerntype):
     if indexing is None:
         if symmetry == 'spin' and kerntype in {'pyRTD', 'RTD'}:
-            print("WARNING: symmetry=\'spin\' is not supported by the RTD approach. " +
+            print("WARNING: symmetry=\'spin\' is not supported by the RTD approach. "
                   "Using default indexing=\'charge\'.")
             indexing = 'charge'
             symmetry = None
@@ -49,17 +50,17 @@ def validate_indexing(indexing, symmetry, kerntype):
             indexing = 'charge'
 
     if indexing not in {'Lin', 'charge', 'sz', 'ssq'}:
-        print("WARNING: Allowed indexing values are: \'Lin\', \'charge\', \'sz\', \'ssq\'. " +
+        print("WARNING: Allowed indexing values are: \'Lin\', \'charge\', \'sz\', \'ssq\'. "
               "Using default indexing=\'charge\'.")
         indexing = 'charge'
 
     if indexing not in {'Lin', 'charge'} and kerntype in {'py2vN', '2vN'}:
-        print("WARNING: For the 2vN approach indexing needs to be \'Lin\' or \'charge\'. " +
+        print("WARNING: For the 2vN approach indexing needs to be \'Lin\' or \'charge\'. "
               "Using indexing=\'charge\' as a default.")
         indexing = 'charge'
 
     if indexing != 'charge' and kerntype in {'pyRTD', 'RTD'}:
-        print("WARNING: For the RTD approach indexing needs to be \'charge\'. " +
+        print("WARNING: For the RTD approach indexing needs to be \'charge\'. "
               "Using indexing=\'charge\' as a default.")
         indexing = 'charge'
 

@@ -998,18 +998,15 @@ class StateIndexingDM(StateIndexing):
         # j = self.dictdm[bp]
         # shiftas = self.shiftlst0[charge]
         # print('index is', l*i + j + shiftas)
+        ind = self.lenlst[charge]*self.dictdm[b] + self.dictdm[bp] + self.shiftlst0[charge]
         if maptype == 0:
-            return (self.lenlst[charge]*self.dictdm[b] + self.dictdm[bp]
-                    + self.shiftlst0[charge])
+            return ind
         elif maptype == 1:
-            return (self.mapdm0[self.lenlst[charge]*self.dictdm[b] + self.dictdm[bp]
-                    + self.shiftlst0[charge]])
+            return self.mapdm0[ind]
         elif maptype == 2:
-            return (self.booldm0[self.lenlst[charge]*self.dictdm[b] + self.dictdm[bp]
-                    + self.shiftlst0[charge]])
+            return self.booldm0[ind]
         elif maptype == 3:
-            return (self.conjdm0[self.lenlst[charge]*self.dictdm[b] + self.dictdm[bp]
-                    + self.shiftlst0[charge]])
+            return self.conjdm0[ind]
 
     def get_ind_dm1(self, c, b, bcharge):
         """
@@ -1194,14 +1191,13 @@ class StateIndexingDMc(StateIndexing):
         # j = self.dictdm[bp]
         # shiftas = self.shiftlst0[charge]
         # print('index is', l*i + j + shiftas)
+        ind = self.lenlst[charge]*self.dictdm[b] + self.dictdm[bp] + self.shiftlst0[charge]
         if maptype == 0:
-            return self.lenlst[charge]*self.dictdm[b] + self.dictdm[bp] + self.shiftlst0[charge]
+            return ind
         elif maptype == 1:
-            return (self.mapdm0[self.lenlst[charge]*self.dictdm[b] + self.dictdm[bp]
-                    + self.shiftlst0[charge]])
+            return self.mapdm0[ind]
         elif maptype == 2:
-            return (self.booldm0[self.lenlst[charge]*self.dictdm[b] + self.dictdm[bp]
-                    + self.shiftlst0[charge]])
+            return self.booldm0[ind]
 
     def get_ind_dm1(self, c, b, bcharge):
         """

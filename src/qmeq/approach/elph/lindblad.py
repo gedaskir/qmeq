@@ -30,7 +30,7 @@ class ApproachLindblad(ApproachElPh):
     def generate_fct(self):
         ApproachLindbladBase.generate_fct(self)
 
-        Vbbp, E = self.baths.Vbbp, self.qd.Ea,
+        Vbbp, E = self.baths.Vbbp, self.qd.Ea
         si = self.si
         ncharge, nbaths, statesdm = si.ncharge, si.nbaths, si.statesdm
 

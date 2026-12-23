@@ -58,9 +58,17 @@ class FunctionProperties:
     """
 
     def __init__(self,
+                 # Approach and solution of the master equation
                  kerntype='2vN', symq=True, norm_row=0, solmethod=None,
-                 itype=0, dqawc_limit=10000, mfreeq=False, phi0_init=None,
-                 mtype_qd=float, mtype_leads=complex, kpnt=None, dband=None,
+                 # Integrals in the first-order approaches
+                 itype=0, dqawc_limit=10000,
+                 # Matrix-free solution
+                 mfreeq=False, phi0_init=None,
+                 # Types of the many-body matrices
+                 mtype_qd=float, mtype_leads=complex,
+                 # Energy grid of the 2vN approach, and bandwidths of the leads
+                 kpnt=None, dband=None,
+                 # RTD approach
                  off_diag_corrections=True):
         self.kerntype = kerntype
         self.symq = symq
@@ -94,13 +102,13 @@ class FunctionProperties:
 
     def print_error(self, exept):
         if not self.suppress_err:
-            print("WARNING: Could not solve the linear set of equations.\n" +
-                  "  Error from the solver: " + str(exept) + "\n"
-                  "  The reasons for such a failure can be various:\n" +
-                  "  1. Some of the transport channels may be outside the bandwidth D of the leads.\n" +
-                  "     In this case removing some of the states with the method [remove_states()] will help.\n" +
-                  "  2. Replacement of one of the equations with the normalisation condition.\n" +
-                  "     In this case try to use different [norm_row]\n"+
+            print("WARNING: Could not solve the linear set of equations.\n"
+                  f"  Error from the solver: {exept}\n"
+                  "  The reasons for such a failure can be various:\n"
+                  "  1. Some of the transport channels may be outside the bandwidth D of the leads.\n"
+                  "     In this case removing some of the states with the method [remove_states()] will help.\n"
+                  "  2. Replacement of one of the equations with the normalisation condition.\n"
+                  "     In this case try to use different [norm_row]\n"
                   "     or solve the linear system using [symq=False] and the solution method [solmethod='lsqr'].\n"
                   "  This warning will not be shown again.\n"
                   "  To check if the solution succeeded check the property [success].")

@@ -446,8 +446,9 @@ def construct_manybody_eigenstates_ssq(qd, charge, sz, ssq, hsingle, coulomb, ha
     if ham_ is not None:
         ham = ham_
     else:
-        ham = (construct_ham_coulomb(qd, coulomb, statelst)
-               + construct_ham_hopping(qd, hsingle, statelst))
+        ham_coulomb = construct_ham_coulomb(qd, coulomb, statelst)
+        ham_hopping = construct_ham_hopping(qd, hsingle, statelst)
+        ham = ham_coulomb + ham_hopping
     ssq_eigvec = ssquare_eigenstates(charge, sz, si)
     ssqind = ssq_to_ind(ssq, sz)
     # Write the Hamiltonian in the S^{2} basis for given value of S^{2}=ssq
@@ -500,8 +501,9 @@ def construct_manybody_eigenstates_ssq_all(qd, charge, hsingle, coulomb, ham_=No
     if ham_ is not None:
         ham = ham_
     else:
-        ham = (construct_ham_coulomb(qd, coulomb, statelst)
-               + construct_ham_hopping(qd, hsingle, statelst))
+        ham_coulomb = construct_ham_coulomb(qd, coulomb, statelst)
+        ham_hopping = construct_ham_hopping(qd, hsingle, statelst)
+        ham = ham_coulomb + ham_hopping
     # NOTE: Can be an argument of the function instead
     ssq_eigvec = ssquare_eigenstates(charge, szlow, si)
     #
@@ -890,28 +892,24 @@ class QuantumDot:
             return None
         elif sz is None:
             chargelst = self.si.get_lst(charge)
-            (self.valslst[charge],
-             self.vecslst[charge]) = (
-                construct_manybody_eigenstates(self, self.hsingle, self.coulomb,
-                                               chargelst, self.hamlst[charge]))
-            return self.valslst[charge], self.vecslst[charge]
+            ham = self.hamlst[charge]
+            vals, vecs = construct_manybody_eigenstates(self, self.hsingle, self.coulomb, chargelst, ham)
+            self.valslst[charge], self.vecslst[charge] = vals, vecs
+            return vals, vecs
         elif ssq is None and (self.si.indexing == 'sz' or self.si.indexing == 'ssq'):
             szlst = self.si.get_lst(charge, sz)
             szind = sz_to_ind(sz, charge, self.si.nsingle)
-            (self.valslst[charge][szind],
-             self.vecslst[charge][szind]) = (
-                construct_manybody_eigenstates(self, self.hsingle, self.coulomb,
-                                               szlst, self.hamlst[charge][szind]))
-            return self.valslst[charge][szind], self.vecslst[charge][szind]
+            ham = self.hamlst[charge][szind]
+            vals, vecs = construct_manybody_eigenstates(self, self.hsingle, self.coulomb, szlst, ham)
+            self.valslst[charge][szind], self.vecslst[charge][szind] = vals, vecs
+            return vals, vecs
         elif self.si.indexing == 'ssq':
             szind = sz_to_ind(sz, charge, self.si.nsingle)
             ssqind = ssq_to_ind(ssq, sz)
-            (self.valslst[charge][szind][ssqind],
-             self.vecslst[charge][szind][ssqind]) = (
-                construct_manybody_eigenstates_ssq(self, charge, sz, ssq,
-                                                   self.hsingle, self.coulomb,
-                                                   self.hamlst[charge][szind]))
-            return self.valslst[charge][szind][ssqind], self.vecslst[charge][szind][ssqind]
+            ham = self.hamlst[charge][szind]
+            vals, vecs = construct_manybody_eigenstates_ssq(self, charge, sz, ssq, self.hsingle, self.coulomb, ham)
+            self.valslst[charge][szind][ssqind], self.vecslst[charge][szind][ssqind] = vals, vecs
+            return vals, vecs
         else:
             print("WARNING: No indexing by 'sz' or 'ssq'. Return None.")
             return None
@@ -926,9 +924,8 @@ class QuantumDot:
             for charge in range(self.si.ncharge):
                 szlow = -(charge % 2)
                 szind = sz_to_ind(szlow, charge, self.si.nsingle)
-                (self.valslst[charge], self.vecslst[charge]) = (
-                    construct_manybody_eigenstates_ssq_all(self, charge, self.hsingle, self.coulomb,
-                                                           self.hamlst[charge][szind]))
+                self.valslst[charge], self.vecslst[charge] = construct_manybody_eigenstates_ssq_all(
+                    self, charge, self.hsingle, self.coulomb, self.hamlst[charge][szind])
         else:
             for charge in range(self.si.ncharge):
                 self.diagonalise_charge(charge)

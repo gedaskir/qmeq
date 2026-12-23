@@ -116,9 +116,9 @@ def get_phi0(self, b_, bp_):
                 phi0bbp = self.phi0[ind]
             else:
                 ndm0, npauli = self.si.ndm0, self.si.npauli
-                phi0bbp = (self.phi0[ind] + 1j*self.phi0[ndm0-npauli+ind]
-                           * (+1 if conj else -1)
-                           * (0 if ind < npauli else 1))
+                sign = +1 if conj else -1
+                offdiag = 0 if ind < npauli else 1
+                phi0bbp = self.phi0[ind] + 1j*self.phi0[ndm0-npauli+ind]*sign*offdiag
     return phi0bbp
 
 
@@ -344,8 +344,7 @@ def print_state(self, b_, eps=0.0, prntq=True, filename=None, separator=''):
     si = self.si
     b = si.states_order[b_]
     Eb = self.qd.Ea[b]
-    sout = ('Energy: ' + str(Eb)+'\n' +
-            'Eigenstate coefficients:')
+    sout = f'Energy: {Eb}\nEigenstate coefficients:'
     #
     if si.indexing == 'sz':
         charge, sz, _alpha = si.ind_qn[b]
@@ -363,8 +362,7 @@ def print_state(self, b_, eps=0.0, prntq=True, filename=None, separator=''):
                 sout = sout + '\n'+'    |'+si.get_state(sn, strq=True)+'>: ' + str(val)
     elif si.indexing == 'ssq':
         charge, sz, ssq, _alpha = si.ind_qn[b]
-        sout = ('S^z [in units of 1/2]: ' + str(sz) + '\n' +
-                'S^2 [in units of 1/2]: ' + str(ssq) + '\n' + sout)
+        sout = f'S^z [in units of 1/2]: {sz}\nS^2 [in units of 1/2]: {ssq}\n{sout}'
         szind = sz_to_ind(sz, charge, si.nsingle)
         ssqind = ssq_to_ind(ssq, sz)
         ind = si.ssqlst[charge][szind][ssqind].index(b)
@@ -391,10 +389,7 @@ def print_state(self, b_, eps=0.0, prntq=True, filename=None, separator=''):
             if abs(val) >= eps:
                 sout = sout + '\n'+'    |'+si.get_state(sn, strq=True)+'>: ' + str(val)
     #
-    sout = (separator +
-            'Sorted label: ' + str(b_) + '\n' +
-            'Original label: ' + str(b) + '\n' +
-            'Charge: ' + str(charge) + '\n' + sout)
+    sout = f'{separator}Sorted label: {b_}\nOriginal label: {b}\nCharge: {charge}\n{sout}'
     #
     if filename is not None:
         with open(filename, 'a') as f:

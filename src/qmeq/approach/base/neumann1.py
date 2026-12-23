@@ -40,7 +40,7 @@ class Approach1vN(Approach):
         phi1fct_energy : array
             (Modifies) Factors used to calculate energy and heat currents in 1vN, Redfield approaches.
         """
-        E, si = self.qd.Ea, self.si,
+        E, si = self.qd.Ea, self.si
         mulst, tlst, dlst = self.leads.mulst, self.leads.tlst, self.leads.dlst
         itype, limit = self.funcp.itype, self.funcp.dqawc_limit
         ncharge, nleads, statesdm = si.ncharge, si.nleads, si.statesdm

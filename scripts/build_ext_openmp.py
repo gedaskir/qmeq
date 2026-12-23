@@ -44,10 +44,9 @@ def openmp_flag_candidates(compiler):
         for prefix in prefixes:
             if os.path.isfile(os.path.join(prefix, 'include', 'omp.h')):
                 lib = os.path.join(prefix, 'lib')
-                candidates.append(
-                    (['-Xpreprocessor', '-fopenmp',
-                      '-I' + os.path.join(prefix, 'include')],
-                     ['-L' + lib, '-lomp', '-Wl,-rpath,' + lib]))
+                compile_args = ['-Xpreprocessor', '-fopenmp', '-I' + os.path.join(prefix, 'include')]
+                link_args = ['-L' + lib, '-lomp', '-Wl,-rpath,' + lib]
+                candidates.append((compile_args, link_args))
     return candidates
 
 
