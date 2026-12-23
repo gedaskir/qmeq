@@ -116,10 +116,7 @@ cdef class KernelHandler:
 
     cdef bool_t is_included(self, long_t b, long_t bp, long_t bcharge) noexcept nogil:
         cdef long_t bbp = self.get_ind_dm0(b, bp, bcharge)
-        if bbp == -1:
-            return False
-
-        return True
+        return bbp != -1
 
     cdef bool_t is_unique(self, long_t b, long_t bp, long_t bcharge) noexcept nogil:
         cdef bool_t bbp_bool = self.get_ind_dm0_bool(b, bp, bcharge)
@@ -145,7 +142,7 @@ cdef class KernelHandler:
 
         cdef long_t bbp = self.get_ind_dm0(b, bp, bcharge)
         cdef long_t bbpi = self.ndm0 + bbp - self.npauli
-        cdef bool_t bbpi_bool = True if bbpi >= self.ndm0 else False
+        cdef bool_t bbpi_bool = bbpi >= self.ndm0
 
         cdef long_t aap = self.get_ind_dm0(a, ap, acharge)
         cdef long_t aapi = self.ndm0 + aap - self.npauli
@@ -176,7 +173,7 @@ cdef class KernelHandler:
             return 0.0
 
         cdef long_t bbpi = self.ndm0 + bbp - self.npauli
-        cdef bool_t bbpi_bool = True if bbpi >= self.ndm0 else False
+        cdef bool_t bbpi_bool = bbpi >= self.ndm0
 
         cdef double_t phi0_real = self.phi0[bbp]
         cdef double_t phi0_imag = 0
@@ -230,7 +227,7 @@ cdef class KernelHandlerMatrixFree(KernelHandler):
 
         cdef long_t bbp = self.get_ind_dm0(b, bp, bcharge)
         cdef long_t bbpi = self.ndm0 + bbp - self.npauli
-        cdef bool_t bbpi_bool = True if bbpi >= self.ndm0 else False
+        cdef bool_t bbpi_bool = bbpi >= self.ndm0
 
         cdef complex_t phi0aap = self.get_phi0_element(a, ap, acharge)
         cdef complex_t dphi0_dt_bbp = -1j*fct*phi0aap
