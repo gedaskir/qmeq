@@ -6,7 +6,6 @@ EPS = 1e-14
 
 
 class ParametersDoubleDotSpinful:
-
     def __init__(self):
         tL, tR = 2.0, 1.0
         # fmt: off
@@ -26,7 +25,7 @@ class ParametersDoubleDotSpinful:
         # fmt: on
         #
         vbias, temp, dband = 5.0, 50.0, 1000.0
-        self.mulst = [vbias/2, -vbias/2, vbias/2, -vbias/2]
+        self.mulst = [vbias / 2, -vbias / 2, vbias / 2, -vbias / 2]
         self.tlst = [temp, temp, temp, temp]
         self.dlst = [dband, dband, dband, dband]
         #
@@ -34,22 +33,23 @@ class ParametersDoubleDotSpinful:
 
 
 class ParametersDoubleDotSpinless:
-
     def __init__(self):
         tL, tR = 2.0, 1.0
-        self.tleads = {(0,0): tL, (1,1): tR}
+        self.tleads = {(0, 0): tL, (1, 1): tR}
         #
         e1, e2, omega = -10, -12, 20
-        self.hsingle = {(0,0):e1, (1,1):e2, (0,1):omega}
-        uinter = 30.
-        self.coulomb = {(0,1,1,0):uinter}
+        self.hsingle = {(0, 0): e1, (1, 1): e2, (0, 1): omega}
+        uinter = 30.0
+        self.coulomb = {(0, 1, 1, 0): uinter}
         #
         vbias, temp, dband = 5.0, 50.0, 1000.0
-        self.mulst = [vbias/2, -vbias/2]
+        self.mulst = [vbias / 2, -vbias / 2]
         self.tlst = [temp, temp]
         self.dlst = [dband, dband]
-        self.dlst2 = [[-dband+vbias/2, dband+vbias/2],
-                      [-dband-vbias/2, dband-vbias/2],]
+        self.dlst2 = [
+            [-dband + vbias / 2, dband + vbias / 2],
+            [-dband - vbias / 2, dband - vbias / 2],
+        ]
         #
         self.nsingle, self.nleads = 2, 2
         self.kpnt = np.power(2, 9)
@@ -61,29 +61,26 @@ def test_get_charge():
 
 
 def test_multiarray_sort():
-    arr = np.array([[3, 2, 1, 3, 2, 1],
-                    [2, 3, 1, 1, 2, 3],
-                    [1, 2, 3, 2, 1, 3]])
-    assert multiarray_sort(arr, [0,1,2]).tolist() == [[1, 1, 2, 2, 3, 3], [1, 3, 2, 3, 1, 2], [3, 3, 1, 2, 2, 1]]
-    assert multiarray_sort(arr, [0,2,1]).tolist() == [[1, 1, 2, 2, 3, 3], [1, 3, 2, 3, 2, 1], [3, 3, 1, 2, 1, 2]]
-    assert multiarray_sort(arr, [1,0,2]).tolist() == [[1, 3, 2, 3, 1, 2], [1, 1, 2, 2, 3, 3], [3, 2, 1, 1, 3, 2]]
-    assert multiarray_sort(arr, [1,2,0]).tolist() == [[3, 1, 2, 3, 2, 1], [1, 1, 2, 2, 3, 3], [2, 3, 1, 1, 2, 3]]
-    assert multiarray_sort(arr, [2,0,1]).tolist() == [[2, 3, 2, 3, 1, 1], [2, 2, 3, 1, 1, 3], [1, 1, 2, 2, 3, 3]]
-    assert multiarray_sort(arr, [2,1,0]).tolist() == [[2, 3, 3, 2, 1, 1], [2, 2, 1, 3, 1, 3], [1, 1, 2, 2, 3, 3]]
+    arr = np.array([[3, 2, 1, 3, 2, 1], [2, 3, 1, 1, 2, 3], [1, 2, 3, 2, 1, 3]])
+    assert multiarray_sort(arr, [0, 1, 2]).tolist() == [[1, 1, 2, 2, 3, 3], [1, 3, 2, 3, 1, 2], [3, 3, 1, 2, 2, 1]]
+    assert multiarray_sort(arr, [0, 2, 1]).tolist() == [[1, 1, 2, 2, 3, 3], [1, 3, 2, 3, 2, 1], [3, 3, 1, 2, 1, 2]]
+    assert multiarray_sort(arr, [1, 0, 2]).tolist() == [[1, 3, 2, 3, 1, 2], [1, 1, 2, 2, 3, 3], [3, 2, 1, 1, 3, 2]]
+    assert multiarray_sort(arr, [1, 2, 0]).tolist() == [[3, 1, 2, 3, 2, 1], [1, 1, 2, 2, 3, 3], [2, 3, 1, 1, 2, 3]]
+    assert multiarray_sort(arr, [2, 0, 1]).tolist() == [[2, 3, 2, 3, 1, 1], [2, 2, 3, 1, 1, 3], [1, 1, 2, 2, 3, 3]]
+    assert multiarray_sort(arr, [2, 1, 0]).tolist() == [[2, 3, 3, 2, 1, 1], [2, 2, 1, 3, 1, 3], [1, 1, 2, 2, 3, 3]]
 
 
 def test_sort_eigenstates():
     p = ParametersDoubleDotSpinful()
-    system = qmeq.Builder(p.nsingle, p.hsingle, p.coulomb, p.nleads, p.tleads, p.mulst, p.tlst, p.dlst,
-                          indexing='ssq')
+    system = qmeq.Builder(p.nsingle, p.hsingle, p.coulomb, p.nleads, p.tleads, p.mulst, p.tlst, p.dlst, indexing='ssq')
     system.solve(masterq=False)
     # Sort by energy
-    system.sort_eigenstates([0,1,2,3])
+    system.sort_eigenstates([0, 1, 2, 3])
     inds = system.si.states_order.tolist()
     assert inds == [1, 3, 6, 0, 5, 9, 10, 2, 4, 7, 8, 11, 13, 12, 14, 15]
     assert system.Ea[inds].tolist() == np.sort(system.Ea).tolist()
     # Sort by charge
-    sort_eigenstates(system, [1,2,3,0])
+    sort_eigenstates(system, [1, 2, 3, 0])
     inds = system.si.states_order.tolist()
     assert inds == [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
     assert system.Ea[inds].tolist() == system.Ea.tolist()
@@ -91,30 +88,32 @@ def test_sort_eigenstates():
 
 def test_get_phi0_and_get_phi1():
     p = ParametersDoubleDotSpinless()
-    system = qmeq.Builder(p.nsingle, p.hsingle, p.coulomb, p.nleads, p.tleads, p.mulst, p.tlst, p.dlst2,
-                          kerntype='1vN', itype=0)
+    system = qmeq.Builder(
+        p.nsingle, p.hsingle, p.coulomb, p.nleads, p.tleads, p.mulst, p.tlst, p.dlst2, kerntype='1vN', itype=0
+    )
     system.solve()
     assert norm(abs(system.get_phi0(1, 2)) - 0.00284121629354) < EPS
     assert norm(system.get_phi0(1, 2).conjugate() - system.get_phi0(2, 1)) < EPS
     assert norm(abs(get_phi0(system, 1, 2)) - 0.00284121629354) < EPS
     assert norm(get_phi0(system, 1, 2).conjugate() - get_phi0(system, 2, 1)) < EPS
     #
-    assert norm( abs(system.get_phi1(0, 1, 0)) - 2.6173227979053406) < EPS
+    assert norm(abs(system.get_phi1(0, 1, 0)) - 2.6173227979053406) < EPS
     assert norm(system.get_phi1(0, 1, 0).conjugate() - system.get_phi1(0, 0, 1)) < EPS
-    assert norm( abs(get_phi1(system, 0, 1, 0)) - 2.6173227979053406) < EPS
+    assert norm(abs(get_phi1(system, 0, 1, 0)) - 2.6173227979053406) < EPS
     assert norm(get_phi1(system, 0, 1, 0).conjugate() - get_phi1(system, 0, 0, 1)) < EPS
     #
-    system = qmeq.Builder(p.nsingle, p.hsingle, p.coulomb, p.nleads, p.tleads, p.mulst, p.tlst, p.dlst,
-                          kerntype='2vN', kpnt=p.kpnt)
+    system = qmeq.Builder(
+        p.nsingle, p.hsingle, p.coulomb, p.nleads, p.tleads, p.mulst, p.tlst, p.dlst, kerntype='2vN', kpnt=p.kpnt
+    )
     system.solve(niter=5)
     assert norm(abs(system.get_phi0(1, 2)) - 0.0028388555051) < EPS
     assert norm(system.get_phi0(1, 2).conjugate() - system.get_phi0(2, 1)) < EPS
     assert norm(abs(get_phi0(system, 1, 2)) - 0.0028388555051) < EPS
     assert norm(get_phi0(system, 1, 2).conjugate() - get_phi0(system, 2, 1)) < EPS
     #
-    assert norm( abs(system.get_phi1(0, 1, 0)) - 2.4806366680863543) < EPS
+    assert norm(abs(system.get_phi1(0, 1, 0)) - 2.4806366680863543) < EPS
     assert norm(system.get_phi1(0, 1, 0).conjugate() - system.get_phi1(0, 0, 1)) < EPS
-    assert norm( abs(get_phi1(system, 0, 1, 0)) - 2.4806366680863543) < EPS
+    assert norm(abs(get_phi1(system, 0, 1, 0)) - 2.4806366680863543) < EPS
     assert norm(get_phi1(system, 0, 1, 0).conjugate() - get_phi1(system, 0, 0, 1)) < EPS
 
 
@@ -127,10 +126,11 @@ def test_construct_Ea_extended():
     # fmt: on
     p = ParametersDoubleDotSpinful()
     for indexing in ['Lin', 'charge', 'sz', 'ssq']:
-        system = qmeq.Builder(p.nsingle, p.hsingle, p.coulomb, p.nleads, p.tleads, p.mulst, p.tlst, p.dlst,
-                              indexing=indexing)
+        system = qmeq.Builder(
+            p.nsingle, p.hsingle, p.coulomb, p.nleads, p.tleads, p.mulst, p.tlst, p.dlst, indexing=indexing
+        )
         system.solve(masterq=False)
-        assert norm(construct_Ea_extended(system) - data[indexing]) < EPS*10
+        assert norm(construct_Ea_extended(system) - data[indexing]) < EPS * 10
 
 
 def test_remove_states():

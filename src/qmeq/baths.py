@@ -50,14 +50,14 @@ def elph_construct_Vbbp(baths, velph, Vbbp_=None):
             elif state[j2] == 1 and state[j3] == 0:
                 # Calculate fermion sign for added/removed electrons in a given state
                 # Note that if j3 is larger than j2 additional sign appears for flipping j3 with j2
-                fsign = np.power(-1, sum(state[0:j2])+sum(state[0:j3])) * (+1 if j2 > j3 else -1)
+                fsign = np.power(-1, sum(state[0:j2]) + sum(state[0:j3])) * (+1 if j2 > j3 else -1)
                 statep = list(state)
                 statep[j2] = 0
                 statep[j3] = 1
                 ind = si.get_ind(statep)
                 if ind is None:
                     continue
-                Vbbp[j4, ind, j1] += vamp*fsign
+                Vbbp[j4, ind, j1] += vamp * fsign
     return Vbbp
 
 
@@ -169,9 +169,7 @@ def make_velph_dict(velph, si, add_zeros=False):
         for j0 in velph_dict:
             j1, j2, j3 = j0
             vamp = velph_dict[j0]
-            velph_dict_spin.update({(j1,
-                                     j2+si.nsingle_sym,
-                                     j3+si.nsingle_sym): vamp})
+            velph_dict_spin.update({(j1, j2 + si.nsingle_sym, j3 + si.nsingle_sym): vamp})
         return velph_dict_spin
     else:
         return velph_dict
@@ -283,7 +281,7 @@ class PhononBaths:
             velph_add = {}
             for j0 in velph:
                 if j0 in self.velph:
-                    velph_diff = velph[j0]-self.velph[j0]
+                    velph_diff = velph[j0] - self.velph[j0]
                     if velph_diff != 0:
                         velph_add.update({j0: velph_diff})
                         self.velph[j0] += velph_diff

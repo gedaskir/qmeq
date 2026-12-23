@@ -15,6 +15,7 @@ from ..wrappers.mytypes import doublenp
 
 MAX_CACHE = 100
 
+
 def func_pauli(Ecb, mu, T, Dm, Dp, itype):
     """
     Function used when generating Pauli master equation kernel.
@@ -40,12 +41,12 @@ def func_pauli(Ecb, mu, T, Dm, Dp, itype):
         | cur0 - particle current amplitude.
         | cur1 - hole current amplitude.
     """
-    alpha = (Ecb-mu)/T
-    Rm, Rp = (Dm-mu)/T, (Dp-mu)/T
+    alpha = (Ecb - mu) / T
+    Rm, Rp = (Dm - mu) / T, (Dp - mu) / T
     if itype == 1 or itype == 3 or (Rm < alpha < Rp):
         cur0 = fermi_func(alpha)
-        cur1 = 1-cur0
-        rez = 2*pi*np.array([cur0, cur1])
+        cur1 = 1 - cur0
+        rez = 2 * pi * np.array([cur0, cur1])
     else:
         rez = np.zeros(2)
     return rez
@@ -88,42 +89,40 @@ def func_1vN(Ecb, mu, T, Dm, Dp, itype, limit):
         | en1 - hol energy current amplitude.
     """
     if itype == 0:
-        alpha, Rm, Rp = (Ecb-mu)/T, (Dm-mu)/T, (Dp-mu)/T
-        cur0, _err = quad(fermi_func, Rm, Rp,
-                         weight='cauchy', wvar=alpha, epsabs=1.0e-6,
-                         epsrel=1.0e-6, limit=limit)
-        cur0 = cur0 + (-1.0j*pi*fermi_func(alpha) if Rm < alpha < Rp else 0)
-        cur1 = cur0 + log(abs((Rm-alpha)/(Rp-alpha)))
-        cur1 = cur1 + (1.0j*pi if Rm < alpha < Rp else 0)
+        alpha, Rm, Rp = (Ecb - mu) / T, (Dm - mu) / T, (Dp - mu) / T
+        cur0, _err = quad(fermi_func, Rm, Rp, weight='cauchy', wvar=alpha, epsabs=1.0e-6, epsrel=1.0e-6, limit=limit)
+        cur0 = cur0 + (-1.0j * pi * fermi_func(alpha) if Rm < alpha < Rp else 0)
+        cur1 = cur0 + log(abs((Rm - alpha) / (Rp - alpha)))
+        cur1 = cur1 + (1.0j * pi if Rm < alpha < Rp else 0)
         #
-        logm = -Rm if Rm < -40 else log(1+exp(-Rm))
-        logp = -Rp if Rp < -40 else log(1+exp(-Rp))
-        const0 = T*(logm - logp)
-        const1 = const0 + Dm-Dp
+        logm = -Rm if Rm < -40 else log(1 + exp(-Rm))
+        logp = -Rp if Rp < -40 else log(1 + exp(-Rp))
+        const0 = T * (logm - logp)
+        const1 = const0 + Dm - Dp
         #
-        en0 = const0 + Ecb*cur0
-        en1 = const1 + Ecb*cur1
+        en0 = const0 + Ecb * cur0
+        en1 = const1 + Ecb * cur1
     elif itype == 1:
-        alpha, Rm, Rp = (Ecb-mu)/T, Dm/T, Dp/T
-        cur0 = digamma(0.5+1.0j*alpha/(2*pi)).real - log(abs(Rm)/(2*pi))
-        cur0 = cur0 - 1.0j*pi*fermi_func(alpha)
-        cur1 = cur0 + log(abs(Rm/Rp))
-        cur1 = cur1 + 1.0j*pi
+        alpha, Rm, Rp = (Ecb - mu) / T, Dm / T, Dp / T
+        cur0 = digamma(0.5 + 1.0j * alpha / (2 * pi)).real - log(abs(Rm) / (2 * pi))
+        cur0 = cur0 - 1.0j * pi * fermi_func(alpha)
+        cur1 = cur0 + log(abs(Rm / Rp))
+        cur1 = cur1 + 1.0j * pi
         #
-        en0 = -T*Rm + Ecb*cur0
-        en1 = -T*Rp + Ecb*cur1
+        en0 = -T * Rm + Ecb * cur0
+        en1 = -T * Rp + Ecb * cur1
     elif itype == 2:
-        alpha, Rm, Rp = (Ecb-mu)/T, (Dm-mu)/T, (Dp-mu)/T
-        cur0 = -1.0j*pi*fermi_func(alpha) if Rm < alpha < Rp else 0
-        cur1 = cur0 + (1.0j*pi if Rm < alpha < Rp else 0)
-        en0 = Ecb*cur0
-        en1 = Ecb*cur1
+        alpha, Rm, Rp = (Ecb - mu) / T, (Dm - mu) / T, (Dp - mu) / T
+        cur0 = -1.0j * pi * fermi_func(alpha) if Rm < alpha < Rp else 0
+        cur1 = cur0 + (1.0j * pi if Rm < alpha < Rp else 0)
+        en0 = Ecb * cur0
+        en1 = Ecb * cur1
     elif itype == 3:
-        alpha = (Ecb-mu)/T
-        cur0 = -1.0j*pi*fermi_func(alpha)
-        cur1 = cur0 + 1.0j*pi
-        en0 = Ecb*cur0
-        en1 = Ecb*cur1
+        alpha = (Ecb - mu) / T
+        cur0 = -1.0j * pi * fermi_func(alpha)
+        cur1 = cur0 + 1.0j * pi
+        en0 = Ecb * cur0
+        en1 = Ecb * cur1
     else:
         cur0, cur1, en0, en1 = 0, 0, 0, 0
     # -------------------------
@@ -144,15 +143,15 @@ def kernel_fredriksen(n):
     ndarray
         Kernel used when performing Hilbert transform using FFT.
     """
-    aux = np.zeros(n+1, dtype=doublenp)
-    for i in range(1, n+1):
-        aux[i] = i*log(i)
-    m = 2*n
+    aux = np.zeros(n + 1, dtype=doublenp)
+    for i in range(1, n + 1):
+        aux[i] = i * log(i)
+    m = 2 * n
     ker = np.zeros(m, dtype=doublenp)
     for i in range(1, n):
-        ker[i] = aux[i+1]-2*aux[i]+aux[i-1]
-        ker[m-i] = -ker[i]
-    return fft(ker)/pi
+        ker[i] = aux[i + 1] - 2 * aux[i] + aux[i - 1]
+        ker[m - i] = -ker[i]
+    return fft(ker) / pi
 
 
 def hilbert_fredriksen(f, ker=None):
@@ -174,9 +173,10 @@ def hilbert_fredriksen(f, ker=None):
     if ker is None:
         ker = kernel_fredriksen(len(f))
     n = len(f)
-    fpad = fft(np.concatenate((f, np.zeros(len(ker)-n))))
-    r = ifft(fpad*ker)
+    fpad = fft(np.concatenate((f, np.zeros(len(ker) - n))))
+    r = ifft(fpad * ker)
     return r[0:n]
+
 
 @lru_cache(MAX_CACHE)
 def fermi_func(x):
@@ -196,6 +196,7 @@ def fermi_func(x):
     if x > 709.77:  # To avoid overflow in the denominator
         return 0.0
     return 1 / (exp(x) + 1)
+
 
 @lru_cache(MAX_CACHE)
 def diff_fermi(x, sign=1):
@@ -219,6 +220,7 @@ def diff_fermi(x, sign=1):
     e = np.exp(sign * x)
     return -sign * e / ((e + 1.0) ** 2)
 
+
 @lru_cache(MAX_CACHE)
 def bose(x, sign=1):
     """Bose distribution function.
@@ -240,9 +242,11 @@ def bose(x, sign=1):
     e = np.exp(sign * x)
     return 1 / (e - 1)
 
+
 @lru_cache(MAX_CACHE)
 def digamma(z):
     return psi(z)
+
 
 @lru_cache(MAX_CACHE)
 def phi(x, Dp, Dm, sign=1):
@@ -266,8 +270,9 @@ def phi(x, Dp, Dm, sign=1):
         real part of the function value
     """
     Z = 0.5 + x / (2 * np.pi) * 1j
-    ret = sign * (-digamma(Z).real + log(0.5*(abs(Dp)+abs(Dm))/(2.0*pi)))
+    ret = sign * (-digamma(Z).real + log(0.5 * (abs(Dp) + abs(Dm)) / (2.0 * pi)))
     return ret
+
 
 @lru_cache(MAX_CACHE)
 def diff_phi(x, sign=1):
@@ -290,6 +295,7 @@ def diff_phi(x, sign=1):
     ret = sign * 1 / (2 * np.pi) * polygamma(Z, 1).imag
     return ret
 
+
 @lru_cache(MAX_CACHE)
 def diff2_phi(x, sign=1):
     """
@@ -310,6 +316,7 @@ def diff2_phi(x, sign=1):
     Z = 0.5 + x / (2 * np.pi) * 1j
     ret = sign * 1 / (2 * np.pi * 2 * np.pi) * polygamma(Z, 2).real
     return ret
+
 
 @lru_cache(MAX_CACHE)
 def delta_phi(x1, x2, Dp, Dm, sign=1):
@@ -335,6 +342,7 @@ def delta_phi(x1, x2, Dp, Dm, sign=1):
         The function value
     """
     return phi(x1, Dp, Dm, sign=sign) - phi(x2, Dp, Dm, sign=sign)
+
 
 @lru_cache(MAX_CACHE)
 def polygamma(U, K):
@@ -384,14 +392,14 @@ def polygamma(U, K):
     C[2, 2] = 1.66666666666666667e-1
     C[3, 2] = -3.00000000000000000e-1
     C[4, 2] = 8.33333333333333333e-1
-    C[5, 2] = -3.29047619047619048e+0
+    C[5, 2] = -3.29047619047619048e0
 
-    C[0, 3] = 2.00000000000000000e+0
-    C[1, 3] = -1.00000000000000000e+0
-    C[2, 3] = 1.33333333333333333e+0
-    C[3, 3] = -3.00000000000000000e+0
-    C[4, 3] = 1.00000000000000000e+1
-    C[5, 3] = -4.60666666666666667e+1
+    C[0, 3] = 2.00000000000000000e0
+    C[1, 3] = -1.00000000000000000e0
+    C[2, 3] = 1.33333333333333333e0
+    C[3, 3] = -3.00000000000000000e0
+    C[4, 3] = 1.00000000000000000e1
+    C[5, 3] = -4.60666666666666667e1
 
     C[0, 4] = 10
     C[1, 4] = -7
@@ -406,18 +414,18 @@ def polygamma(U, K):
 
     K1 = K + 1
     if X < 0:
-        U = - U
+        U = -U
     V = U.real + 1j * U.imag
 
     if A < 15:
-        H = 1 / (V ** K1)
+        H = 1 / (V**K1)
         for i in range(15 - int(A)):
             V = V + 1.0
-            H = H + 1 / (V ** K1)
+            H = H + 1 / (V**K1)
 
         V = V + 1.0
 
-    R = 1 / (V ** 2)
+    R = 1 / (V**2)
     P = R * C[5, K]
 
     for i in reversed(range(1, 6)):
@@ -426,7 +434,7 @@ def polygamma(U, K):
 
     H *= FCT[K + 1]
 
-    hh1 = 1 / (V ** K1)
+    hh1 = 1 / (V**K1)
     hh2 = P + FCT[K]
     hh3 = V * hh2 + 0.5 * FCT[K + 1]
     H += hh1 * hh3
@@ -447,18 +455,18 @@ def polygamma(U, K):
             H += 1 / U + P * PI
 
         elif K == 1:
-            H += 1 / (U ** 2)
-            H += (P ** 2 + 1.0) * 9.869604401089358
+            H += 1 / (U**2)
+            H += (P**2 + 1.0) * 9.869604401089358
 
         elif K == 2:
-            H += 1 / (U ** 3)
-            H += (P ** 2 + 1.0) * 62.01255336059963
+            H += 1 / (U**3)
+            H += (P**2 + 1.0) * 62.01255336059963
 
     return H
 
 
 def integralD(p1, eta1, E1, E2, E3, T1, T2, mu1, mu2, D, b_and_R, ImGamma):
-    """ Evaluates the 'direct' integral in the RTD approach. Picks the appropriate way
+    """Evaluates the 'direct' integral in the RTD approach. Picks the appropriate way
     of evaluating the integral based on the temperatures. Assumes that the wide band limits is valid.
 
     Parameters
@@ -495,18 +503,19 @@ def integralD(p1, eta1, E1, E2, E3, T1, T2, mu1, mu2, D, b_and_R, ImGamma):
         The integral value
     """
     TMIN = 1e-5
-    if abs(T2-T1) < TMIN and not ImGamma:
+    if abs(T2 - T1) < TMIN and not ImGamma:
         lambda1 = (E1 - mu1) / T1
         lambda2 = (E2 - mu1 - eta1 * mu2) / T1
-        lambda3 = (E3 - mu1) /T1
-        ret = _D_integral_equal_T(p1, 1, lambda3, lambda2,  lambda1, D/2/T1, D/2/T1)
-        return ret*np.pi/T1
+        lambda3 = (E3 - mu1) / T1
+        ret = _D_integral_equal_T(p1, 1, lambda3, lambda2, lambda1, D / 2 / T1, D / 2 / T1)
+        return ret * np.pi / T1
     else:
-        ret = _D_integral(1, p1, -E1, -E2, -E3, T1, T2, mu1, eta1*mu2, D/2, D/2, b_and_R)
-        return -1j*ret
+        ret = _D_integral(1, p1, -E1, -E2, -E3, T1, T2, mu1, eta1 * mu2, D / 2, D / 2, b_and_R)
+        return -1j * ret
+
 
 def integralX(p1, eta1, E1, E2, E3, T1, T2, mu1, mu2, D, b_and_R, ImGamma):
-    """ Evaluates the 'exchange' integral in the RTD approach. Picks the appropriate way
+    """Evaluates the 'exchange' integral in the RTD approach. Picks the appropriate way
     of evaluating the integral based on the temperatures. Assumes that the wide band limit is valid.
 
     Parameters
@@ -544,15 +553,15 @@ def integralX(p1, eta1, E1, E2, E3, T1, T2, mu1, mu2, D, b_and_R, ImGamma):
     """
 
     TMIN = 1e-10
-    if abs(T2-T1) < TMIN and not ImGamma:
+    if abs(T2 - T1) < TMIN and not ImGamma:
         lambda1 = (E1 - mu1) / T1
         lambda2 = (E2 - mu1 - eta1 * mu2) / T1
-        lambda3 = (E3 - eta1*mu2) / T1
-        ret = _X_integral_equal_T(p1, 1, lambda3, lambda2,  lambda1, D/2/T1, D/2/T1)
-        return ret*np.pi/T1
+        lambda3 = (E3 - eta1 * mu2) / T1
+        ret = _X_integral_equal_T(p1, 1, lambda3, lambda2, lambda1, D / 2 / T1, D / 2 / T1)
+        return ret * np.pi / T1
     else:
-        ret = _X_integral(1, p1, -E1, -E2, -E3, T1, T2, mu1, eta1*mu2, D/2, D/2, b_and_R)
-        return -1j*ret
+        ret = _X_integral(1, p1, -E1, -E2, -E3, T1, T2, mu1, eta1 * mu2, D / 2, D / 2, b_and_R)
+        return -1j * ret
 
 
 def _D_integral_equal_T(p1, p2, E1, deltaE, E2, Dp, Dm):
@@ -648,7 +657,7 @@ def _X_integral_equal_T(p1, p2, E1, deltaE, E2, Dp, Dm):
 
     if np.abs(deltaE - E1 - E2) < E_MIN:
         if np.abs(deltaE) < E_MIN:
-            ret = (diff2_phi(E1) + fermi_func(E1) * diff_phi(-E1) + diff_phi(E1) * fermi_func(-E1))
+            ret = diff2_phi(E1) + fermi_func(E1) * diff_phi(-E1) + diff_phi(E1) * fermi_func(-E1)
         else:
             term1 = (fermi_func(E1) + bose(E1 + E2)) * diff_phi(E2)
             term2 = diff_phi(E1) * (fermi_func(E2) + bose(E1 + E2))
@@ -725,13 +734,13 @@ def _D_integral(p1, p2, z1, z2, z3, T1, T2, mu1, mu2, Dp, Dm, b_and_R):
         C = x - (z1 + mu1) * 1j
 
         temp_f1 += A * 1.0 / B * 1.0 / C * b_and_R[i, 1]
-    temp_f1 *= - 8 * PI * T1 * 1j
+    temp_f1 *= -8 * PI * T1 * 1j
 
-    if (abs(z3/T1 - z1/T1) > E_MIN):
+    if abs(z3 / T1 - z1 / T1) > E_MIN:
         psi3 = digamma(0.5 - (z3 + mu1) / (2 * PI * T1) * 1j)
         psi1 = digamma(0.5 - (z1 + mu1) / (2 * PI * T1) * 1j)
-        temp_f2 = (psi3 - psi1) / (z3/T1 - z1/T1)
-        temp_f2 = temp_f2 * (-2 * PI * 1j)/T1
+        temp_f2 = (psi3 - psi1) / (z3 / T1 - z1 / T1)
+        temp_f2 = temp_f2 * (-2 * PI * 1j) / T1
     else:
         temp_f2 = polygamma(0.5 - (z3 + mu1) / (2 * PI * T1) * 1j, 1) * (-1.0 / T1)
 
@@ -796,8 +805,8 @@ def _X_integral(p1, p2, z1, z2, z3, T1, T2, mu1, mu2, Dp, Dm, b_and_R):
 
         ret += (A - B) / C * 1.0 / E * (b_and_R[i, 1] + 0.0j)
 
-    ret *= (0 - 8 * PI * T1 * 1j)
-    ret *= (p1 * p2 * 0.25 + 0j)
+    ret *= 0 - 8 * PI * T1 * 1j
+    ret *= p1 * p2 * 0.25 + 0j
 
     return ret
 
@@ -832,7 +841,7 @@ def Ozaki(N):
     for i in range(N):
         val = b[i]
         if val > 0:
-            r = v[0, i] ** 2 / (4 * val ** 2)
+            r = v[0, i] ** 2 / (4 * val**2)
             b_and_R[count, 0] = val
             b_and_R[count, 1] = r
             count += 1
@@ -840,7 +849,7 @@ def Ozaki(N):
 
 
 def BW_Ozaki(D):
-    """ Caluclates the poles and residues for the Ozaki expansion of tanh(z) along the
+    """Caluclates the poles and residues for the Ozaki expansion of tanh(z) along the
     imaginary axis up to Im(z) = D. The number of poles is chosen such that
     the largest pole is roughly equal to D. For increased accuracy choose a larger D.
 

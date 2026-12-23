@@ -64,6 +64,7 @@ Python interpreter and write
 
 ```python
 import numpy
+
 numpy.show_config()
 ```
 

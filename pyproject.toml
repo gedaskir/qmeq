@@ -71,6 +71,10 @@ line-length = 120
 # The Sphinx configuration stays close to the template that Sphinx generates
 extend-exclude = ["docs/source/conf.py"]
 
+[tool.ruff.format]
+# Most strings in QmeQ use single quotes
+quote-style = "single"
+
 [tool.ruff.lint]
 extend-select = ["E501"]
 ignore = [

@@ -13,6 +13,8 @@ from scripts.cython_extension_creator import CythonExtensionCreator
 
 
 # The package metadata is in pyproject.toml
-setup(include_dirs=[np.get_include()],
-      ext_modules=CythonExtensionCreator(sys.argv).get_ext_modules(),
-      cmdclass={'build_ext': BuildExtOpenMP})
+setup(
+    include_dirs=[np.get_include()],
+    ext_modules=CythonExtensionCreator(sys.argv).get_ext_modules(),
+    cmdclass={'build_ext': BuildExtOpenMP},
+)

@@ -1,5 +1,5 @@
 """Module containing python functions, which generate first order Redfield kernel.
-   For docstrings see documentation of module neumann1."""
+For docstrings see documentation of module neumann1."""
 
 import itertools
 
@@ -12,7 +12,6 @@ from .neumann1 import Approach1vN
 # Redfield approach
 # ---------------------------------------------------------------------------------------------------
 class ApproachRedfield(Approach):
-
     kerntype = 'pyRedfield'
 
     def prepare_arrays(self):
@@ -29,8 +28,8 @@ class ApproachRedfield(Approach):
         si, kh = self.si, self.kernel_handler
         nleads, statesdm = si.nleads, si.statesdm
 
-        acharge = bcharge-1
-        ccharge = bcharge+1
+        acharge = bcharge - 1
+        ccharge = bcharge + 1
 
         # --------------------------------------------------
         for a, ap in itertools.product(statesdm[acharge], statesdm[acharge]):
@@ -39,8 +38,8 @@ class ApproachRedfield(Approach):
                 ba = si.get_ind_dm1(b, a, acharge)
                 fct_aap = 0
                 for l in range(nleads):
-                    fct_aap += +Tba[l, b, a]*Tba[l, ap, bp]*phi1fct[l, bpap, 0].conjugate()
-                    fct_aap += -Tba[l, b, a]*Tba[l, ap, bp]*phi1fct[l, ba, 0]
+                    fct_aap += +Tba[l, b, a] * Tba[l, ap, bp] * phi1fct[l, bpap, 0].conjugate()
+                    fct_aap += -Tba[l, b, a] * Tba[l, ap, bp] * phi1fct[l, ba, 0]
                 kh.set_matrix_element(fct_aap, b, bp, bcharge, a, ap, acharge)
         # --------------------------------------------------
         for bpp in statesdm[bcharge]:
@@ -49,11 +48,11 @@ class ApproachRedfield(Approach):
                 for a in statesdm[acharge]:
                     bppa = si.get_ind_dm1(bpp, a, acharge)
                     for l in range(nleads):
-                        fct_bppbp += +Tba[l, b, a]*Tba[l, a, bpp]*phi1fct[l, bppa, 1].conjugate()
+                        fct_bppbp += +Tba[l, b, a] * Tba[l, a, bpp] * phi1fct[l, bppa, 1].conjugate()
                 for c in statesdm[ccharge]:
                     cbpp = si.get_ind_dm1(c, bpp, bcharge)
                     for l in range(nleads):
-                        fct_bppbp += +Tba[l, b, c]*Tba[l, c, bpp]*phi1fct[l, cbpp, 0]
+                        fct_bppbp += +Tba[l, b, c] * Tba[l, c, bpp] * phi1fct[l, cbpp, 0]
                 kh.set_matrix_element(fct_bppbp, b, bp, bcharge, bpp, bp, bcharge)
             # --------------------------------------------------
             if kh.is_included(b, bpp, bcharge):
@@ -61,11 +60,11 @@ class ApproachRedfield(Approach):
                 for a in statesdm[acharge]:
                     bppa = si.get_ind_dm1(bpp, a, acharge)
                     for l in range(nleads):
-                        fct_bbpp += -Tba[l, bpp, a]*Tba[l, a, bp]*phi1fct[l, bppa, 1]
+                        fct_bbpp += -Tba[l, bpp, a] * Tba[l, a, bp] * phi1fct[l, bppa, 1]
                 for c in statesdm[ccharge]:
                     cbpp = si.get_ind_dm1(c, bpp, bcharge)
                     for l in range(nleads):
-                        fct_bbpp += -Tba[l, bpp, c]*Tba[l, c, bp]*phi1fct[l, cbpp, 0].conjugate()
+                        fct_bbpp += -Tba[l, bpp, c] * Tba[l, c, bp] * phi1fct[l, cbpp, 0].conjugate()
                 kh.set_matrix_element(fct_bbpp, b, bp, bcharge, b, bpp, bcharge)
         # --------------------------------------------------
         for c, cp in itertools.product(statesdm[ccharge], statesdm[ccharge]):
@@ -74,8 +73,8 @@ class ApproachRedfield(Approach):
                 cb = si.get_ind_dm1(c, b, bcharge)
                 fct_ccp = 0
                 for l in range(nleads):
-                    fct_ccp += +Tba[l, b, c]*Tba[l, cp, bp]*phi1fct[l, cpbp, 1]
-                    fct_ccp += -Tba[l, b, c]*Tba[l, cp, bp]*phi1fct[l, cb, 1].conjugate()
+                    fct_ccp += +Tba[l, b, c] * Tba[l, cp, bp] * phi1fct[l, cpbp, 1]
+                    fct_ccp += -Tba[l, b, c] * Tba[l, cp, bp] * phi1fct[l, cb, 1].conjugate()
                 kh.set_matrix_element(fct_ccp, b, bp, bcharge, c, cp, ccharge)
         # --------------------------------------------------
 
@@ -91,8 +90,8 @@ class ApproachRedfield(Approach):
         energy_current = self.energy_current
 
         kh = self.kernel_handler
-        for charge in range(ncharge-1):
-            ccharge = charge+1
+        for charge in range(ncharge - 1):
+            ccharge = charge + 1
             bcharge = charge
             for c, b in itertools.product(statesdm[ccharge], statesdm[bcharge]):
                 cb = si.get_ind_dm1(c, b, bcharge)
@@ -109,9 +108,9 @@ class ApproachRedfield(Approach):
                         fct1 = phi1fct[l, cbp, 0]
                         fct1h = phi1fct_energy[l, cbp, 0]
 
-                        phi1[l, cb] += Tba[l, c, bp]*phi0bpb*fct1
-                        current_l += Tba[l, b, c]*Tba[l, c, bp]*phi0bpb*fct1
-                        energy_current_l += Tba[l, b, c]*Tba[l, c, bp]*phi0bpb*fct1h
+                        phi1[l, cb] += Tba[l, c, bp] * phi0bpb * fct1
+                        current_l += Tba[l, b, c] * Tba[l, c, bp] * phi0bpb * fct1
+                        energy_current_l += Tba[l, b, c] * Tba[l, c, bp] * phi0bpb * fct1h
 
                     for cp in statesdm[ccharge]:
                         if not kh.is_included(c, cp, ccharge):
@@ -122,12 +121,14 @@ class ApproachRedfield(Approach):
                         fct2 = phi1fct[l, cpb, 1]
                         fct2h = phi1fct_energy[l, cpb, 1]
 
-                        phi1[l, cb] += Tba[l, cp, b]*phi0ccp*fct2
-                        current_l += Tba[l, b, c]*phi0ccp*Tba[l, cp, b]*fct2
-                        energy_current_l += Tba[l, b, c]*phi0ccp*Tba[l, cp, b]*fct2h
+                        phi1[l, cb] += Tba[l, cp, b] * phi0ccp * fct2
+                        current_l += Tba[l, b, c] * phi0ccp * Tba[l, cp, b] * fct2
+                        energy_current_l += Tba[l, b, c] * phi0ccp * Tba[l, cp, b] * fct2h
 
-                    current[l] += -2*current_l.imag
-                    energy_current[l] += -2*energy_current_l.imag
+                    current[l] += -2 * current_l.imag
+                    energy_current[l] += -2 * energy_current_l.imag
 
-        self.heat_current[:] = energy_current - current*self.leads.mulst
+        self.heat_current[:] = energy_current - current * self.leads.mulst
+
+
 # ---------------------------------------------------------------------------------------------------

@@ -8,7 +8,6 @@ EPS = 1e-14
 
 
 class ParametersDoubleDotSpinfulElPh(ParametersDoubleDotSpinful):
-
     def __init__(self):
         ParametersDoubleDotSpinful.__init__(self)
         self.nbaths = 2
@@ -67,8 +66,10 @@ def test_make_velph_dict():
     velph_list = [[0,0,0,b1_cL], [0,2,2,b1_cL], [0,1,1,b1_cR], [0,3,3,b1_cR], [0,0,1,b1_oL], [0,1,0,b1_oR], [0,2,3,b1_oL], [0,3,2,b1_oR],
                   [1,0,0,b2_cL], [1,2,2,b2_cL], [1,1,1,b2_cR], [1,3,3,b2_cR], [1,0,1,b2_oL], [1,1,0,b2_oR], [1,2,3,b2_oL], [1,3,2,b2_oR]]
     # fmt: on
-    velph_mtr = [[[b1_cL, b1_oL, 0.0, 0.0], [b1_oR, b1_cR, 0.0, 0.0], [0.0, 0.0, b1_cL, b1_oL], [0.0, 0.0, b1_oR, b1_cR]],
-                 [[b2_cL, b2_oL, 0.0, 0.0], [b2_oR, b2_cR, 0.0, 0.0], [0.0, 0.0, b2_cL, b2_oL], [0.0, 0.0, b2_oR, b2_cR]]]
+    velph_mtr = [
+        [[b1_cL, b1_oL, 0.0, 0.0], [b1_oR, b1_cR, 0.0, 0.0], [0.0, 0.0, b1_cL, b1_oL], [0.0, 0.0, b1_oR, b1_cR]],
+        [[b2_cL, b2_oL, 0.0, 0.0], [b2_oR, b2_cR, 0.0, 0.0], [0.0, 0.0, b2_cL, b2_oL], [0.0, 0.0, b2_oR, b2_cR]],
+    ]
     assert make_velph_dict(velph_list, si) == velph_dict
     assert make_velph_dict(velph_dict, si) == velph_dict
     assert make_velph_dict(np.array(velph_mtr), si) == velph_dict
@@ -81,10 +82,14 @@ def test_PhononBaths():
     b2_elph_d, b2_elph_o = 3.0, 4.0
     temp_ph, dband_ph_min, dband_ph_max = 1.0, 0.1, 60.0
     dband_ph = [dband_ph_min, dband_ph_max]
-    tlst_ph  = {0: temp_ph, 1: temp_ph}
-    dlst_ph  = {0: dband_ph, 1: dband_ph}
-    velph = np.array([[[b1_elph_d,b1_elph_o], [b1_elph_o,b1_elph_d]],
-                      [[b2_elph_d,b2_elph_o], [b2_elph_o,b2_elph_d]],])
+    tlst_ph = {0: temp_ph, 1: temp_ph}
+    dlst_ph = {0: dband_ph, 1: dband_ph}
+    velph = np.array(
+        [
+            [[b1_elph_d, b1_elph_o], [b1_elph_o, b1_elph_d]],
+            [[b2_elph_d, b2_elph_o], [b2_elph_o, b2_elph_d]],
+        ]
+    )
     si = StateIndexing(nsingle)
     baths = PhononBaths(nbaths, velph, si, tlst_ph, dlst_ph)
     #
@@ -105,28 +110,29 @@ def test_PhononBaths():
     assert baths.velph == {(0,0,0):b1_elph_d+1.0, (0,1,1):b1_elph_d+2.0, (0,0,1):b1_elph_o+3.0, (0,1,0):b1_elph_o+4.0,
                            (1,0,0):b2_elph_d+5.0, (1,1,1):b2_elph_d+6.0, (1,0,1):b2_elph_o+7.0, (1,1,0):b2_elph_o+8.0}
     # fmt: on
-    assert baths.tlst_ph.tolist() == [temp_ph+1.0, temp_ph+2.0]
-    assert baths.dlst_ph.tolist() == [[dband_ph_min+1.0,dband_ph_max+2.0], [dband_ph_min+3.0,dband_ph_max+4.0]]
+    assert baths.tlst_ph.tolist() == [temp_ph + 1.0, temp_ph + 2.0]
+    assert baths.dlst_ph.tolist() == [
+        [dband_ph_min + 1.0, dband_ph_max + 2.0],
+        [dband_ph_min + 3.0, dband_ph_max + 4.0],
+    ]
     #
-    baths.change(velph=velph_dict,
-                 tlst_ph=[temp_ph, temp_ph],
-                 dlst_ph=[dband_ph, dband_ph])
+    baths.change(velph=velph_dict, tlst_ph=[temp_ph, temp_ph], dlst_ph=[dband_ph, dband_ph])
     assert baths.velph == velph_dict
     assert baths.tlst_ph.tolist() == [temp_ph, temp_ph]
     assert baths.dlst_ph.tolist() == [dband_ph, dband_ph]
     #
-    baths.change(tlst_ph={1: 2.13}, dlst_ph={1: [3.21,3.22]})
+    baths.change(tlst_ph={1: 2.13}, dlst_ph={1: [3.21, 3.22]})
     assert baths.tlst_ph.tolist() == [temp_ph, 2.13]
-    assert baths.dlst_ph.tolist() == [[dband_ph_min,dband_ph_max], [3.21,3.22]]
-    baths.add(tlst_ph={1: 2.13}, dlst_ph={1: [3.21,3.22]})
-    assert baths.tlst_ph.tolist() == [temp_ph, 2*2.13]
-    assert baths.dlst_ph.tolist() == [[dband_ph_min,dband_ph_max], [2*3.21,2*3.22]]
+    assert baths.dlst_ph.tolist() == [[dband_ph_min, dband_ph_max], [3.21, 3.22]]
+    baths.add(tlst_ph={1: 2.13}, dlst_ph={1: [3.21, 3.22]})
+    assert baths.tlst_ph.tolist() == [temp_ph, 2 * 2.13]
+    assert baths.dlst_ph.tolist() == [[dband_ph_min, dband_ph_max], [2 * 3.21, 2 * 3.22]]
     #
     baths.change(tlst_ph=2)
     assert baths.tlst_ph.tolist() == [2, 2]
     baths.change(tlst_ph=tlst_ph)
     baths.add(tlst_ph=2)
-    assert baths.tlst_ph.tolist() == [temp_ph+2, temp_ph+2]
+    assert baths.tlst_ph.tolist() == [temp_ph + 2, temp_ph + 2]
     #
     Tba_tmp = np.array(baths.Vbbp)
     baths.Vbbp.fill(0.0)
@@ -141,10 +147,14 @@ def test_PhononBaths_spin():
     b2_elph_d, b2_elph_o = 3.0, 4.0
     temp_ph, dband_ph_min, dband_ph_max = 1.0, 0.1, 60.0
     dband_ph = [dband_ph_min, dband_ph_max]
-    tlst_ph  = {0: temp_ph, 1: temp_ph}
-    dlst_ph  = {0: dband_ph, 1: dband_ph}
-    velph = np.array([[[b1_elph_d,b1_elph_o], [b1_elph_o,b1_elph_d]],
-                      [[b2_elph_d,b2_elph_o], [b2_elph_o,b2_elph_d]],])
+    tlst_ph = {0: temp_ph, 1: temp_ph}
+    dlst_ph = {0: dband_ph, 1: dband_ph}
+    velph = np.array(
+        [
+            [[b1_elph_d, b1_elph_o], [b1_elph_o, b1_elph_d]],
+            [[b2_elph_d, b2_elph_o], [b2_elph_o, b2_elph_d]],
+        ]
+    )
     si = StateIndexing(nsingle, symmetry='spin')
     baths = PhononBaths(nbaths, velph, si, tlst_ph, dlst_ph)
     #
@@ -171,28 +181,29 @@ def test_PhononBaths_spin():
                            (0,2,2):b1_elph_d+1.0, (0,3,3):b1_elph_d+2.0, (0,2,3):b1_elph_o+3.0, (0,3,2):b1_elph_o+4.0,
                            (1,2,2):b2_elph_d+5.0, (1,3,3):b2_elph_d+6.0, (1,2,3):b2_elph_o+7.0, (1,3,2):b2_elph_o+8.0}
     # fmt: on
-    assert baths.tlst_ph.tolist() == [temp_ph+1.0, temp_ph+2.0]
-    assert baths.dlst_ph.tolist() == [[dband_ph_min+1.0,dband_ph_max+2.0], [dband_ph_min+3.0,dband_ph_max+4.0]]
+    assert baths.tlst_ph.tolist() == [temp_ph + 1.0, temp_ph + 2.0]
+    assert baths.dlst_ph.tolist() == [
+        [dband_ph_min + 1.0, dband_ph_max + 2.0],
+        [dband_ph_min + 3.0, dband_ph_max + 4.0],
+    ]
     #
-    baths.change(velph=velph_dict_no_spin,
-                 tlst_ph=[temp_ph, temp_ph],
-                 dlst_ph=[dband_ph, dband_ph])
+    baths.change(velph=velph_dict_no_spin, tlst_ph=[temp_ph, temp_ph], dlst_ph=[dband_ph, dband_ph])
     assert baths.velph == velph_dict
     assert baths.tlst_ph.tolist() == [temp_ph, temp_ph]
     assert baths.dlst_ph.tolist() == [dband_ph, dband_ph]
     #
-    baths.change(tlst_ph={1: 2.13}, dlst_ph={1: [3.21,3.22]})
+    baths.change(tlst_ph={1: 2.13}, dlst_ph={1: [3.21, 3.22]})
     assert baths.tlst_ph.tolist() == [temp_ph, 2.13]
-    assert baths.dlst_ph.tolist() == [[dband_ph_min,dband_ph_max], [3.21,3.22]]
-    baths.add(tlst_ph={1: 2.13}, dlst_ph={1: [3.21,3.22]})
-    assert baths.tlst_ph.tolist() == [temp_ph, 2*2.13]
-    assert baths.dlst_ph.tolist() == [[dband_ph_min,dband_ph_max], [2*3.21,2*3.22]]
+    assert baths.dlst_ph.tolist() == [[dband_ph_min, dband_ph_max], [3.21, 3.22]]
+    baths.add(tlst_ph={1: 2.13}, dlst_ph={1: [3.21, 3.22]})
+    assert baths.tlst_ph.tolist() == [temp_ph, 2 * 2.13]
+    assert baths.dlst_ph.tolist() == [[dband_ph_min, dband_ph_max], [2 * 3.21, 2 * 3.22]]
     #
     baths.change(tlst_ph=2)
     assert baths.tlst_ph.tolist() == [2, 2]
     baths.change(tlst_ph=tlst_ph)
     baths.add(tlst_ph=2)
-    assert baths.tlst_ph.tolist() == [temp_ph+2, temp_ph+2]
+    assert baths.tlst_ph.tolist() == [temp_ph + 2, temp_ph + 2]
     #
     Tba_tmp = np.array(baths.Vbbp)
     baths.Vbbp.fill(0.0)

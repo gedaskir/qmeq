@@ -13,16 +13,18 @@ def test_integer_to_binarylist():
 
 
 def test_construct_chargelst():
-    assert construct_chargelst(4) == [[0],
-                                      [1, 2, 4, 8],
-                                      [3, 5, 6, 9, 10, 12],
-                                      [7, 11, 13, 14],
-                                      [15],]
+    assert construct_chargelst(4) == [
+        [0],
+        [1, 2, 4, 8],
+        [3, 5, 6, 9, 10, 12],
+        [7, 11, 13, 14],
+        [15],
+    ]
 
 
 def test_sz_to_ind():
     assert sz_to_ind(-2, 4, 6) == 0
-    assert sz_to_ind( 0, 4, 6) == 1
+    assert sz_to_ind(0, 4, 6) == 1
     assert sz_to_ind(+2, 4, 6) == 2
 
 
@@ -33,29 +35,35 @@ def test_szrange():
 
 
 def test_empty_szlst():
-    assert empty_szlst(4) == [[[]],
-                              [[], []],
-                              [[], [], []],
-                              [[], []],
-                              [[]],]
-    assert empty_szlst(4, noneq=True) == [[None],
-                                          [None, None],
-                                          [None, None, None],
-                                          [None, None],
-                                          [None],]
+    assert empty_szlst(4) == [
+        [[]],
+        [[], []],
+        [[], [], []],
+        [[], []],
+        [[]],
+    ]
+    assert empty_szlst(4, noneq=True) == [
+        [None],
+        [None, None],
+        [None, None, None],
+        [None, None],
+        [None],
+    ]
 
 
 def test_construct_szlst():
-    assert construct_szlst(4) == [[[0]],
-                                  [[1, 2], [4, 8]],
-                                  [[3], [5, 6, 9, 10], [12]],
-                                  [[7, 11], [13, 14]],
-                                  [[15]],]
+    assert construct_szlst(4) == [
+        [[0]],
+        [[1, 2], [4, 8]],
+        [[3], [5, 6, 9, 10], [12]],
+        [[7, 11], [13, 14]],
+        [[15]],
+    ]
 
 
 def test_ssq_to_ind():
     assert ssq_to_ind(2, -2) == 0
-    assert ssq_to_ind(2,  0) == 1
+    assert ssq_to_ind(2, 0) == 1
     assert ssq_to_ind(2, +2) == 0
 
 
@@ -65,25 +73,31 @@ def test_ssqrange():
 
 
 def test_empty_ssqlst():
-    assert empty_ssqlst(4) == [[[[]]],
-                               [[[]], [[]]],
-                               [[[]], [[], []], [[]]],
-                               [[[]], [[]]],
-                               [[[]]],]
-    assert empty_ssqlst(4, noneq=True) == [[[None]],
-                                           [[None], [None]],
-                                           [[None], [None, None], [None]],
-                                           [[None], [None]],
-                                           [[None]],]
+    assert empty_ssqlst(4) == [
+        [[[]]],
+        [[[]], [[]]],
+        [[[]], [[], []], [[]]],
+        [[[]], [[]]],
+        [[[]]],
+    ]
+    assert empty_ssqlst(4, noneq=True) == [
+        [[None]],
+        [[None], [None]],
+        [[None], [None, None], [None]],
+        [[None], [None]],
+        [[None]],
+    ]
 
 
 def tezt_construct_ssqlst():
     szlst = construct_szlst(4)
-    assert construct_ssqlst(szlst, 4) == [[[[0]]],
-                                          [[[1, 2]], [[3, 4]]],
-                                          [[[5]], [[6, 7, 8], [9]], [[10]]],
-                                          [[[11, 12]], [[13, 14]]],
-                                          [[[15]]],]
+    assert construct_ssqlst(szlst, 4) == [
+        [[[0]]],
+        [[[1, 2]], [[3, 4]]],
+        [[[5]], [[6, 7, 8], [9]], [[10]]],
+        [[[11, 12]], [[13, 14]]],
+        [[[15]]],
+    ]
 
 
 def test_flatten():
@@ -137,38 +151,42 @@ def test_make_quantum_numbers():
     #
     si = StateIndexing(4, indexing='ssq')
     qn_ind, ind_qn = make_quantum_numbers(si)
-    assert qn_ind == {(0, 0, 0, 0): 0,
-                      (1, -1, 1, 0): 1,
-                      (1, -1, 1, 1): 2,
-                      (1, 1, 1, 0): 3,
-                      (1, 1, 1, 1): 4,
-                      (2, -2, 2, 0): 5,
-                      (2, 0, 0, 0): 6,
-                      (2, 0, 0, 1): 7,
-                      (2, 0, 0, 2): 8,
-                      (2, 0, 2, 0): 9,
-                      (2, 2, 2, 0): 10,
-                      (3, -1, 1, 0): 11,
-                      (3, -1, 1, 1): 12,
-                      (3, 1, 1, 0): 13,
-                      (3, 1, 1, 1): 14,
-                      (4, 0, 0, 0): 15}
-    assert ind_qn == {0: (0, 0, 0, 0),
-                      1: (1, -1, 1, 0),
-                      2: (1, -1, 1, 1),
-                      3: (1, 1, 1, 0),
-                      4: (1, 1, 1, 1),
-                      5: (2, -2, 2, 0),
-                      6: (2, 0, 0, 0),
-                      7: (2, 0, 0, 1),
-                      8: (2, 0, 0, 2),
-                      9: (2, 0, 2, 0),
-                      10: (2, 2, 2, 0),
-                      11: (3, -1, 1, 0),
-                      12: (3, -1, 1, 1),
-                      13: (3, 1, 1, 0),
-                      14: (3, 1, 1, 1),
-                      15: (4, 0, 0, 0)}
+    assert qn_ind == {
+        (0, 0, 0, 0): 0,
+        (1, -1, 1, 0): 1,
+        (1, -1, 1, 1): 2,
+        (1, 1, 1, 0): 3,
+        (1, 1, 1, 1): 4,
+        (2, -2, 2, 0): 5,
+        (2, 0, 0, 0): 6,
+        (2, 0, 0, 1): 7,
+        (2, 0, 0, 2): 8,
+        (2, 0, 2, 0): 9,
+        (2, 2, 2, 0): 10,
+        (3, -1, 1, 0): 11,
+        (3, -1, 1, 1): 12,
+        (3, 1, 1, 0): 13,
+        (3, 1, 1, 1): 14,
+        (4, 0, 0, 0): 15,
+    }
+    assert ind_qn == {
+        0: (0, 0, 0, 0),
+        1: (1, -1, 1, 0),
+        2: (1, -1, 1, 1),
+        3: (1, 1, 1, 0),
+        4: (1, 1, 1, 1),
+        5: (2, -2, 2, 0),
+        6: (2, 0, 0, 0),
+        7: (2, 0, 0, 1),
+        8: (2, 0, 0, 2),
+        9: (2, 0, 2, 0),
+        10: (2, 2, 2, 0),
+        11: (3, -1, 1, 0),
+        12: (3, -1, 1, 1),
+        13: (3, 1, 1, 0),
+        14: (3, 1, 1, 1),
+        15: (4, 0, 0, 0),
+    }
 
 
 def test_StateIndexing():
@@ -181,7 +199,7 @@ def test_StateIndexing():
     #
     for indexing in ['Lin', None]:
         si = StateIndexing(4, indexing=indexing)
-        assert si.chargelst == [[0],[1, 2, 4, 8],[3, 5, 6, 9, 10, 12],[7, 11, 13, 14],[15]]
+        assert si.chargelst == [[0], [1, 2, 4, 8], [3, 5, 6, 9, 10, 12], [7, 11, 13, 14], [15]]
         assert si.i == [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
         assert si.j == [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
     #
@@ -201,7 +219,13 @@ def test_StateIndexing():
         assert si.j == [0, 1, 2, 5, 3, 6, 7, 11, 4, 8, 9, 12, 10, 13, 14, 15]
     #
     si = StateIndexing(4, indexing='ssq')
-    assert si.ssqlst == [[[[0]]], [[[1, 2]], [[3, 4]]], [[[5]], [[6, 7, 8], [9]], [[10]]], [[[11, 12]], [[13, 14]]], [[[15]]]]
+    assert si.ssqlst == [
+        [[[0]]],
+        [[[1, 2]], [[3, 4]]],
+        [[[5]], [[6, 7, 8], [9]], [[10]]],
+        [[[11, 12]], [[13, 14]]],
+        [[[15]]],
+    ]
     assert si.get_state(6) == [0, 1, 0, 1]
     assert si.get_state(6, linq=True) == [0, 1, 1, 0]
     assert si.get_state(6, strq=True) == '0101'
@@ -268,7 +292,7 @@ def test_StateIndexingPauli_ssq():
 def test_StateIndexingDM_charge():
     si = StateIndexingDM(4, indexing='charge')
     assert si.ndm0_tot == 70
-    assert si.ndm0_  == 70
+    assert si.ndm0_ == 70
     assert si.ndm0 == 43
     assert si.ndm0r == 70
     assert si.npauli_ == 16
@@ -297,7 +321,7 @@ def test_StateIndexingDM_charge():
     assert si.get_ind_dm1(5, 4, 1) == 7
     #
     si.set_statesdm([[0], [], [5, 6, 7, 8, 9, 10], [11, 12, 13, 14], []])
-    assert si.ndm0_  == 53
+    assert si.ndm0_ == 53
     assert si.ndm0 == 32
     assert si.ndm0r == 53
     assert si.npauli_ == 11
@@ -328,7 +352,7 @@ def test_StateIndexingDM_charge():
 def test_StateIndexingDM_ssq():
     si = StateIndexingDM(4, indexing='ssq')
     assert si.ndm0_tot == 70
-    assert si.ndm0_  == 70
+    assert si.ndm0_ == 70
     assert si.ndm0 == 15
     assert si.ndm0r == 20
     assert si.npauli_ == 16
@@ -357,7 +381,7 @@ def test_StateIndexingDM_ssq():
     assert si.get_ind_dm1(5, 4, 1) == 7
     #
     si.set_statesdm([[0], [], [5, 6, 7, 8, 9, 10], [11, 12, 13, 14], []])
-    assert si.ndm0_  == 53
+    assert si.ndm0_ == 53
     assert si.ndm0 == 11
     assert si.ndm0r == 15
     assert si.npauli_ == 11
@@ -388,7 +412,7 @@ def test_StateIndexingDM_ssq():
 def test_StateIndexingDMc_charge():
     si = StateIndexingDMc(4, indexing='charge')
     assert si.ndm0_tot == 70
-    assert si.ndm0_  == 70
+    assert si.ndm0_ == 70
     assert si.ndm0 == 70
     assert si.ndm0r == 124
     assert si.npauli_ == 16
@@ -414,7 +438,7 @@ def test_StateIndexingDMc_charge():
     assert si.get_ind_dm1(5, 4, 1) == 7
     #
     si.set_statesdm([[0], [], [5, 6, 7, 8, 9, 10], [11, 12, 13, 14], []])
-    assert si.ndm0_  == 53
+    assert si.ndm0_ == 53
     assert si.ndm0 == 53
     assert si.ndm0r == 95
     assert si.npauli_ == 11
@@ -442,7 +466,7 @@ def test_StateIndexingDMc_charge():
 def test_StateIndexingDMc_ssq():
     si = StateIndexingDMc(4, indexing='ssq')
     assert si.ndm0_tot == 70
-    assert si.ndm0_  == 70
+    assert si.ndm0_ == 70
     assert si.ndm0 == 20
     assert si.ndm0r == 30
     assert si.npauli_ == 16
@@ -468,7 +492,7 @@ def test_StateIndexingDMc_ssq():
     assert si.get_ind_dm1(5, 4, 1) == 7
     #
     si.set_statesdm([[0], [], [5, 6, 7, 8, 9, 10], [11, 12, 13, 14], []])
-    assert si.ndm0_  == 53
+    assert si.ndm0_ == 53
     assert si.ndm0 == 15
     assert si.ndm0r == 23
     assert si.npauli_ == 11

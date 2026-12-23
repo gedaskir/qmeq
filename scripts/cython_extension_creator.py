@@ -29,25 +29,27 @@ class CythonExtensionCreator:
     """
 
     # The *.c files, which Cython generates from the *.pyx files
-    file_list = ('src/qmeq/approach/c_aprclass.c',
-                 'src/qmeq/approach/c_kernel_handler.c',
-                 # base
-                 'src/qmeq/approach/base/c_pauli.c',
-                 'src/qmeq/approach/base/c_lindblad.c',
-                 'src/qmeq/approach/base/c_redfield.c',
-                 'src/qmeq/approach/base/c_neumann1.c',
-                 'src/qmeq/approach/base/c_neumann2.c',
-                 'src/qmeq/approach/base/c_RTD.c',
-                 'src/qmeq/specfunc/c_specfunc.c',
-                 # elph
-                 'src/qmeq/approach/elph/c_pauli.c',
-                 'src/qmeq/approach/elph/c_lindblad.c',
-                 'src/qmeq/approach/elph/c_redfield.c',
-                 'src/qmeq/approach/elph/c_neumann1.c',
-                 'src/qmeq/specfunc/c_specfunc_elph.c',
-                 # wrappers
-                 'src/qmeq/wrappers/c_lapack.c',
-                 'src/qmeq/wrappers/c_mytypes.c')
+    file_list = (
+        'src/qmeq/approach/c_aprclass.c',
+        'src/qmeq/approach/c_kernel_handler.c',
+        # base
+        'src/qmeq/approach/base/c_pauli.c',
+        'src/qmeq/approach/base/c_lindblad.c',
+        'src/qmeq/approach/base/c_redfield.c',
+        'src/qmeq/approach/base/c_neumann1.c',
+        'src/qmeq/approach/base/c_neumann2.c',
+        'src/qmeq/approach/base/c_RTD.c',
+        'src/qmeq/specfunc/c_specfunc.c',
+        # elph
+        'src/qmeq/approach/elph/c_pauli.c',
+        'src/qmeq/approach/elph/c_lindblad.c',
+        'src/qmeq/approach/elph/c_redfield.c',
+        'src/qmeq/approach/elph/c_neumann1.c',
+        'src/qmeq/specfunc/c_specfunc_elph.c',
+        # wrappers
+        'src/qmeq/wrappers/c_lapack.c',
+        'src/qmeq/wrappers/c_mytypes.c',
+    )
 
     def __init__(self, sysargv):
         self.sysargv = sysargv
@@ -69,8 +71,7 @@ class CythonExtensionCreator:
             return self.create_ext('.c')
 
         if not cython_3:
-            sys.exit('error: Cython 3 or newer is needed to generate the C '
-                     'files of QmeQ')
+            sys.exit('error: Cython 3 or newer is needed to generate the C files of QmeQ')
         from Cython.Build import cythonize
 
         return cythonize(self.create_ext('.pyx'))
@@ -87,7 +88,6 @@ class CythonExtensionCreator:
         ext = []
         for file_no_ext in self.file_list:
             file_base = file_no_ext[:-2]
-            module_name = file_base[len('src/'):].replace('/', '.')
-            ext.append(Extension(module_name, [file_base + file_ext],
-                                 define_macros=NUMPY_MACROS))
+            module_name = file_base[len('src/') :].replace('/', '.')
+            ext.append(Extension(module_name, [file_base + file_ext], define_macros=NUMPY_MACROS))
         return ext

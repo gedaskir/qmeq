@@ -54,14 +54,14 @@ def construct_Tba(leads, tleads, Tba_=None):
                 ind = si.get_ind(statep)
                 if ind is None:
                     continue
-                Tba[j3, ind, j1] += fsign*tamp
+                Tba[j3, ind, j1] += fsign * tamp
             else:
                 statep = list(state)
                 statep[j2] = 0
                 ind = si.get_ind(statep)
                 if ind is None:
                     continue
-                Tba[j3, ind, j1] += fsign*np.conj(tamp)
+                Tba[j3, ind, j1] += fsign * np.conj(tamp)
     return Tba
 
 
@@ -156,62 +156,62 @@ def rotate_Tba(Tba0, vecslst, si, indexing=None, mtype=complex):
             # pmtr.conj().T denotes the conjugate transpose of pmtr.
             Tba[l] = np.dot(pmtr.conj().T, np.dot(Tba0[l], pmtr))
     elif indexingp == 'sz':
-        for l, charge in itertools.product(range(si.nleads), range(si.ncharge-1)):
+        for l, charge in itertools.product(range(si.nleads), range(si.ncharge - 1)):
             szrng = szrange(charge, si.nsingle)
             # Lead labels from 0 to nleads//2 correspond to spin up
             # and nleads//2+1 to nleads-1 correspond to spin down
-            if charge >= si.ncharge//2:
-                szrng = szrng[0:-1] if l < si.nleads//2 else szrng[1:]
+            if charge >= si.ncharge // 2:
+                szrng = szrng[0:-1] if l < si.nleads // 2 else szrng[1:]
             # s=+1/-1 add/remove spin up/down
-            s = +1 if l < si.nleads//2 else -1
+            s = +1 if l < si.nleads // 2 else -1
             for sz in szrng:
                 szind = sz_to_ind(sz, charge, si.nsingle)
-                szind2 = sz_to_ind(sz+s, charge+1, si.nsingle)
-                if not si.szlst[charge][szind] or not si.szlst[charge+1][szind2]:
+                szind2 = sz_to_ind(sz + s, charge + 1, si.nsingle)
+                if not si.szlst[charge][szind] or not si.szlst[charge + 1][szind2]:
                     continue
                 i1 = si.szlst[charge][szind][0]
                 i2 = si.szlst[charge][szind][-1] + 1
-                i3 = si.szlst[charge+1][szind2][0]
-                i4 = si.szlst[charge+1][szind2][-1] + 1
+                i3 = si.szlst[charge + 1][szind2][0]
+                i4 = si.szlst[charge + 1][szind2][-1] + 1
                 vecslst1 = vecslst[charge][szind]
-                vecslst2 = vecslst[charge+1][szind2]
+                vecslst2 = vecslst[charge + 1][szind2]
                 Tba[l, i1:i2][:, i3:i4] = np.dot(vecslst1.conj().T, np.dot(Tba0[l, i1:i2][:, i3:i4], vecslst2))
                 Tba[l, i3:i4][:, i1:i2] = Tba[l, i1:i2][:, i3:i4].conj().T
     elif indexingp == 'ssq':
-        for l, charge in itertools.product(range(si.nleads), range(si.ncharge-1)):
+        for l, charge in itertools.product(range(si.nleads), range(si.ncharge - 1)):
             szrng = szrange(charge, si.nsingle)
             # Lead labels from 0 to nleads//2 correspond to spin up
             # and nleads//2+1 to nleads-1 correspond to spin down
-            if charge >= si.ncharge//2:
-                szrng = szrng[0:-1] if l < si.nleads//2 else szrng[1:]
+            if charge >= si.ncharge // 2:
+                szrng = szrng[0:-1] if l < si.nleads // 2 else szrng[1:]
             # s=+1/-1 add/remove spin up/down
-            s = +1 if l < si.nleads//2 else -1
+            s = +1 if l < si.nleads // 2 else -1
             for sz in szrng:
                 szind = sz_to_ind(sz, charge, si.nsingle)
-                szind2 = sz_to_ind(sz+s, charge+1, si.nsingle)
+                szind2 = sz_to_ind(sz + s, charge + 1, si.nsingle)
                 i1 = si.szlst[charge][szind][0]
                 i2 = si.szlst[charge][szind][-1] + 1
-                i3 = si.szlst[charge+1][szind2][0]
-                i4 = si.szlst[charge+1][szind2][-1] + 1
+                i3 = si.szlst[charge + 1][szind2][0]
+                i4 = si.szlst[charge + 1][szind2][-1] + 1
                 vecslst1 = np.concatenate(vecslst[charge][szind], axis=1)
-                vecslst2 = np.concatenate(vecslst[charge+1][szind2], axis=1)
-                Tba[l, i1:i2][:, i3:i4] = np.dot(vecslst1.conj().T,
-                                                 np.dot(Tba0[l, i1:i2][:, i3:i4],
-                                                        vecslst2))
+                vecslst2 = np.concatenate(vecslst[charge + 1][szind2], axis=1)
+                Tba[l, i1:i2][:, i3:i4] = np.dot(vecslst1.conj().T, np.dot(Tba0[l, i1:i2][:, i3:i4], vecslst2))
                 Tba[l, i3:i4][:, i1:i2] = Tba[l, i1:i2][:, i3:i4].conj().T
     elif indexingp == 'charge':
-        for l, charge in itertools.product(range(si.nleads), range(si.ncharge-1)):
-            if not si.chargelst[charge] or not si.chargelst[charge+1]:
+        for l, charge in itertools.product(range(si.nleads), range(si.ncharge - 1)):
+            if not si.chargelst[charge] or not si.chargelst[charge + 1]:
                 continue
             i1 = si.chargelst[charge][0]
             i2 = si.chargelst[charge][-1] + 1
-            i3 = si.chargelst[charge+1][0]
-            i4 = si.chargelst[charge+1][-1] + 1
+            i3 = si.chargelst[charge + 1][0]
+            i4 = si.chargelst[charge + 1][-1] + 1
             vecslst1 = vecslst[charge]
-            vecslst2 = vecslst[charge+1]
+            vecslst2 = vecslst[charge + 1]
             Tba[l, i1:i2][:, i3:i4] = np.dot(vecslst1.conj().T, np.dot(Tba0[l, i1:i2][:, i3:i4], vecslst2))
             Tba[l, i3:i4][:, i1:i2] = Tba[l, i1:i2][:, i3:i4].conj().T
     return Tba
+
+
 # ---------------------------------------------------------------------------------------------------
 
 
@@ -288,11 +288,11 @@ def make_tleads_dict(tleads, si, add_zeros=False):
         for j0 in tleads_dict:
             j1, j2 = j0
             tamp = tleads_dict[j0]
-            tleads_dict_spin.update({(j1+si.nleads_sym,
-                                      j2+si.nsingle_sym): tamp})
+            tleads_dict_spin.update({(j1 + si.nleads_sym, j2 + si.nsingle_sym): tamp})
         return tleads_dict_spin
     else:
         return tleads_dict
+
 
 def make_tleads_array(tleads, si, mtype=complex):
     """Converts a dictionary containing matrix elements to a nleads x nsingle array.
@@ -312,10 +312,11 @@ def make_tleads_array(tleads, si, mtype=complex):
         Numpy array representing the single particle tunnel elements
     """
     tleads_array = np.zeros([si.nleads, si.nsingle], dtype=mtype)
-    for (lead, state) in tleads:
+    for lead, state in tleads:
         tleads_array[lead, state] = tleads[(lead, state)]
 
     return tleads_array
+
 
 def make_array(lst_old, lst, si, npar=None, use_symmetry=True):
     """
@@ -351,7 +352,7 @@ def make_array(lst_old, lst, si, npar=None, use_symmetry=True):
     elif isinstance(lst, (list, np.ndarray)):
         lst_arr = np.array(lst, dtype=doublenp)
     elif isinstance(lst, numbers.Number):
-        lst_arr = lst*np.ones(npar, dtype=doublenp)
+        lst_arr = lst * np.ones(npar, dtype=doublenp)
     else:
         lst_arr = np.zeros(npar, dtype=doublenp)
     #
@@ -370,8 +371,8 @@ def make_array_dlst(dlst_old, dlst, si, npar=None, use_symmetry=True):
         lst_arr = dlst_old[0:npar]
     #
     if isinstance(dlst, numbers.Number):
-        lst_arr[:, 0] = -dlst*np.ones(npar, dtype=doublenp)
-        lst_arr[:, 1] = +dlst*np.ones(npar, dtype=doublenp)
+        lst_arr[:, 0] = -dlst * np.ones(npar, dtype=doublenp)
+        lst_arr[:, 1] = +dlst * np.ones(npar, dtype=doublenp)
     elif isinstance(dlst, dict):
         for j1 in dlst:
             if isinstance(dlst[j1], numbers.Number):
@@ -389,6 +390,8 @@ def make_array_dlst(dlst_old, dlst, si, npar=None, use_symmetry=True):
         return np.concatenate((lst_arr, lst_arr))
     else:
         return lst_arr
+
+
 # ---------------------------------------------------------------------------------------------------
 
 
@@ -424,7 +427,7 @@ class LeadsTunneling:
     def __init__(self, nleads, tleads, si, mulst, tlst, dlst, mtype=complex):
         """Initialization of the LeadsTunneling class."""
         si.nleads = nleads
-        si.nleads_sym = nleads//2 if si.symmetry == 'spin' else nleads
+        si.nleads_sym = nleads // 2 if si.symmetry == 'spin' else nleads
         #
         self.si = si
         self.tleads = make_tleads_dict(tleads, si)
@@ -497,7 +500,7 @@ class LeadsTunneling:
             tleads_add = {}
             for j0 in tleads:
                 if j0 in self.tleads:
-                    tleads_diff = tleads[j0]-self.tleads[j0]
+                    tleads_diff = tleads[j0] - self.tleads[j0]
                     if tleads_diff != 0:
                         tleads_add.update({j0: tleads_diff})
                         self.tleads[j0] += tleads_diff
@@ -544,7 +547,7 @@ class LeadsTunneling:
         """
         si = self.si
         si.nleads = nleads
-        si.nleads_sym = nleads//2 if si.symmetry == 'spin' else nleads
+        si.nleads_sym = nleads // 2 if si.symmetry == 'spin' else nleads
         self.tleads = make_tleads_dict(tleads, si)
         self.tleads_array = make_tleads_array(tleads, self.si)
         self.mtype = mtype

@@ -13,7 +13,6 @@ from ..aprclass import Approach
 # Pauli master equation
 # ---------------------------------------------------------------------------------------------------
 class ApproachPauli(Approach):
-
     kerntype = 'pyPauli'
 
     def get_kern_size(self):
@@ -43,17 +42,17 @@ class ApproachPauli(Approach):
 
         itype = self.funcp.itype
         paulifct = self.paulifct
-        for charge in range(ncharge-1):
-            ccharge = charge+1
+        for charge in range(ncharge - 1):
+            ccharge = charge + 1
             bcharge = charge
             for c, b in itertools.product(statesdm[ccharge], statesdm[bcharge]):
                 cb = si.get_ind_dm1(c, b, bcharge)
-                Ecb = E[c]-E[b]
+                Ecb = E[c] - E[b]
                 for l in range(nleads):
-                    xcb = (Tba[l, b, c]*Tba[l, c, b]).real
+                    xcb = (Tba[l, b, c] * Tba[l, c, b]).real
                     rez = func_pauli(Ecb, mulst[l], tlst[l], dlst[l, 0], dlst[l, 1], itype)
-                    paulifct[l, cb, 0] = xcb*rez[0]
-                    paulifct[l, cb, 1] = xcb*rez[1]
+                    paulifct[l, cb, 0] = xcb * rez[0]
+                    paulifct[l, cb, 1] = xcb * rez[1]
 
     def generate_kern(self):
         """
@@ -78,8 +77,8 @@ class ApproachPauli(Approach):
         si, kh = self.si, self.kernel_handler
         nleads, statesdm = si.nleads, si.statesdm
 
-        acharge = bcharge-1
-        ccharge = bcharge+1
+        acharge = bcharge - 1
+        ccharge = bcharge + 1
 
         bb = si.get_ind_dm0(b, b, bcharge)
         for a in statesdm[acharge]:
@@ -118,8 +117,8 @@ class ApproachPauli(Approach):
         current = self.current
         energy_current = self.energy_current
 
-        for charge in range(ncharge-1):
-            ccharge = charge+1
+        for charge in range(ncharge - 1):
+            ccharge = charge + 1
             bcharge = charge
             for c in statesdm[ccharge]:
                 cc = si.get_ind_dm0(c, c, ccharge)
@@ -127,10 +126,12 @@ class ApproachPauli(Approach):
                     bb = si.get_ind_dm0(b, b, bcharge)
                     cb = si.get_ind_dm1(c, b, bcharge)
                     for l in range(nleads):
-                        fct1 = +phi0[bb]*paulifct[l, cb, 0]
-                        fct2 = -phi0[cc]*paulifct[l, cb, 1]
+                        fct1 = +phi0[bb] * paulifct[l, cb, 0]
+                        fct2 = -phi0[cc] * paulifct[l, cb, 1]
                         current[l] += fct1 + fct2
-                        energy_current[l] += -(E[b]-E[c])*(fct1 + fct2)
+                        energy_current[l] += -(E[b] - E[c]) * (fct1 + fct2)
 
-        self.heat_current[:] = energy_current - current*self.leads.mulst
+        self.heat_current[:] = energy_current - current * self.leads.mulst
+
+
 # ---------------------------------------------------------------------------------------------------

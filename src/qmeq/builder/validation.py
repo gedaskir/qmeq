@@ -5,10 +5,12 @@ def validate_kerntype(kerntype):
     c_kerntypes = {'Pauli', 'Lindblad', 'Redfield', '1vN', '2vN', 'RTD'}
     py_kerntypes = {'pyPauli', 'pyLindblad', 'pyRedfield', 'py1vN', 'py2vN', 'pyRTD'}
     if isinstance(kerntype, str) and kerntype not in c_kerntypes | py_kerntypes:
-        print("WARNING: Allowed kerntype values are: "
-              "\'Pauli\', \'Lindblad\', \'Redfield\', \'1vN\', \'2vN\', \'RTD\', "
-              "\'pyPauli\', \'pyLindblad\', \'pyRedfield\', \'py1vN\', \'py2vN\', \'pyRTD\'. "
-              "Using default kerntype=\'Pauli\'.")
+        print(
+            'WARNING: Allowed kerntype values are: '
+            "'Pauli', 'Lindblad', 'Redfield', '1vN', '2vN', 'RTD', "
+            "'pyPauli', 'pyLindblad', 'pyRedfield', 'py1vN', 'py2vN', 'pyRTD'. "
+            "Using default kerntype='Pauli'."
+        )
         kerntype = 'Pauli'
     return kerntype
 
@@ -16,32 +18,33 @@ def validate_kerntype(kerntype):
 def validate_itype(itype, kerntype):
     if kerntype not in ('RTD', 'pyRTD'):
         if itype not in {0, 1, 2, 3}:
-            print("WARNING: itype needs to be 0, 1, 2, or 3. Using default itype=0.")
+            print('WARNING: itype needs to be 0, 1, 2, or 3. Using default itype=0.')
             itype = 0
     else:
         if itype != 1:
-            print("WARNING: only itype=1 is supported by the RTD approach. Using itype=1.")
+            print('WARNING: only itype=1 is supported by the RTD approach. Using itype=1.')
             itype = 1
     return itype
 
 
 def validate_itype_ph(itype_ph):
     if itype_ph not in {0, 2}:
-        print("WARNING: itype_ph needs to be 0, or 2. Using default itype=0.")
+        print('WARNING: itype_ph needs to be 0, or 2. Using default itype=0.')
         itype_ph = 0
     return itype_ph
 
+
 def validate_mfreeq(kerntype, mfreeq):
     if mfreeq and kerntype in {'RTD', 'pyRTD'}:
-        print("WARNING: mfreeq=True is not supported by the RTD approach. Using default mfreeq=False.")
+        print('WARNING: mfreeq=True is not supported by the RTD approach. Using default mfreeq=False.')
         mfreeq = False
     return mfreeq
+
 
 def validate_indexing(indexing, symmetry, kerntype):
     if indexing is None:
         if symmetry == 'spin' and kerntype in {'pyRTD', 'RTD'}:
-            print("WARNING: symmetry=\'spin\' is not supported by the RTD approach. "
-                  "Using default indexing=\'charge\'.")
+            print("WARNING: symmetry='spin' is not supported by the RTD approach. Using default indexing='charge'.")
             indexing = 'charge'
             symmetry = None
         elif symmetry == 'spin' and kerntype not in {'py2vN', '2vN'}:
@@ -50,18 +53,18 @@ def validate_indexing(indexing, symmetry, kerntype):
             indexing = 'charge'
 
     if indexing not in {'Lin', 'charge', 'sz', 'ssq'}:
-        print("WARNING: Allowed indexing values are: \'Lin\', \'charge\', \'sz\', \'ssq\'. "
-              "Using default indexing=\'charge\'.")
+        print("WARNING: Allowed indexing values are: 'Lin', 'charge', 'sz', 'ssq'. Using default indexing='charge'.")
         indexing = 'charge'
 
     if indexing not in {'Lin', 'charge'} and kerntype in {'py2vN', '2vN'}:
-        print("WARNING: For the 2vN approach indexing needs to be \'Lin\' or \'charge\'. "
-              "Using indexing=\'charge\' as a default.")
+        print(
+            "WARNING: For the 2vN approach indexing needs to be 'Lin' or 'charge'. "
+            "Using indexing='charge' as a default."
+        )
         indexing = 'charge'
 
     if indexing != 'charge' and kerntype in {'pyRTD', 'RTD'}:
-        print("WARNING: For the RTD approach indexing needs to be \'charge\'. "
-              "Using indexing=\'charge\' as a default.")
+        print("WARNING: For the RTD approach indexing needs to be 'charge'. Using indexing='charge' as a default.")
         indexing = 'charge'
 
     return indexing, symmetry
