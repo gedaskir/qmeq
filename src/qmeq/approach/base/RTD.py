@@ -17,8 +17,8 @@ from ...specfunc.specfunc import func_pauli
 from ..aprclass import Approach
 from ..kernel_handler import KernelHandlerRTD
 
-class ApproachPyRTD(Approach):
 
+class ApproachPyRTD(Approach):
     kerntype = 'pyRTD'
 
     def __init__(self, *args, **kwargs):
@@ -104,7 +104,7 @@ class ApproachPyRTD(Approach):
             self.Lnn.fill(0.0)
 
     def generate_kern(self):
-        r""" Generates all kernels including tunnel processes of orders :math:`t^2` and :math:`t^4`.
+        r"""Generates all kernels including tunnel processes of orders :math:`t^2` and :math:`t^4`.
 
         The total kernel used to solve for :math:`\phi_0` is :math:`W =\sum_r W^r= W_{dd}^{(1)} + W_{dd}^{(2)}
         + W_{dn}^{(1)} (L_{nn})^{-1} W_{nd}^{(1)}`. The last term is ignored if `off_diag_corrections` is False.
@@ -122,7 +122,7 @@ class ApproachPyRTD(Approach):
         ncharge, statesdm = si.ncharge, si.statesdm
         self.off_diag_corrections = self.funcp.off_diag_corrections
 
-        if (not np.all(np.isclose(self.leads.tlst, self.leads.tlst[0]))) or np.any(abs(self.leads.Tba.imag)>0):
+        if (not np.all(np.isclose(self.leads.tlst, self.leads.tlst[0]))) or np.any(abs(self.leads.Tba.imag) > 0):
             self.set_Ozaki_params()
 
         for bcharge in range(ncharge):
@@ -167,10 +167,8 @@ class ApproachPyRTD(Approach):
         for l in range(self.si.nleads):
             # Since off-diagonal kernels contain imaginary numbers we get two contributions to
             # the kernel
-            Wcorr[l, :, :] += np.matmul(np.matmul(kh.ReWdn[l, :, :], kh.Lnn[:, :]),
-                                        np.sum(kh.ImWnd[:, :], 0))
-            Wcorr[l, :, :] += np.matmul(np.matmul(kh.ImWdn[l, :, :], kh.Lnn[:, :]),
-                                        np.sum(kh.ReWnd[:, :], 0))
+            Wcorr[l, :, :] += np.matmul(np.matmul(kh.ReWdn[l, :, :], kh.Lnn[:, :]), np.sum(kh.ImWnd[:, :], 0))
+            Wcorr[l, :, :] += np.matmul(np.matmul(kh.ImWdn[l, :, :], kh.Lnn[:, :]), np.sum(kh.ReWnd[:, :], 0))
         self.Wdd += Wcorr
         kern_size = self.get_kern_size()
         self.kern[:kern_size, :kern_size] += np.sum(Wcorr, 0)
@@ -192,7 +190,7 @@ class ApproachPyRTD(Approach):
         self.LN = np.array(charge_lst)
 
     def generate_current(self):
-        r""" Calculates currents for the RTD approach.
+        r"""Calculates currents for the RTD approach.
 
         Charge current for reservoir r is evaluated as :math:`I^r = 1/2 \cdot Tr (L_{N_{dot}}^+ W^r \phi_0)`
 
@@ -232,17 +230,20 @@ class ApproachPyRTD(Approach):
             self.energy_current.fill(np.nan)
             self.heat_current.fill(np.nan)
             if not self.printed_warning_ImGamma:
-                print('Warning! Complex matrix elements detected, which are not supported for the RTD approach ' +
-                      'when calculating the energy current.')
+                print(
+                    'Warning! Complex matrix elements detected, which are not supported for the RTD approach '
+                    'when calculating the energy current.'
+                )
                 self.printed_warning_ImGamma = True
 
-        if self.si.nsingle == 0:
-            if not self.nsingle_warning_printed:
-                print('Warning! No single particle tunneling amplitudes (tleads) detected. Corrections to the energy ' +
-                      'current in the RTD approach uses tleads. Please specify BuilderManyBody.tleads_array and ' +
-                      'BuilderManyBody.nsingle, if possible.\n\nThe correction terms can be neglected if no single' +
-                      ' particle state is connected to more than one lead.')
-                self.nsingle_warning_printed = True
+        if self.si.nsingle == 0 and not self.nsingle_warning_printed:
+            print(
+                'Warning! No single particle tunneling amplitudes (tleads) detected. Corrections to the energy '
+                'current in the RTD approach uses tleads. Please specify BuilderManyBody.tleads_array and '
+                'BuilderManyBody.nsingle, if possible.\n\nThe correction terms can be neglected if no single'
+                ' particle state is connected to more than one lead.'
+            )
+            self.nsingle_warning_printed = True
 
     def generate_fct(self):
         """
@@ -259,17 +260,17 @@ class ApproachPyRTD(Approach):
 
         itype = self.funcp.itype
         paulifct = self.paulifct
-        for charge in range(ncharge-1):
-            ccharge = charge+1
+        for charge in range(ncharge - 1):
+            ccharge = charge + 1
             bcharge = charge
             for c, b in itertools.product(statesdm[ccharge], statesdm[bcharge]):
                 cb = si.get_ind_dm1(c, b, bcharge)
-                Ecb = E[c]-E[b]
+                Ecb = E[c] - E[b]
                 for l in range(nleads):
-                    xcb = (Tba[l, b, c]*Tba[l, c, b]).real
+                    xcb = (Tba[l, b, c] * Tba[l, c, b]).real
                     rez = func_pauli(Ecb, mulst[l], tlst[l], dlst[l, 0], dlst[l, 1], itype)
-                    paulifct[l, cb, 0] = xcb*rez[0]
-                    paulifct[l, cb, 1] = xcb*rez[1]
+                    paulifct[l, cb, 0] = xcb * rez[0]
+                    paulifct[l, cb, 1] = xcb * rez[1]
 
     def generate_row_1st_order_kernel(self, b, bcharge):
         """Generates a row in the first order diagonal kernel :math:`W_{dd}^{(1)}`.
@@ -290,8 +291,8 @@ class ApproachPyRTD(Approach):
         si, kh = self.si, self.kernel_handler
         nleads, statesdm = si.nleads, si.statesdm
 
-        acharge = bcharge-1
-        ccharge = bcharge+1
+        acharge = bcharge - 1
+        ccharge = bcharge + 1
 
         bb = si.get_ind_dm0(b, b, bcharge)
         for a in statesdm[acharge]:
@@ -310,31 +311,31 @@ class ApproachPyRTD(Approach):
                 kh.set_matrix_element_dd(l, fctm, fctp, bb, cc, 0)
 
     def generate_row_1st_energy_kernel(self, b, bcharge):
-        r""" Generates a row of the first kernel for the barrier part of the energy current :math:`W_{E,1}`. This kernel
-         is obtained from a diagram of the form
-         :math:`L_{T,r}^+  L_{T, r_2}^-  (z-L_{dot} - L_r )^{-1}  L_T  (z-L_{dot} - L_r )^{-1} L_T \phi_0`,
-         when contracting the first and third, as well as second and fourth, reservoir superoperators. Assumes
-         that the wide-band limit is valid and that all products of tunnel matrix elements are real.
+        r"""Generates a row of the first kernel for the barrier part of the energy current :math:`W_{E,1}`. This kernel
+        is obtained from a diagram of the form
+        :math:`L_{T,r}^+  L_{T, r_2}^-  (z-L_{dot} - L_r )^{-1}  L_T  (z-L_{dot} - L_r )^{-1} L_T \phi_0`,
+        when contracting the first and third, as well as second and fourth, reservoir superoperators. Assumes
+        that the wide-band limit is valid and that all products of tunnel matrix elements are real.
 
-         Parameters
-         ----------
-         b : int
-            the row (state)
-         charge : int
-            the charge of state b
-         self.W2E_1 : ndarray
-             (Modifies) The second order kernel used for evaluating the energy current. This Kernel
-             has npauli * npauli entries.
-         """
-        (E, Tba, tleads, mulst, tlst, dlst) = (self.qd.Ea, self.leads.Tba, self.leads.tleads_array,
-                                                   self.leads.mulst, self.leads.tlst, self.leads.dlst)
+        Parameters
+        ----------
+        b : int
+           the row (state)
+        charge : int
+           the charge of state b
+        self.W2E_1 : ndarray
+            (Modifies) The second order kernel used for evaluating the energy current. This Kernel
+            has npauli * npauli entries.
+        """
+        E, Tba, tleads = self.qd.Ea, self.leads.Tba, self.leads.tleads_array
+        mulst, tlst, dlst = self.leads.mulst, self.leads.tlst, self.leads.dlst
         si, kh = self.si, self.kernel_handler
         nleads, statesdm, nsingle = si.nleads, si.statesdm, si.nsingle
 
-        acharge = bcharge-1
-        ccharge = bcharge+1
+        acharge = bcharge - 1
+        ccharge = bcharge + 1
         maxTemp = max(tlst)
-        t_cutoff = 1e-15 * maxTemp ** 2
+        t_cutoff = 1e-15 * maxTemp**2
 
         bb = si.get_ind_dm0(b, b, bcharge)
         for a in statesdm[acharge]:
@@ -343,15 +344,16 @@ class ApproachPyRTD(Approach):
                 mu, Tr, gamma = mulst[l], tlst[l], 0.0
                 dE = E[b] - E[a]
                 for lp in range(nleads):
-                    if lp == l: continue
+                    if lp == l:
+                        continue
                     for n1 in range(nsingle):
                         gamma += Tba[l, a, b] * Tba[lp, a, b].conj() * tleads[l, n1] * tleads[lp, n1].conj()
                 temp = gamma.real * phi((dE - mu) / Tr, dlst[l, 0] / Tr, dlst[l, 1] / Tr)
                 temp += gamma.real * phi(-(dE - mu) / Tr, dlst[l, 0] / Tr, dlst[l, 1] / Tr)
                 if abs(gamma.imag) > t_cutoff:
                     self.ImGamma = True
-                    #temp += gamma.imag * fermi_func((dE - mu) / Tr)*np.pi
-                    #temp += gamma.imag * fermi_func(-(dE - mu) / Tr) * np.pi
+                    # temp += gamma.imag * fermi_func((dE - mu) / Tr)*np.pi
+                    # temp += gamma.imag * fermi_func(-(dE - mu) / Tr) * np.pi
 
                 temp *= np.pi
                 kh.set_matrix_element_dd(l, temp, temp, bb, aa, 1)
@@ -362,21 +364,22 @@ class ApproachPyRTD(Approach):
                 mu, Tr, gamma = mulst[l], tlst[l], 0.0
                 dE = E[c] - E[b]
                 for lp in range(nleads):
-                    if lp == l: continue
+                    if lp == l:
+                        continue
                     for n1 in range(nsingle):
                         gamma += Tba[l, b, c] * Tba[lp, b, c].conj() * tleads[l, n1] * tleads[lp, n1].conj()
                 temp = gamma.real * phi((dE - mu) / Tr, dlst[l, 0] / Tr, dlst[l, 1] / Tr)
                 temp += gamma.real * phi(-(dE - mu) / Tr, dlst[l, 0] / Tr, dlst[l, 1] / Tr)
                 if abs(gamma.imag) > t_cutoff:
                     self.ImGamma = True
-                    #temp += gamma.imag * fermi_func((dE - mu) / Tr) * np.pi
-                    #temp += gamma.imag * fermi_func(-(dE - mu) / Tr) * np.pi
+                    # temp += gamma.imag * fermi_func((dE - mu) / Tr) * np.pi
+                    # temp += gamma.imag * fermi_func(-(dE - mu) / Tr) * np.pi
 
                 temp *= np.pi
                 kh.set_matrix_element_dd(l, temp, temp, bb, cc, 1)
 
     def generate_row_2nd_energy_kernel(self, b, bcharge):
-        r""" Generates a row in the second kernel for the barrier part of the energy current :math:`W_{E,2}`.
+        r"""Generates a row in the second kernel for the barrier part of the energy current :math:`W_{E,2}`.
         This kernel is obatined from a diagram of the form
         :math:`L_{T,r}^+  L_{T, r_2}^-  (z-L_{dot} - L_r )^{-1}  L_T  (z-L_{dot} - L_r )^{-1} L_T \phi_0`,
         when contracting the first and fourth, as well as second and third, reservoir superoperators. Assumes
@@ -392,15 +395,15 @@ class ApproachPyRTD(Approach):
             (Modifies) The second order kernel used for evaluating the energy current. This Kernel
             has npauli * npauli entries.
         """
-        (E, si, Tba, tleads, mulst, tlst, dlst) = (self.qd.Ea, self.si, self.leads.Tba, self.leads.tleads_array,
-                                                   self.leads.mulst, self.leads.tlst, self.leads.dlst)
+        E, Tba, tleads = self.qd.Ea, self.leads.Tba, self.leads.tleads_array
+        mulst, tlst, dlst = self.leads.mulst, self.leads.tlst, self.leads.dlst
         si, kh = self.si, self.kernel_handler
         nleads, statesdm, nsingle = si.nleads, si.statesdm, si.nsingle
 
         acharge = bcharge - 1
         ccharge = bcharge + 1
         maxTemp = max(tlst)
-        t_cutoff = 1e-15*maxTemp**2
+        t_cutoff = 1e-15 * maxTemp**2
 
         bb = si.get_ind_dm0(b, b, bcharge)
         for a in statesdm[acharge]:
@@ -419,8 +422,8 @@ class ApproachPyRTD(Approach):
                         temp += gamma.real * phi(-(dE - mu) / Tr, dlst[lp, 0] / Tr, dlst[lp, 1] / Tr)
                         if abs(gamma.imag) > t_cutoff:
                             self.ImGamma = True
-                            #temp += gamma.imag * fermi_func((dE - mu) / Tr) * np.pi
-                            #temp += gamma.imag * fermi_func(-(dE - mu) / Tr) * np.pi
+                            # temp += gamma.imag * fermi_func((dE - mu) / Tr) * np.pi
+                            # temp += gamma.imag * fermi_func(-(dE - mu) / Tr) * np.pi
                 temp *= np.pi
                 kh.set_matrix_element_dd(l, temp, temp, bb, aa, 2)
 
@@ -438,8 +441,8 @@ class ApproachPyRTD(Approach):
                         temp += gamma.real * phi(-(dE - mu) / Tr, dlst[lp, 0] / Tr, dlst[lp, 1] / Tr)
                         if abs(gamma.imag) > t_cutoff:
                             self.ImGamma = True
-                            #temp += gamma.imag * fermi_func((dE - mu) / Tr) * np.pi
-                            #temp += gamma.imag * fermi_func(-(dE - mu) / Tr) * np.pi
+                            # temp += gamma.imag * fermi_func((dE - mu) / Tr) * np.pi
+                            # temp += gamma.imag * fermi_func(-(dE - mu) / Tr) * np.pi
                 temp *= np.pi
                 kh.set_matrix_element_dd(l, temp, temp, bb, cc, 2)
 
@@ -491,171 +494,187 @@ class ApproachPyRTD(Approach):
         b_and_R = self.Ozaki_poles_and_residues
 
         t_cutoff1 = 0.0
-        t_cutoff2 = 1e-10*max(tlst)
-        t_cutoff3 = 1e-20*max(tlst)**2
+        t_cutoff2 = 1e-10 * max(tlst)
+        t_cutoff3 = 1e-20 * max(tlst) ** 2
         indx0 = self.si.get_ind_dm0(a0, a0, charge)
         for r0, r1 in product(range(nleads), range(nleads)):
             T1, T2 = tlst[r0], tlst[r1]
             mu1, mu2 = mulst[r0], mulst[r1]
             D = np.abs(dlst[r0, 1]) + np.abs(dlst[r0, 0])
-            #N1 = (N0, N0 + 1), a1- = a0
-            for a1p in statesdm[charge+1]:
+            # N1 = (N0, N0 + 1), a1- = a0
+            for a1p in statesdm[charge + 1]:
                 t = Tba[r0, a1p, a0]
                 if abs(t) == t_cutoff1:
                     continue
                 indx1 = self.si.get_ind_dm0(a1p, a1p, charge + 1)
                 E1 = E[a1p] - E[a0]
-                #eta1 = 1
-                #p1 = 1
-                #N2 = (N0, N0 + 2), a2m = a0
-                for a2p in statesdm[charge+2]:
-                    #p2 = 1
+                # eta1 = 1
+                # p1 = 1
+                # N2 = (N0, N0 + 2), a2m = a0
+                for a2p in statesdm[charge + 2]:
+                    # p2 = 1
                     t1 = t * Tba[r1, a2p, a1p]
                     if abs(t1) < t_cutoff2:
                         continue
                     E2 = E[a2p] - E[a0]
-                    #3 = (N0, N0 + 1 ), a3- = a2-
-                    for a3p in statesdm[charge+1]:
-                        #charge4 = charge + 0, a4 = a0
+                    # 3 = (N0, N0 + 1 ), a3- = a2-
+                    for a3p in statesdm[charge + 1]:
+                        # charge4 = charge + 0, a4 = a0
                         t2D = t1 * Tba[r1, a2p, a3p].conj() * Tba[r0, a3p, a0].conj()
                         t2X = t1 * Tba[r0, a2p, a3p].conj() * Tba[r1, a3p, a0].conj()
                         E3 = E[a3p] - E[a0]
                         if abs(t2D) > t_cutoff3:
-                            tempD = t2D * integralD(1, 1, E1, E2, E3, T1, T2, mu1, mu2, D, b_and_R, abs(t2D.imag)>t_cutoff3)
+                            ImGamma = abs(t2D.imag) > t_cutoff3
+                            tempD = t2D * integralD(1, 1, E1, E2, E3, T1, T2, mu1, mu2, D, b_and_R, ImGamma)
                             kh.add_element_2nd_order(r0, tempD.real, indx0, indx1, a3p, charge + 1, a0, charge)
                         if abs(t2X) > t_cutoff3:
-                            tempX = -t2X * integralX(1, 1, E1, E2, E3, T1, T2, mu1, mu2, D, b_and_R, abs(t2X.imag)>t_cutoff3)
+                            ImGamma = abs(t2X.imag) > t_cutoff3
+                            tempX = -t2X * integralX(1, 1, E1, E2, E3, T1, T2, mu1, mu2, D, b_and_R, ImGamma)
                             kh.add_element_2nd_order(r1, tempX.real, indx0, indx1, a3p, charge + 1, a0, charge)
-                    #p2 = -1
-                    #N3 = ( N0 +1, N0 + 2)
-                    for a3m in statesdm[charge+1]:
-                        #charge4 = charge + 1, a4 = a3m
+                    # p2 = -1
+                    # N3 = ( N0 +1, N0 + 2)
+                    for a3m in statesdm[charge + 1]:
+                        # charge4 = charge + 1, a4 = a3m
                         t2D = t1 * Tba[r1, a3m, a0].conj() * Tba[r0, a2p, a3m].conj()
                         t2X = t1 * Tba[r0, a3m, a0].conj() * Tba[r1, a2p, a3m].conj()
                         E3 = E[a2p] - E[a3m]
                         if abs(t2D) > t_cutoff3:
-                            tempD = t2D * integralD(1, 1, E1, E2, E3, T1, T2, mu1, mu2, D, b_and_R, abs(t2D.imag)>t_cutoff3)
+                            ImGamma = abs(t2D.imag) > t_cutoff3
+                            tempD = t2D * integralD(1, 1, E1, E2, E3, T1, T2, mu1, mu2, D, b_and_R, ImGamma)
                             kh.add_element_2nd_order(r0, tempD.real, indx0, indx1, a2p, charge + 2, a3m, charge + 1)
                         if abs(t2X) > t_cutoff3:
-                            tempX = -t2X * integralX(1, 1, E1, E2, E3, T1, T2, mu1, mu2, D, b_and_R, abs(t2X.imag)>t_cutoff3)
-                            kh.add_element_2nd_order(r1, tempX.real, indx0, indx1, a2p, charge + 2, a3m, charge+1)
-                #p1 = -1
-                #N2 = ( N0 - 1, N0 + 1 ), a2+ = a1+
-                for a2m in statesdm[charge-1]:
+                            ImGamma = abs(t2X.imag) > t_cutoff3
+                            tempX = -t2X * integralX(1, 1, E1, E2, E3, T1, T2, mu1, mu2, D, b_and_R, ImGamma)
+                            kh.add_element_2nd_order(r1, tempX.real, indx0, indx1, a2p, charge + 2, a3m, charge + 1)
+                # p1 = -1
+                # N2 = ( N0 - 1, N0 + 1 ), a2+ = a1+
+                for a2m in statesdm[charge - 1]:
                     t1 = t * Tba[r1, a0, a2m]
                     if abs(t1) < t_cutoff2:
                         continue
                     E2 = E[a1p] - E[a2m]
-                    #p2 = 1
-                    #N3 = ( N0 - 1 , N0 ), a3- = a2-
+                    # p2 = 1
+                    # N3 = ( N0 - 1 , N0 ), a3- = a2-
                     for a3p in statesdm[charge]:
-                        #charge4 = charge - 1, a0 = a2m
+                        # charge4 = charge - 1, a0 = a2m
                         t2D = t1 * Tba[r1, a1p, a3p].conj() * Tba[r0, a3p, a2m].conj()
                         t2X = t1 * Tba[r0, a1p, a3p].conj() * Tba[r1, a3p, a2m].conj()
                         E3 = E[a3p] - E[a2m]
                         if abs(t2D) > t_cutoff3:
-                            tempD = t2D * integralD(-1, 1, E1, E2, E3, T1, T2, mu1, mu2, D, b_and_R, abs(t2D.imag)>t_cutoff3)
+                            ImGamma = abs(t2D.imag) > t_cutoff3
+                            tempD = t2D * integralD(-1, 1, E1, E2, E3, T1, T2, mu1, mu2, D, b_and_R, ImGamma)
                             kh.add_element_2nd_order(r0, tempD.real, indx0, indx1, a3p, charge, a2m, charge - 1)
                         if abs(t2X) > t_cutoff3:
-                            tempX = -t2X * integralX(-1, 1, E1, E2, E3, T1, T2, mu1, mu2, D, b_and_R, abs(t2X.imag)>t_cutoff3)
-                            kh.add_element_2nd_order(r1, tempX.real, indx0, indx1, a3p, charge, a2m, charge-1)
-                    #p2 = -1
-                    #N3 = ( N0 , N0 + 1), a3+ = a2+
+                            ImGamma = abs(t2X.imag) > t_cutoff3
+                            tempX = -t2X * integralX(-1, 1, E1, E2, E3, T1, T2, mu1, mu2, D, b_and_R, ImGamma)
+                            kh.add_element_2nd_order(r1, tempX.real, indx0, indx1, a3p, charge, a2m, charge - 1)
+                    # p2 = -1
+                    # N3 = ( N0 , N0 + 1), a3+ = a2+
                     for a3m in statesdm[charge]:
-                        #charge4 = charge + 0, a4 = a3m
+                        # charge4 = charge + 0, a4 = a3m
                         t2D = t1 * Tba[r1, a3m, a2m].conj() * Tba[r0, a1p, a3m].conj()
                         t2X = t1 * Tba[r0, a3m, a2m].conj() * Tba[r1, a1p, a3m].conj()
                         E3 = E[a1p] - E[a3m]
                         if abs(t2D) > t_cutoff3:
-                            tempD = t2D * integralD(-1, 1, E1, E2, E3, T1, T2, mu1, mu2, D, b_and_R, abs(t2D.imag)>t_cutoff3)
+                            ImGamma = abs(t2D.imag) > t_cutoff3
+                            tempD = t2D * integralD(-1, 1, E1, E2, E3, T1, T2, mu1, mu2, D, b_and_R, ImGamma)
                             kh.add_element_2nd_order(r0, tempD.real, indx0, indx1, a1p, charge + 1, a3m, charge)
                         if abs(t2X) > t_cutoff3:
-                            tempX = -t2X * integralX(-1, 1, E1, E2, E3, T1, T2, mu1, mu2, D, b_and_R, abs(t2X.imag)>t_cutoff3)
+                            ImGamma = abs(t2X.imag) > t_cutoff3
+                            tempX = -t2X * integralX(-1, 1, E1, E2, E3, T1, T2, mu1, mu2, D, b_and_R, ImGamma)
                             kh.add_element_2nd_order(r1, tempX.real, indx0, indx1, a1p, charge + 1, a3m, charge)
-                #eta1 = -1
-                #p1 = 1
-                #N2 = (N0, N0), a2- = a0
+                # eta1 = -1
+                # p1 = 1
+                # N2 = (N0, N0), a2- = a0
                 for a2p in statesdm[charge]:
                     E2 = E[a2p] - E[a0]
                     t1 = t * Tba[r1, a1p, a2p].conj()
                     if abs(t1) < t_cutoff2:
                         continue
-                    #p2 = 1
-                    #N3 = ( N0, N0 +1), a3- = a0
-                    for a3p in statesdm[charge+1]:
-                        #charge4 = charge, a4 = a0
+                    # p2 = 1
+                    # N3 = ( N0, N0 +1), a3- = a0
+                    for a3p in statesdm[charge + 1]:
+                        # charge4 = charge, a4 = a0
                         t2D = t1 * Tba[r1, a3p, a2p] * Tba[r0, a3p, a0].conj()
                         E3 = E[a3p] - E[a0]
                         if abs(t2D) > t_cutoff3:
-                            tempD = t2D * integralD(1, -1, E1, E2, E3, T1, T2, mu1, mu2, D, b_and_R, abs(t2D.imag)>t_cutoff3)
+                            ImGamma = abs(t2D.imag) > t_cutoff3
+                            tempD = t2D * integralD(1, -1, E1, E2, E3, T1, T2, mu1, mu2, D, b_and_R, ImGamma)
                             kh.add_element_2nd_order(r0, tempD.real, indx0, indx1, a3p, charge + 1, a0, charge)
-                    #N3 = (N0, N0-1), a3- = a0
-                    for a3p in statesdm[charge-1]:
-                        #charge4 = charge, a4 = a0
+                    # N3 = (N0, N0-1), a3- = a0
+                    for a3p in statesdm[charge - 1]:
+                        # charge4 = charge, a4 = a0
                         t2X = t1 * Tba[r0, a2p, a3p].conj() * Tba[r1, a0, a3p]
                         E3 = E[a3p] - E[a0]
                         if abs(t2X) > t_cutoff3:
-                            tempX = -t2X * integralX(1, -1, E1, E2, E3, T1, T2, mu1, mu2, D, b_and_R, abs(t2X.imag)>t_cutoff3)
+                            ImGamma = abs(t2X.imag) > t_cutoff3
+                            tempX = -t2X * integralX(1, -1, E1, E2, E3, T1, T2, mu1, mu2, D, b_and_R, ImGamma)
                             kh.add_element_2nd_order(r1, tempX.real, indx0, indx1, a3p, charge - 1, a0, charge)
-                    #p2 = -1
-                    #N3 = ( N0-1, N0 ), a3+ = a2+
-                    for a3m in statesdm[charge-1]:
-                        #charge4 = charge - 1, a4 = a3m
+                    # p2 = -1
+                    # N3 = ( N0-1, N0 ), a3+ = a2+
+                    for a3m in statesdm[charge - 1]:
+                        # charge4 = charge - 1, a4 = a3m
                         t2D = t1 * Tba[r1, a0, a3m] * Tba[r0, a2p, a3m].conj()
                         E3 = E[a2p] - E[a3m]
                         if abs(t2D) > t_cutoff3:
-                            tempD = t2D * integralD(1, -1, E1, E2, E3, T1, T2, mu1, mu2, D, b_and_R, abs(t2D.imag)>t_cutoff3)
+                            ImGamma = abs(t2D.imag) > t_cutoff3
+                            tempD = t2D * integralD(1, -1, E1, E2, E3, T1, T2, mu1, mu2, D, b_and_R, ImGamma)
                             kh.add_element_2nd_order(r0, tempD.real, indx0, indx1, a2p, charge, a3m, charge - 1)
-                    #N3 = (N0 + 1, N0)
-                    for a3m in statesdm[charge+1]:
-                        #charge4 = charge + 1, a4 = a3m
+                    # N3 = (N0 + 1, N0)
+                    for a3m in statesdm[charge + 1]:
+                        # charge4 = charge + 1, a4 = a3m
                         t2X = t1 * Tba[r0, a3m, a0].conj() * Tba[r1, a3m, a2p]
                         E3 = E[a2p] - E[a3m]
                         if abs(t2X) > t_cutoff3:
-                            tempX = -t2X * integralX(1, -1, E1, E2, E3, T1, T2, mu1, mu2, D, b_and_R, abs(t2X.imag)>t_cutoff3)
+                            ImGamma = abs(t2X.imag) > t_cutoff3
+                            tempX = -t2X * integralX(1, -1, E1, E2, E3, T1, T2, mu1, mu2, D, b_and_R, ImGamma)
                             kh.add_element_2nd_order(r1, tempX.real, indx0, indx1, a2p, charge, a3m, charge + 1)
-                #p1 = -1
-                #N2 = ( N0 + 1  , N0 + 1), a2+ = a1+
-                for a2m in statesdm[charge+1]:
+                # p1 = -1
+                # N2 = ( N0 + 1  , N0 + 1), a2+ = a1+
+                for a2m in statesdm[charge + 1]:
                     E2 = E[a1p] - E[a2m]
                     t1 = t * Tba[r1, a2m, a0].conj()
-                    #p2 = 1
+                    # p2 = 1
                     # N3 = (N0 + 1, N0 + 2), a3- = a2-
-                    for a3p in statesdm[charge+2]:
-                        #charge4 = charge + 1, a4 = a2m
+                    for a3p in statesdm[charge + 2]:
+                        # charge4 = charge + 1, a4 = a2m
                         t2D = t1 * Tba[r1, a3p, a1p] * Tba[r0, a3p, a2m].conj()
                         E3 = E[a3p] - E[a2m]
                         if abs(t2D) > t_cutoff3:
-                            tempD = t2D * integralD(-1, -1, E1, E2, E3, T1, T2, mu1, mu2, D, b_and_R, abs(t2D.imag)>t_cutoff3)
+                            ImGamma = abs(t2D.imag) > t_cutoff3
+                            tempD = t2D * integralD(-1, -1, E1, E2, E3, T1, T2, mu1, mu2, D, b_and_R, ImGamma)
                             kh.add_element_2nd_order(r0, tempD.real, indx0, indx1, a3p, charge + 2, a2m, charge + 1)
-                    #N3 = ( N0 + 1, N0 )
+                    # N3 = ( N0 + 1, N0 )
                     for a3p in statesdm[charge]:
-                        #charge4 = charge + 1, a4 = a2m
+                        # charge4 = charge + 1, a4 = a2m
                         t2X = t1 * Tba[r0, a1p, a3p].conj() * Tba[r1, a2m, a3p]
                         E3 = E[a3p] - E[a2m]
                         if abs(t2X) > t_cutoff3:
-                            tempX = -t2X * integralX(-1, -1, E1, E2, E3, T1, T2, mu1, mu2, D, b_and_R, abs(t2X.imag)>t_cutoff3)
+                            ImGamma = abs(t2X.imag) > t_cutoff3
+                            tempX = -t2X * integralX(-1, -1, E1, E2, E3, T1, T2, mu1, mu2, D, b_and_R, ImGamma)
                             kh.add_element_2nd_order(r1, tempX.real, indx0, indx1, a3p, charge, a2m, charge + 1)
-                    #p2 = -1
-                    #N3 = ( N0, N0+1), a3+ = a2+
+                    # p2 = -1
+                    # N3 = ( N0, N0+1), a3+ = a2+
                     for a3m in statesdm[charge]:
-                        #charge4 = charge, a4 = a3m
+                        # charge4 = charge, a4 = a3m
                         t2D = t1 * Tba[r1, a2m, a3m] * Tba[r0, a1p, a3m].conj()
                         E3 = E[a1p] - E[a3m]
                         if abs(t2D) > t_cutoff3:
-                            tempD = t2D * integralD(-1, -1, E1, E2, E3, T1, T2, mu1, mu2, D, b_and_R, abs(t2D.imag)>t_cutoff3)
+                            ImGamma = abs(t2D.imag) > t_cutoff3
+                            tempD = t2D * integralD(-1, -1, E1, E2, E3, T1, T2, mu1, mu2, D, b_and_R, ImGamma)
                             kh.add_element_2nd_order(r0, tempD.real, indx0, indx1, a1p, charge + 1, a3m, charge)
-                    #N3 = ( N0 + 2, N0 + 1 ), a3+ = a2+
-                    for a3m in statesdm[charge+2]:
-                        #charge4 = charge + 2, a4 = a3m
+                    # N3 = ( N0 + 2, N0 + 1 ), a3+ = a2+
+                    for a3m in statesdm[charge + 2]:
+                        # charge4 = charge + 2, a4 = a3m
                         t2X = t1 * Tba[r0, a3m, a2m].conj() * Tba[r1, a3m, a1p]
                         E3 = E[a1p] - E[a3m]
                         if abs(t2X) > t_cutoff3:
-                            tempX = -t2X * integralX(-1, -1, E1, E2, E3, T1, T2, mu1, mu2, D, b_and_R, abs(t2X.imag)>t_cutoff3)
+                            ImGamma = abs(t2X.imag) > t_cutoff3
+                            tempX = -t2X * integralX(-1, -1, E1, E2, E3, T1, T2, mu1, mu2, D, b_and_R, ImGamma)
                             kh.add_element_2nd_order(r1, tempX.real, indx0, indx1, a1p, charge + 1, a3m, charge + 2)
 
     def generate_col_nondiag_kern_1st_order_dn(self, a1, b1, charge):
-        r""" Calculates a column in :math:`W_{dn}^{(1)}`, the part of the full first order off-diagonal kernel
+        r"""Calculates a column in :math:`W_{dn}^{(1)}`, the part of the full first order off-diagonal kernel
         connecting diagonal :math:`|a2><a2|` and non-diagonal :math:`|a1><b1|` entries of the density matrix.
         Separates the real and imaginary parts into two matrices. Assumes that the wide band limit is valid.
 
@@ -679,8 +698,8 @@ class ApproachPyRTD(Approach):
         """
         # Variables naming follow Leijnse et al.PRB 78, 235424(2008).
 
-        (E, si, Tba, mulst, tlst, dlst) = (self.qd.Ea, self.si, self.leads.Tba,
-                                           self.leads.mulst, self.leads.tlst, self.leads.dlst)
+        E, Tba = self.qd.Ea, self.leads.Tba
+        mulst, tlst, dlst = self.leads.mulst, self.leads.tlst, self.leads.dlst
         PI = np.pi
         si, kh = self.si, self.kernel_handler
         nleads, statesdm, ncharge = si.nleads, si.statesdm, si.ncharge
@@ -693,9 +712,9 @@ class ApproachPyRTD(Approach):
                 E2 = E[a2] - E[b1]
                 for l in range(nleads):
                     t2 = Tba[l, a2, a1] * Tba[l, a2, b1].conj()
-                    f = fermi_func((E1 - mulst[l]) / tlst[l]) + fermi_func((E2 - mulst[l]) / tlst[l])
-                    phi0 = delta_phi((E1 - mulst[l]) / tlst[l], (E2 - mulst[l]) / tlst[l],
-                                     dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l])
+                    x1, x2 = (E1 - mulst[l]) / tlst[l], (E2 - mulst[l]) / tlst[l]
+                    f = fermi_func(x1) + fermi_func(x2)
+                    phi0 = delta_phi(x1, x2, dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l])
                     temp1 = PI * t2.real * f - t2.imag * phi0
                     temp2 = t2.real * phi0 + PI * t2.imag * f
                     kh.add_matrix_element(temp1, l, a2, a2, charge + 1, a1, b1, charge, 3)
@@ -708,9 +727,9 @@ class ApproachPyRTD(Approach):
                 E2 = E[a1] - E[a2]
                 for l in range(nleads):
                     t2 = Tba[l, b1, a2] * Tba[l, a1, a2].conj()
-                    f = fermi_func(-(E1 - mulst[l]) / tlst[l]) + fermi_func(-(E2 - mulst[l]) / tlst[l])
-                    phi0 = delta_phi((E1 - mulst[l]) / tlst[l], (E2 - mulst[l]) / tlst[l],
-                                     dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l], sign=-1)
+                    x1, x2 = (E1 - mulst[l]) / tlst[l], (E2 - mulst[l]) / tlst[l]
+                    f = fermi_func(-x1) + fermi_func(-x2)
+                    phi0 = delta_phi(x1, x2, dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l], sign=-1)
                     temp1 = PI * t2.real * f - t2.imag * phi0
                     temp2 = t2.real * phi0 + PI * t2.imag * f
                     kh.add_matrix_element(temp1, l, a2, a2, charge - 1, a1, b1, charge, 3)
@@ -724,9 +743,9 @@ class ApproachPyRTD(Approach):
                         E1 = E[c] - E[a2]
                         for l in range(nleads):
                             t2 = Tba[l, c, a1] * Tba[l, c, a2].conj()
-                            f = fermi_func((E1 - mulst[l]) / tlst[l])
-                            phi0 = phi((E1 - mulst[l]) / tlst[l], dlst[l, 0] / tlst[l],
-                                       dlst[l, 1] / tlst[l], sign=1)
+                            x1 = (E1 - mulst[l]) / tlst[l]
+                            f = fermi_func(x1)
+                            phi0 = phi(x1, dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l], sign=1)
                             temp1 = -PI * t2.real * f - t2.imag * phi0
                             temp2 = -PI * t2.imag * f + t2.real * phi0
                             kh.add_matrix_element(temp1, l, a2, a2, charge, a1, b1, charge, 3)
@@ -735,11 +754,11 @@ class ApproachPyRTD(Approach):
                         E1 = E[c] - E[a2]
                         for l in range(si.nleads):
                             t2 = Tba[l, c, a2] * Tba[l, c, b1].conj()
-                            f = fermi_func((E1 - mulst[l]) / tlst[l])
-                            phi0 = phi((E1 - mulst[l]) / tlst[l], dlst[l, 0] / tlst[l],
-                                       dlst[l, 1] / tlst[l], sign=1)
-                            temp1 = - PI * t2.real * f + t2.imag * phi0
-                            temp2 = - PI * t2.imag * f - t2.real * phi0
+                            x1 = (E1 - mulst[l]) / tlst[l]
+                            f = fermi_func(x1)
+                            phi0 = phi(x1, dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l], sign=1)
+                            temp1 = -PI * t2.real * f + t2.imag * phi0
+                            temp2 = -PI * t2.imag * f - t2.real * phi0
                             kh.add_matrix_element(temp1, l, a2, a2, charge, a1, b1, charge, 3)
                             kh.add_matrix_element(temp2, l, a2, a2, charge, a1, b1, charge, 4)
             if charge != 0:
@@ -749,27 +768,27 @@ class ApproachPyRTD(Approach):
                         E1 = E[a2] - E[c]
                         for l in range(nleads):
                             t2 = Tba[l, a2, c] * Tba[l, a1, c].conj()
-                            f = fermi_func(-(E1 - mulst[l]) / tlst[l])
-                            phi0 = phi((E1 - mulst[l]) / tlst[l], dlst[l, 0] / tlst[l],
-                                       dlst[l, 1] / tlst[l], sign=-1)
-                            temp1 = - PI * t2.real * f + t2.imag * phi0
-                            temp2 = - PI * t2.imag * f - t2.real * phi0
+                            x1 = (E1 - mulst[l]) / tlst[l]
+                            f = fermi_func(-x1)
+                            phi0 = phi(x1, dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l], sign=-1)
+                            temp1 = -PI * t2.real * f + t2.imag * phi0
+                            temp2 = -PI * t2.imag * f - t2.real * phi0
                             kh.add_matrix_element(temp1, l, a2, a2, charge, a1, b1, charge, 3)
                             kh.add_matrix_element(temp2, l, a2, a2, charge, a1, b1, charge, 4)
                     if a1 == a2:  # vertices on lower prop -> state on upper prop cannot change
                         E1 = E[a2] - E[c]
                         for l in range(nleads):
                             t2 = Tba[l, b1, c] * Tba[l, a2, c].conj()
-                            f = fermi_func(-(E1 - mulst[l]) / tlst[l])
-                            phi0 = phi((E1 - mulst[l]) / tlst[l], dlst[l, 0] / tlst[l],
-                                       dlst[l, 1] / tlst[l], sign=-1)
-                            temp1 = - PI * t2.real * f - t2.imag * phi0
-                            temp2 = - PI * t2.imag * f + t2.real * phi0
+                            x1 = (E1 - mulst[l]) / tlst[l]
+                            f = fermi_func(-x1)
+                            phi0 = phi(x1, dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l], sign=-1)
+                            temp1 = -PI * t2.real * f - t2.imag * phi0
+                            temp2 = -PI * t2.imag * f + t2.real * phi0
                             kh.add_matrix_element(temp1, l, a2, a2, charge, a1, b1, charge, 3)
                             kh.add_matrix_element(temp2, l, a2, a2, charge, a1, b1, charge, 4)
 
     def generate_col_nondiag_kern_1st_order_nd(self, a1, charge):
-        r""" Calculates a column in :math:`W_{nd}^{(1)}`, the part of the full first order off-diagonal kernel
+        r"""Calculates a column in :math:`W_{nd}^{(1)}`, the part of the full first order off-diagonal kernel
         connecting non-diagonal :math:`|a2><b2|` and diagonal :math:`|a1><a1|` entries of the density matrix.
         Separates the real and imaginary parts into two matrices. Assumes that the wide band limit is valid.
 
@@ -790,8 +809,8 @@ class ApproachPyRTD(Approach):
         """
         # Variables naming follow Leijnse et al.PRB 78, 235424(2008).
 
-        (E, si, Tba, mulst, tlst, dlst) = (self.qd.Ea, self.si, self.leads.Tba,
-                                           self.leads.mulst, self.leads.tlst, self.leads.dlst)
+        E, Tba = self.qd.Ea, self.leads.Tba
+        mulst, tlst, dlst = self.leads.mulst, self.leads.tlst, self.leads.dlst
 
         si, kh = self.si, self.kernel_handler
         nleads, statesdm, ncharge = si.nleads, si.statesdm, si.ncharge
@@ -807,9 +826,9 @@ class ApproachPyRTD(Approach):
                     E1 = E[b2] - E[a1]
                     for l in range(nleads):
                         t2 = Tba[l, a2, a1] * Tba[l, b2, a1].conj()
-                        f = fermi_func((E1 - mulst[l]) / tlst[l]) + fermi_func((E2 - mulst[l]) / tlst[l])
-                        phi0 = delta_phi((E1 - mulst[l]) / tlst[l], (E2 - mulst[l]) / tlst[l],
-                                         dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l])
+                        x1, x2 = (E1 - mulst[l]) / tlst[l], (E2 - mulst[l]) / tlst[l]
+                        f = fermi_func(x1) + fermi_func(x2)
+                        phi0 = delta_phi(x1, x2, dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l])
                         temp1 = PI * t2.real * f - t2.imag * phi0
                         temp2 = t2.real * phi0 + PI * t2.imag * f
                         kh.add_matrix_element(temp1, l, a2, b2, charge + 1, a1, a1, charge, 5)
@@ -824,9 +843,9 @@ class ApproachPyRTD(Approach):
                     E2 = E[a1] - E[b2]
                     for l in range(si.nleads):
                         t2 = Tba[l, a1, b2] * Tba[l, a1, a2].conj()
-                        f = fermi_func(-(E1 - mulst[l]) / tlst[l]) + fermi_func(-(E2 - mulst[l]) / tlst[l])
-                        phi0 = delta_phi((E1 - mulst[l]) / tlst[l], (E2 - mulst[l]) / tlst[l],
-                                         dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l], sign=-1)
+                        x1, x2 = (E1 - mulst[l]) / tlst[l], (E2 - mulst[l]) / tlst[l]
+                        f = fermi_func(-x1) + fermi_func(-x2)
+                        phi0 = delta_phi(x1, x2, dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l], sign=-1)
                         temp1 = PI * t2.real * f - t2.imag * phi0
                         temp2 = t2.real * phi0 + PI * t2.imag * f
                         kh.add_matrix_element(temp1, l, a2, b2, charge - 1, a1, a1, charge, 5)
@@ -843,20 +862,22 @@ class ApproachPyRTD(Approach):
                             E1 = E[c] - E[b2]
                             for l in range(nleads):
                                 t2 = Tba[l, c, a1] * Tba[l, c, a2].conj()
-                                f = fermi_func((E1 - mulst[l]) / tlst[l])
-                                phi0 = phi((E1 - mulst[l]) / tlst[l], dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l])
-                                temp1 = - PI * t2.real * f - t2.imag * phi0
-                                temp2 = - PI * t2.imag * f + t2.real * phi0
+                                x1 = (E1 - mulst[l]) / tlst[l]
+                                f = fermi_func(x1)
+                                phi0 = phi(x1, dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l])
+                                temp1 = -PI * t2.real * f - t2.imag * phi0
+                                temp2 = -PI * t2.imag * f + t2.real * phi0
                                 kh.add_matrix_element(temp1, l, a2, b2, charge, a1, a1, charge, 5)
                                 kh.add_matrix_element(temp2, l, a2, b2, charge, a1, a1, charge, 6)
                         if a1 == a2:
                             E1 = E[c] - E[a2]
                             for l in range(nleads):
                                 t2 = Tba[l, c, b2] * Tba[l, c, a1].conj()
-                                f = fermi_func((E1 - mulst[l]) / tlst[l])
-                                phi0 = phi((E1 - mulst[l]) / tlst[l], dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l])
-                                temp1 = - PI * t2.real * f + t2.imag * phi0
-                                temp2 = - PI * t2.imag * f - t2.real * phi0
+                                x1 = (E1 - mulst[l]) / tlst[l]
+                                f = fermi_func(x1)
+                                phi0 = phi(x1, dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l])
+                                temp1 = -PI * t2.real * f + t2.imag * phi0
+                                temp2 = -PI * t2.imag * f - t2.real * phi0
                                 kh.add_matrix_element(temp1, l, a2, b2, charge, a1, a1, charge, 5)
                                 kh.add_matrix_element(temp2, l, a2, b2, charge, a1, a1, charge, 6)
                 if charge != 0:
@@ -866,26 +887,29 @@ class ApproachPyRTD(Approach):
                             E1 = E[b2] - E[c]
                             for l in range(nleads):
                                 t2 = Tba[l, a2, c] * Tba[l, a1, c].conj()
-                                f = fermi_func(-(E1 - mulst[l]) / tlst[l])
-                                phi0 = phi((E1 - mulst[l])/tlst[l], dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l], sign=-1)
-                                temp1 = - PI * t2.real * f + t2.imag * phi0
-                                temp2 = - PI * t2.imag * f - t2.real * phi0
+                                x1 = (E1 - mulst[l]) / tlst[l]
+                                f = fermi_func(-x1)
+                                phi0 = phi(x1, dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l], sign=-1)
+                                temp1 = -PI * t2.real * f + t2.imag * phi0
+                                temp2 = -PI * t2.imag * f - t2.real * phi0
                                 kh.add_matrix_element(temp1, l, a2, b2, charge, a1, a1, charge, 5)
                                 kh.add_matrix_element(temp2, l, a2, b2, charge, a1, a1, charge, 6)
                         if a1 == a2:
                             E1 = E[a2] - E[c]
                             for l in range(nleads):
                                 t2 = Tba[l, a1, c] * Tba[l, b2, c].conj()
-                                f = fermi_func(-(E1 - mulst[l]) / tlst[l])
-                                phi0 = phi((E1 - mulst[l])/tlst[l], dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l], sign=-1)
-                                temp1 = - PI * t2.real * f - t2.imag * phi0
-                                temp2 = - PI * t2.imag * f + t2.real * phi0
+                                x1 = (E1 - mulst[l]) / tlst[l]
+                                f = fermi_func(-x1)
+                                phi0 = phi(x1, dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l], sign=-1)
+                                temp1 = -PI * t2.real * f - t2.imag * phi0
+                                temp2 = -PI * t2.imag * f + t2.real * phi0
                                 kh.add_matrix_element(temp1, l, a2, b2, charge, a1, a1, charge, 5)
                                 kh.add_matrix_element(temp2, l, a2, b2, charge, a1, a1, charge, 6)
 
     def generate_row_inverse_Liouvillian(self, a1, b1, charge):
-        """ Calculates a row of :math:`1/(L_{nn})` (in practice only the diagonal is needed) where :math:`L_{nn}` is the part
-        of the Liouvillian connecting non-diagonal states :math:`|i><j|` with non-diagonal states :math:`|k><l|`.
+        """Calculates a row of :math:`1/(L_{nn})` (in practice only the diagonal is needed) where :math:`L_{nn}` is
+        the part of the Liouvillian connecting non-diagonal states :math:`|i><j|` with non-diagonal states
+        :math:`|k><l|`.
 
         Parameters
         ----------
@@ -912,7 +936,7 @@ class ApproachPyRTD(Approach):
         elif -minE < E1 <= 0:
             E1 = -minE
 
-        self.kernel_handler.add_element_Lnn(a1, b1, charge, 1.0/E1)
+        self.kernel_handler.add_element_Lnn(a1, b1, charge, 1.0 / E1)
 
     def set_Ozaki_params(self):
         """
@@ -934,5 +958,4 @@ class ApproachPyRTD(Approach):
             self.BW_Ozaki_expansion = BW_T
 
     def generate_vec(self, phi0):
-        """"""
         raise NotImplementedError('Matrix free methods are not supported by the RTD approach.')

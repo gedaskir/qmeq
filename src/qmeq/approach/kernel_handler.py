@@ -1,8 +1,9 @@
 """Module containing python functions, which generate second order RTD kernels."""
 
 
-class KernelHandler(object):
+class KernelHandler:
     """Class responsible for inserting matrix elements into the various matrices used."""
+
     def __init__(self, si):
         self.si = si
         self.ndm0 = si.ndm0
@@ -18,7 +19,7 @@ class KernelHandler(object):
         self.phi0 = phi0
 
     def is_included(self, b, bp, bcharge):
-        """ Checks if the density matrix entry :math:`|b><bp|` is included in the calculations.
+        """Checks if the density matrix entry :math:`|b><bp|` is included in the calculations.
 
         Parameters
         ----------
@@ -35,13 +36,10 @@ class KernelHandler(object):
             true if it's included
         """
         bbp = self.si.get_ind_dm0(b, bp, bcharge)
-        if bbp == -1:
-            return False
-
-        return True
+        return bbp != -1
 
     def is_unique(self, b, bp, bcharge):
-        """ Check if the entry :math:`|b><bp|` is unique.
+        """Check if the entry :math:`|b><bp|` is unique.
 
         Parameters
         ----------
@@ -63,14 +61,14 @@ class KernelHandler(object):
     def set_energy(self, energy, b, bp, bcharge):
         bbp = self.si.get_ind_dm0(b, bp, bcharge)
         bbpi = self.ndm0 + bbp - self.npauli
-        bbpi_bool = True if bbpi >= self.ndm0 else False
+        bbpi_bool = bbpi >= self.ndm0
 
         if bbpi_bool:
             self.kern[bbp, bbpi] = self.kern[bbp, bbpi] + energy
             self.kern[bbpi, bbp] = self.kern[bbpi, bbp] - energy
 
     def set_matrix_element(self, fct, b, bp, bcharge, a, ap, acharge):
-        """ Adds a complex value to the matrix element connecting :math:`|a><ap|` and :math:`|b><bp|` in the kernel.
+        """Adds a complex value to the matrix element connecting :math:`|a><ap|` and :math:`|b><bp|` in the kernel.
 
         Parameters
         ----------
@@ -93,7 +91,7 @@ class KernelHandler(object):
         """
         bbp = self.si.get_ind_dm0(b, bp, bcharge)
         bbpi = self.ndm0 + bbp - self.npauli
-        bbpi_bool = True if bbpi >= self.ndm0 else False
+        bbpi_bool = bbpi >= self.ndm0
 
         aap = self.si.get_ind_dm0(a, ap, acharge)
         aapi = self.ndm0 + aap - self.npauli
@@ -104,14 +102,14 @@ class KernelHandler(object):
 
         self.kern[bbp, aap] += fct_imag
         if aapi >= self.ndm0:
-            self.kern[bbp, aapi] += fct_real*aap_sgn
+            self.kern[bbp, aapi] += fct_real * aap_sgn
             if bbpi_bool:
-                self.kern[bbpi, aapi] += fct_imag*aap_sgn
+                self.kern[bbpi, aapi] += fct_imag * aap_sgn
         if bbpi_bool:
             self.kern[bbpi, aap] += -fct_real
 
     def set_matrix_element_pauli(self, fctm, fctp, bb, aa):
-        """ Adds a real value (fctp) to the the matrix element connecting the states
+        """Adds a real value (fctp) to the the matrix element connecting the states
         bb and aa in the Pauli kernel. In addition, adds another another real value (fctm)
         to the diagonal kern[bb, bb].
 
@@ -132,7 +130,7 @@ class KernelHandler(object):
         self.kern[bb, aa] += fctp
 
     def get_phi0_element(self, b, bp, bcharge):
-        r""" Gets the entry of the density matrix given by :math:`|b><bp|`.
+        r"""Gets the entry of the density matrix given by :math:`|b><bp|`.
 
         Parameters
         ----------
@@ -153,7 +151,7 @@ class KernelHandler(object):
             return 0.0
 
         bbpi = self.ndm0 + bbp - self.npauli
-        bbpi_bool = True if bbpi >= self.ndm0 else False
+        bbpi_bool = bbpi >= self.ndm0
 
         phi0_real = self.phi0[bbp]
         phi0_imag = 0
@@ -161,11 +159,12 @@ class KernelHandler(object):
             bbp_conj = self.si.get_ind_dm0(b, bp, bcharge, maptype=3)
             phi0_imag = self.phi0[bbpi] if bbp_conj else -self.phi0[bbpi]
 
-        return phi0_real + 1j*phi0_imag
+        return phi0_real + 1j * phi0_imag
+
 
 class KernelHandlerMatrixFree(KernelHandler):
     """Class used for inserting matrix elements into vectors when using the matrix free
-        solution method."""
+    solution method."""
 
     def __init__(self, si):
         KernelHandler.__init__(self, si)
@@ -182,13 +181,13 @@ class KernelHandlerMatrixFree(KernelHandler):
         bbpi = self.ndm0 + bbp - self.npauli
 
         phi0bbp = self.get_phi0_element(b, bp, bcharge)
-        dphi0_dt_bbp = -1j*energy*phi0bbp
+        dphi0_dt_bbp = -1j * energy * phi0bbp
 
         self.dphi0_dt[bbp] += dphi0_dt_bbp.real
         self.dphi0_dt[bbpi] -= dphi0_dt_bbp.imag
 
     def set_matrix_element(self, fct, b, bp, bcharge, a, ap, acharge):
-        r""" Adds a contribution to :math:`d\phi_o /dt` that stems from the matrix element
+        r"""Adds a contribution to :math:`d\phi_o /dt` that stems from the matrix element
         connecting :math:`|b><bp|` and :math:`|a><ap|` in the full off-diagonal in the kernel.
 
         Parameters
@@ -212,18 +211,17 @@ class KernelHandlerMatrixFree(KernelHandler):
         """
         bbp = self.si.get_ind_dm0(b, bp, bcharge)
         bbpi = self.ndm0 + bbp - self.npauli
-        bbpi_bool = True if bbpi >= self.ndm0 else False
-        aap = self.si.get_ind_dm0(a, ap, acharge)
+        bbpi_bool = bbpi >= self.ndm0
 
         phi0aap = self.get_phi0_element(a, ap, acharge)
-        dphi0_dt_bbp = -1j*fct*phi0aap
+        dphi0_dt_bbp = -1j * fct * phi0aap
 
         self.dphi0_dt[bbp] += dphi0_dt_bbp.real
         if bbpi_bool:
             self.dphi0_dt[bbpi] -= dphi0_dt_bbp.imag
 
     def set_matrix_element_pauli(self, fctm, fctp, bb, aa):
-        r""" Adds a contribution to :math:`d\phi_o /dt` that stems from the matrix element
+        r"""Adds a contribution to :math:`d\phi_o /dt` that stems from the matrix element
         connecting :math:`|b><b|` and :math:`|a><a|` in the Pauli kernel.
 
         Parameters
@@ -239,7 +237,7 @@ class KernelHandlerMatrixFree(KernelHandler):
         self.dphi0_dt : ndarray
             (modifies) time derivative of the density matrix
         """
-        self.dphi0_dt[bb] += fctm*self.phi0[bb] + fctp*self.phi0[aa]
+        self.dphi0_dt[bb] += fctm * self.phi0[bb] + fctp * self.phi0[aa]
 
     def get_phi0_norm(self):
         ncharge, statesdm = self.si.ncharge, self.si.statesdm
@@ -251,6 +249,7 @@ class KernelHandlerMatrixFree(KernelHandler):
                 norm += self.phi0[bb]
 
         return norm
+
 
 class KernelHandlerRTD(KernelHandler):
     """Class used for inserting matrix elements into the matrices used in the RTD approach."""
@@ -289,7 +288,6 @@ class KernelHandlerRTD(KernelHandler):
         self.mats[mi] : ndarray
             (Modifies) the matrix selected by mi
         """
-
 
         indx1 = self.si.get_ind_dm0(b, bp, bcharge)
         indx2 = self.si.get_ind_dm0(a, ap, acharge)
@@ -372,7 +370,6 @@ class KernelHandlerRTD(KernelHandler):
         self.Wdd[r, indx4, indx1] += fct
         # Flipping left-most and right-most vertices p0 = -p0 and p3 = -p3
         self.Wdd[r, indx3, indx1] += -fct
-
 
     def add_element_Lnn(self, a1, b1, charge, fct):
         """

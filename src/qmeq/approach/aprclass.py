@@ -12,7 +12,7 @@ from .kernel_handler import KernelHandler
 from .kernel_handler import KernelHandlerMatrixFree
 
 
-class Approach(object):
+class Approach:
     """
     Sample class used to define different approaches.
 
@@ -58,11 +58,12 @@ class Approach(object):
     dtype = doublenp
     indexing_class_name = 'StateIndexingDM'
 
-    #region Properties
+    # region Properties
 
     @property
     def solmethod(self):
         return self.funcp.solmethod
+
     @solmethod.setter
     def solmethod(self, value):
         self.funcp.solmethod = value
@@ -71,6 +72,7 @@ class Approach(object):
     @property
     def mfreeq(self):
         return self.funcp.mfreeq
+
     @mfreeq.setter
     def mfreeq(self, value):
         self.funcp.mfreeq = value
@@ -78,6 +80,7 @@ class Approach(object):
     @property
     def symq(self):
         return self.funcp.symq
+
     @symq.setter
     def symq(self, value):
         if value == self.funcp.symq:
@@ -88,6 +91,7 @@ class Approach(object):
     @property
     def norm_row(self):
         return self.funcp.norm_row
+
     @norm_row.setter
     def norm_row(self, value):
         self.funcp.norm_row = value
@@ -95,11 +99,12 @@ class Approach(object):
     @property
     def itype(self):
         return self.funcp.itype
+
     @itype.setter
     def itype(self, value):
         self.funcp.itype = value
 
-    #endregion Properties
+    # endregion Properties
 
     def __init__(self, builder):
         """
@@ -132,7 +137,7 @@ class Approach(object):
         self.tLba = None
         self.kernel_handler = None
 
-    #region Preparation
+    # region Preparation
 
     def get_kern_size(self):
         return self.si.ndm0r
@@ -173,7 +178,7 @@ class Approach(object):
             self.dphi0_dt = np.zeros(kern_size, dtype=self.dtype)
             self.kernel_handler.set_dphi0_dt(self.dphi0_dt)
         else:
-            kern_size_rows = kern_size if self.funcp.symq else kern_size+1
+            kern_size_rows = kern_size if self.funcp.symq else kern_size + 1
 
             self.kern = np.zeros((kern_size_rows, kern_size), dtype=self.dtype, order='F')
 
@@ -205,14 +210,14 @@ class Approach(object):
         if solmethod is None:
             solmethod = 'solve' if symq else 'lsqr'
         if not symq and solmethod != 'lsqr' and solmethod != 'lsmr':
-            print("WARNING: Using solmethod=lsqr, because the kernel is not symmetric, symq=False.")
+            print('WARNING: Using solmethod=lsqr, because the kernel is not symmetric, symq=False.')
             solmethod = 'lsqr'
 
         self.funcp.solmethod = solmethod
 
-    #endregion Preparation
+    # endregion Preparation
 
-    #region Generation
+    # region Generation
 
     def generate_norm_vec(self):
         """
@@ -250,7 +255,7 @@ class Approach(object):
             for b, bp in itertools.combinations_with_replacement(statesdm[bcharge], 2):
                 if not (kh.is_included(b, bp, bcharge) and kh.is_unique(b, bp, bcharge)):
                     continue
-                kh.set_energy(E[b]-E[bp], b, bp, bcharge)
+                kh.set_energy(E[b] - E[bp], b, bp, bcharge)
                 self.generate_coupling_terms(b, bp, bcharge)
 
     def generate_coupling_terms(self, b, bp, bcharge):
@@ -287,13 +292,13 @@ class Approach(object):
         # Here dphi0_dt and norm will be implicitly calculated by using KernelHandlerMatrixFree
         self.generate_kern()
 
-        self.dphi0_dt[norm_row] = norm-1
+        self.dphi0_dt[norm_row] = norm - 1
 
         return self.dphi0_dt
 
-    #endregion Generation
+    # endregion Generation
 
-    #region Solution
+    # region Solution
 
     def solve_kern(self):
         """Finds the stationary state using least squares or using LU decomposition."""
@@ -323,7 +328,8 @@ class Approach(object):
 
             self.phi0[:] = self.sol0[0]
             self.success = True
-        except Exception as exept:
+        # Report any failure of the solver, and continue with phi0 = 0
+        except Exception as exept:  # noqa: BLE001
             self.funcp.print_error(exept)
             self.phi0.fill(0.0)
             self.success = False
@@ -338,16 +344,20 @@ class Approach(object):
         phi0_init = self.funcp.phi0_init
 
         if phi0_init is None:
-            self.funcp.print_warning(0, "WARNING: For mfreeq=True no phi0_init is specified. " +
-                                     "Using phi0_init[0]=1.0 as a default. " +
-                                     "This warning will not be shown again.")
+            self.funcp.print_warning(
+                0,
+                'WARNING: For mfreeq=True no phi0_init is specified. '
+                'Using phi0_init[0]=1.0 as a default. '
+                'This warning will not be shown again.',
+            )
             phi0_init = self.set_phi0_init()
 
         try:
             self.sol0 = optimize.root(self.generate_vec, phi0_init, method=solmethod)
             self.phi0[:] = self.sol0.x
             self.success = self.sol0.success
-        except Exception as exept:
+        # Report any failure of the solver, and continue with phi0 = 0
+        except Exception as exept:  # noqa: BLE001
             self.funcp.print_error(exept)
             self.phi0.fill(0.0)
             self.success = False
@@ -392,10 +402,10 @@ class Approach(object):
             if currentq:
                 self.generate_current()
 
-    #endregion Solution
+    # endregion Solution
+
 
 class ApproachElPh(Approach):
-
     def __init__(self, builder):
         Approach.__init__(self, builder)
         self.baths = builder.baths
@@ -411,7 +421,7 @@ class ApproachElPh(Approach):
         self.baths.rotate(self.qd.vecslst)
 
 
-class Iterations2vN(object):
+class Iterations2vN:
     """
     Class for storing some properties of the system after 2vN iteration.
     """
@@ -508,7 +518,7 @@ class ApproachBase2vN(Approach):
         self.niter = -1
         self.iters = []
 
-    #region Preparation
+    # region Preparation
 
     def get_kern_size(self):
         return self.si.ndm0
@@ -538,9 +548,9 @@ class ApproachBase2vN(Approach):
         self.phi1_phi0.fill(0.0)
         self.e_phi1_phi0.fill(0.0)
 
-    #endregion Preparation
+    # endregion Preparation
 
-    #region Generation
+    # region Generation
 
     def iterate(self):
         pass
@@ -554,7 +564,7 @@ class ApproachBase2vN(Approach):
     def generate_current(self):
         pass
 
-    #endregion Generation
+    # endregion Generation
 
     def iteration(self):
         """Makes one iteration for solution of the 2vN integral equation."""
@@ -571,9 +581,7 @@ class ApproachBase2vN(Approach):
 
         self.iters.append(Iterations2vN(self))
 
-    def solve(self,
-              qdq=True, rotateq=True, masterq=True, restartq=True,
-              niter=None, func_iter=None, *args, **kwargs):
+    def solve(self, qdq=True, rotateq=True, masterq=True, restartq=True, niter=None, func_iter=None, *args, **kwargs):
         """
         Solves the 2vN approach integral equations iteratively.
 

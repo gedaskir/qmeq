@@ -62,4 +62,37 @@ lint = [
     # actionlint runs shellcheck on the shell scripts in the workflows
     "shellcheck-py==0.12.0.1",
     "zizmor==1.33.1",
+    # Within required-version in [tool.ruff]
+    "ruff==0.17.8",
 ]
+
+[tool.ruff]
+# ruff 0.16 grew its default rule set, so pin the minor version. The exact
+# version for CI is in the dependency group lint
+required-version = ">=0.17,<0.18"
+line-length = 120
+# The Sphinx configuration stays close to the template that Sphinx generates
+extend-exclude = ["docs/source/conf.py"]
+
+[tool.ruff.format]
+# Most strings in QmeQ use single quotes
+quote-style = "single"
+
+[tool.ruff.lint]
+extend-select = ["E501"]
+ignore = [
+    "C408",     # dict(key=value) reads well for the attribute maps
+    "I001",     # imports are one name per line, in an order grouped by hand
+    "PLR2044",  # a lone # separates the steps inside functions
+]
+
+[tool.ruff.lint.per-file-ignores]
+# The packages re-export the classes and functions of their modules
+"__init__.py" = ["F401"]
+# The {} defaults of the Builder API are copied, never modified
+"src/qmeq/builder/builder_base.py" = ["B006"]
+"src/qmeq/builder/builder_elph.py" = ["B006"]
+# The module name RTD (real time diagrammatics) is part of the API
+"src/qmeq/approach/base/RTD.py" = ["N999"]
+# The reference data in the tests keeps its rows on one line each
+"src/qmeq/tests/*" = ["E501"]

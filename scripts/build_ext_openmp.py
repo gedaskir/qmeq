@@ -39,15 +39,13 @@ def openmp_flag_candidates(compiler):
     candidates = [(['-fopenmp'], ['-fopenmp'])]
     if sys.platform == 'darwin':
         prefix = os.environ.get('QMEQ_LIBOMP_PREFIX')
-        prefixes = ([prefix] if prefix else
-                    ['/opt/homebrew/opt/libomp', '/usr/local/opt/libomp'])
+        prefixes = [prefix] if prefix else ['/opt/homebrew/opt/libomp', '/usr/local/opt/libomp']
         for prefix in prefixes:
             if os.path.isfile(os.path.join(prefix, 'include', 'omp.h')):
                 lib = os.path.join(prefix, 'lib')
-                candidates.append(
-                    (['-Xpreprocessor', '-fopenmp',
-                      '-I' + os.path.join(prefix, 'include')],
-                     ['-L' + lib, '-lomp', '-Wl,-rpath,' + lib]))
+                compile_args = ['-Xpreprocessor', '-fopenmp', '-I' + os.path.join(prefix, 'include')]
+                link_args = ['-L' + lib, '-lomp', '-Wl,-rpath,' + lib]
+                candidates.append((compile_args, link_args))
     return candidates
 
 
@@ -69,12 +67,10 @@ def openmp_works(compiler, compile_args, link_args):
         with open(source, 'w') as f:
             f.write(OPENMP_TEST_PROGRAM)
         try:
-            objects = compiler.compile([source], output_dir=tmp_dir,
-                                       extra_postargs=compile_args)
-            compiler.link_executable(objects, 'openmp_test',
-                                     output_dir=tmp_dir,
-                                     extra_preargs=pre_args,
-                                     extra_postargs=link_args)
+            objects = compiler.compile([source], output_dir=tmp_dir, extra_postargs=compile_args)
+            compiler.link_executable(
+                objects, 'openmp_test', output_dir=tmp_dir, extra_preargs=pre_args, extra_postargs=link_args
+            )
         except (CompileError, LinkError):
             return False
     return True
@@ -85,8 +81,7 @@ class BuildExtOpenMP(build_ext):
 
     def build_extensions(self):
         for compile_args, link_args in openmp_flag_candidates(self.compiler):
-            print('Checking OpenMP with compiler flags {} and linker flags {}'
-                  .format(compile_args, link_args), flush=True)
+            print(f'Checking OpenMP with compiler flags {compile_args} and linker flags {link_args}', flush=True)
             if openmp_works(self.compiler, compile_args, link_args):
                 break
         else:

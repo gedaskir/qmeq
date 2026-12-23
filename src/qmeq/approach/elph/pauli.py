@@ -15,7 +15,6 @@ from ..base.pauli import ApproachPauli as ApproachPauliBase
 # Pauli master equation
 # ---------------------------------------------------------------------------------------------------------
 class ApproachPauli(ApproachElPh):
-
     kerntype = 'pyPauli'
 
     def get_kern_size(self):
@@ -34,11 +33,10 @@ class ApproachPauli(ApproachElPh):
         ApproachPauliBase.generate_fct(self)
 
         E, Vbbp = self.qd.Ea, self.baths.Vbbp
-        si, kh = self.si_elph, self.kernel_handler
+        si = self.si_elph
         ncharge, nbaths, statesdm = si.ncharge, si.nbaths, si.statesdm
 
-        func_pauli = FuncPauliElPh(self.baths.tlst_ph, self.baths.dlst_ph,
-                                   self.baths.bath_func, self.funcp.eps_elph)
+        func_pauli = FuncPauliElPh(self.baths.tlst_ph, self.baths.dlst_ph, self.baths.bath_func, self.funcp.eps_elph)
 
         paulifct = self.paulifct_elph
         for charge in range(ncharge):
@@ -48,12 +46,13 @@ class ApproachPauli(ApproachElPh):
                 if not bbp_bool:
                     continue
                 bbp = si.get_ind_dm0(b, bp, charge)
-                Ebbp = E[b]-E[bp]
+                Ebbp = E[b] - E[bp]
                 for l in range(nbaths):
-                    xbbp = 0.5*(Vbbp[l, b, bp]*Vbbp[l, b, bp].conjugate() +
-                                Vbbp[l, bp, b].conjugate()*Vbbp[l, bp, b]).real
+                    gamma1 = Vbbp[l, b, bp] * Vbbp[l, b, bp].conjugate()
+                    gamma2 = Vbbp[l, bp, b].conjugate() * Vbbp[l, bp, b]
+                    xbbp = 0.5 * (gamma1 + gamma2).real
                     func_pauli.eval(Ebbp, l)
-                    paulifct[l, bbp] = xbbp*func_pauli.val
+                    paulifct[l, bbp] = xbbp * func_pauli.val
 
     def generate_kern(self):
         ApproachPauliBase.generate_kern(self)

@@ -2,8 +2,12 @@
 
 import numpy as np
 
-boolnp = np.uint8          # np.bool
-intnp = np.intp           # matches int_t (np.intp_t) in c_mytypes.pxd
-longnp = np.int64          # np.long
-doublenp = np.float64      # np.double
+# np.bool
+boolnp = np.uint8
+# matches int_t (np.intp_t) in c_mytypes.pxd
+intnp = np.intp
+# np.long
+longnp = np.int64
+# np.double
+doublenp = np.float64
 complexnp = np.complex128

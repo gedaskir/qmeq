@@ -51,23 +51,23 @@ def construct_ham_coulomb(qd, coulomb, statelst, ham_=None):
             if state[k] == 1 and state[l] == 1 and k != l:
                 # Calculate fermion sign due to two removed electrons in a given state
                 # Note that if k is larger than l additional sign appears for flipping k with l
-                fsign = np.power(-1, sum(state[0:k])+sum(state[0:l])) * (-1 if k > l else +1)
+                fsign = np.power(-1, sum(state[0:k]) + sum(state[0:l])) * (-1 if k > l else +1)
                 statep = list(state)
                 statep[k] = 0
                 statep[l] = 0
                 if statep[m] == 0 and statep[n] == 0 and m != n:
                     # Calculate fermion sign due to two added electrons in a given state
                     # Note that if n is smaller than m additional sign appears for flipping m with n
-                    fsign = fsign*np.power(-1, sum(statep[0:n])+sum(statep[0:m])) * (+1 if n > m else -1)
+                    fsign = fsign * np.power(-1, sum(statep[0:n]) + sum(statep[0:m])) * (+1 if n > m else -1)
                     statep[m] = 1
                     statep[n] = 1
                     state_index = si.get_ind(statep)
                     if state_index is None:
                         continue
                     ind = statelst.index(state_index)
-                    ham_coulomb[ind, j1] += U*fsign
+                    ham_coulomb[ind, j1] += U * fsign
                     if herm_c and (m != l or n != k) and not (m_less_n and l > k):
-                        ham_coulomb[j1, ind] += U.conjugate()*fsign
+                        ham_coulomb[j1, ind] += U.conjugate() * fsign
     return ham_coulomb
 
 
@@ -113,7 +113,7 @@ def construct_ham_hopping(qd, hsingle, statelst, ham_=None):
             elif state[j2] == 1 and state[j3] == 0:
                 # Calculate fermion sign for added/removed electrons in a given state
                 # Note that if j3 is larger than j2 additional sign appears for flipping j3 with j2
-                fsign = np.power(-1, sum(state[0:j2])+sum(state[0:j3])) * (+1 if j2 > j3 else -1)
+                fsign = np.power(-1, sum(state[0:j2]) + sum(state[0:j3])) * (+1 if j2 > j3 else -1)
                 statep = list(state)
                 statep[j2] = 0
                 statep[j3] = 1
@@ -121,9 +121,9 @@ def construct_ham_hopping(qd, hsingle, statelst, ham_=None):
                 if state_index is None:
                     continue
                 ind = statelst.index(state_index)
-                ham_hopping[ind, j1] += hop*fsign
+                ham_hopping[ind, j1] += hop * fsign
                 if herm_hs:
-                    ham_hopping[j1, ind] += hop.conjugate()*fsign
+                    ham_hopping[j1, ind] += hop.conjugate() * fsign
     return ham_hopping
 
 
@@ -237,27 +237,27 @@ def operator_sm(charge, sz, si):
     """
     # The minimum possible value of sz for given number of
     # single particle states nsingle and number of particle charge
-    szmin = -min(charge, si.nsingle-charge)
+    szmin = -min(charge, si.nsingle - charge)
     # Acting with S^{-} on the states with smallest possible sz gives 0
-    if sz-2 < szmin:
+    if sz - 2 < szmin:
         return 0
     states = si.get_lst(charge, sz)
-    statesm = si.get_lst(charge, sz-2)
+    statesm = si.get_lst(charge, sz - 2)
     sm = np.zeros((len(statesm), len(states)), dtype=int)
     # States up to index dind have spin up
     # and the states from dind to nsingle have spin down
-    dind = int(si.nsingle/2)
+    dind = int(si.nsingle / 2)
     for j1 in range(len(states)):
         state = si.get_state(states[j1])
-        for j2 in range(int(si.nsingle/2)):
-            if state[j2] == 1 and state[dind+j2] == 0:
-                fsign = np.power(-1, sum(state[0:j2])+sum(state[0:dind+j2])+1)
+        for j2 in range(int(si.nsingle / 2)):
+            if state[j2] == 1 and state[dind + j2] == 0:
+                fsign = np.power(-1, sum(state[0:j2]) + sum(state[0 : dind + j2]) + 1)
                 state2 = list(state)
                 # Flip the spin in single particle state from up to down
                 state2[j2] = 0
-                state2[dind+j2] = 1
+                state2[dind + j2] = 1
                 ind = statesm.index(si.get_ind(state2))
-                sm[ind, j1] = 2*fsign
+                sm[ind, j1] = 2 * fsign
     return sm
 
 
@@ -282,27 +282,27 @@ def operator_sp(charge, sz, si):
     """
     # The maximum possible value of sz for given number of
     # single particle states nsingle and number of particle charge
-    szmax = min(charge, si.nsingle-charge)
+    szmax = min(charge, si.nsingle - charge)
     # Acting with S^{+} on the states with largest possible sz gives 0
-    if sz+2 > szmax:
+    if sz + 2 > szmax:
         return 0
     states = si.get_lst(charge, sz)
-    statesp = si.get_lst(charge, sz+2)
+    statesp = si.get_lst(charge, sz + 2)
     sp = np.zeros((len(statesp), len(states)), dtype=int)
     # States up to index dind have spin up
     # and the states from dind to nsingle have spin down
-    dind = int(si.nsingle/2)
+    dind = int(si.nsingle / 2)
     for j1 in range(len(states)):
         state = si.get_state(states[j1])
-        for j2 in range(int(si.nsingle/2)):
-            if state[j2] == 0 and state[dind+j2] == 1:
-                fsign = np.power(-1, sum(state[0:j2])+sum(state[0:dind+j2]))
+        for j2 in range(int(si.nsingle / 2)):
+            if state[j2] == 0 and state[dind + j2] == 1:
+                fsign = np.power(-1, sum(state[0:j2]) + sum(state[0 : dind + j2]))
                 state2 = list(state)
                 # Flip the spin in single particle state from down to up
                 state2[j2] = 1
-                state2[dind+j2] = 0
+                state2[dind + j2] = 0
                 ind = statesp.index(si.get_ind(state2))
-                sp[ind, j1] = 2*fsign
+                sp[ind, j1] = 2 * fsign
     return sp
 
 
@@ -326,12 +326,12 @@ def operator_ssquare(charge, sz, si):
         Matrix (numpy array) describing the specific :math:`S^{+}` operator.
         The operator is expressed in the Fock basis.
     """
-    szmin = -min(charge, si.nsingle-charge)
-    szmax = min(charge, si.nsingle-charge)
-    sp_sm = np.dot(operator_sp(charge, sz-2, si), operator_sm(charge, sz, si)) if sz-2 >= szmin else 0
-    sm_sp = np.dot(operator_sm(charge, sz+2, si), operator_sp(charge, sz, si)) if sz+2 <= szmax else 0
-    sz_square = np.eye(len(si.get_lst(charge, sz)), dtype=int)*sz**2
-    ssquare = (sp_sm+sm_sp)//2+sz_square
+    szmin = -min(charge, si.nsingle - charge)
+    szmax = min(charge, si.nsingle - charge)
+    sp_sm = np.dot(operator_sp(charge, sz - 2, si), operator_sm(charge, sz, si)) if sz - 2 >= szmin else 0
+    sm_sp = np.dot(operator_sm(charge, sz + 2, si), operator_sp(charge, sz, si)) if sz + 2 <= szmax else 0
+    sz_square = np.eye(len(si.get_lst(charge, sz)), dtype=int) * sz**2
+    ssquare = (sp_sm + sm_sp) // 2 + sz_square
     return ssquare
 
 
@@ -359,18 +359,18 @@ def ssquare_eigenstates(charge, sz, si, prnt=False):
         ssq_eigvec[ssqind] gives the eigenstate matrix for :math:`S^{2}` =ssq.
     """
     if charge % 2 != sz % 2:
-        print("WARNING: charge and sz need to have the same parity. Return 0.")
+        print('WARNING: charge and sz need to have the same parity. Return 0.')
         return 0
     ssq_eigvec = [0 for _ in ssqrange(charge, sz, si.nsingle)]
     ssquare = operator_ssquare(charge, sz, si)
     eigval, eigvec = np.linalg.eigh(ssquare)
-    eigval = np.rint(-1 + np.sqrt(1+eigval))
+    eigval = np.rint(-1 + np.sqrt(1 + eigval))
     for ssq in ssqrange(charge, sz, si.nsingle):
         v = np.nonzero(eigval == ssq)
         ssqind = ssq_to_ind(ssq, sz)
-        ssq_eigvec[ssqind] = eigvec[:][:, v[0][0]:v[0][-1]+1]
+        ssq_eigvec[ssqind] = eigvec[:][:, v[0][0] : v[0][-1] + 1]
         if prnt:
-            print('-'*30)
+            print('-' * 30)
             print('charge =', charge, ', sz =', sz, ', ssq =', ssq)
             print(ssq_eigvec[ssqind])
     return ssq_eigvec
@@ -400,9 +400,9 @@ def ssquare_all_szlow(si, prnt=False):
     if prnt:
         for charge in range(si.ncharge):
             for ssq in ssqrange(charge, -(charge % 2), si.nsingle):
-                print('-'*30)
+                print('-' * 30)
                 print('charge =', charge, ', sz =', -(charge % 2), ', ssq =', ssq)
-                print(ssq_eigvec_all_szlow[charge][ssq//2])
+                print(ssq_eigvec_all_szlow[charge][ssq // 2])
     return ssq_eigvec_all_szlow
 
 
@@ -446,12 +446,13 @@ def construct_manybody_eigenstates_ssq(qd, charge, sz, ssq, hsingle, coulomb, ha
     if ham_ is not None:
         ham = ham_
     else:
-        ham = (construct_ham_coulomb(qd, coulomb, statelst)
-               + construct_ham_hopping(qd, hsingle, statelst))
+        ham_coulomb = construct_ham_coulomb(qd, coulomb, statelst)
+        ham_hopping = construct_ham_hopping(qd, hsingle, statelst)
+        ham = ham_coulomb + ham_hopping
     ssq_eigvec = ssquare_eigenstates(charge, sz, si)
     ssqind = ssq_to_ind(ssq, sz)
     # Write the Hamiltonian in the S^{2} basis for given value of S^{2}=ssq
-    hamp = np.dot(ssq_eigvec[ssqind].T, np.dot(ham,  ssq_eigvec[ssqind]))
+    hamp = np.dot(ssq_eigvec[ssqind].T, np.dot(ham, ssq_eigvec[ssqind]))
     eigvalp, eigvecp = np.linalg.eigh(hamp)
     eigvecssq = np.dot(ssq_eigvec[ssqind], eigvecp)
     return eigvalp, eigvecssq
@@ -500,8 +501,9 @@ def construct_manybody_eigenstates_ssq_all(qd, charge, hsingle, coulomb, ham_=No
     if ham_ is not None:
         ham = ham_
     else:
-        ham = (construct_ham_coulomb(qd, coulomb, statelst)
-               + construct_ham_hopping(qd, hsingle, statelst))
+        ham_coulomb = construct_ham_coulomb(qd, coulomb, statelst)
+        ham_hopping = construct_ham_hopping(qd, hsingle, statelst)
+        ham = ham_coulomb + ham_hopping
     # NOTE: Can be an argument of the function instead
     ssq_eigvec = ssquare_eigenstates(charge, szlow, si)
     #
@@ -509,35 +511,37 @@ def construct_manybody_eigenstates_ssq_all(qd, charge, hsingle, coulomb, ham_=No
     szind = sz_to_ind(szlow, charge, nsingle)
     for ssq in ssqrange(charge, szlow, nsingle):
         ssqind = ssq_to_ind(ssq, szlow)
-        hamp = np.dot(ssq_eigvec[ssqind].T, np.dot(ham,  ssq_eigvec[ssqind]))
+        hamp = np.dot(ssq_eigvec[ssqind].T, np.dot(ham, ssq_eigvec[ssqind]))
         eigvalp, eigvecp = np.linalg.eigh(hamp)
         eigvecssq = np.dot(ssq_eigvec[ssqind], eigvecp)
         valslst[szind][ssqind] = eigvalp
         vecslst[szind][ssqind] = eigvecssq
     # Construct the eigenstates with larger (positive) sz by acting with S^{+}
-    szmax = min(charge, si.nsingle-charge)
-    for sz in range(szlow, szmax-1, 2):
+    szmax = min(charge, si.nsingle - charge)
+    for sz in range(szlow, szmax - 1, 2):
         szind = sz_to_ind(sz, charge, nsingle)
-        szind2 = sz_to_ind(sz+2, charge, nsingle)
-        for ssq in ssqrange(charge, sz+2, nsingle):
+        szind2 = sz_to_ind(sz + 2, charge, nsingle)
+        for ssq in ssqrange(charge, sz + 2, nsingle):
             ssqind = ssq_to_ind(ssq, sz)
-            ssqind2 = ssq_to_ind(ssq, sz+2)
+            ssqind2 = ssq_to_ind(ssq, sz + 2)
             sp = operator_sp(charge, sz, si)
-            fct = np.sqrt(ssq*(ssq+2) - sz*(sz+2))
-            vecslst[szind2][ssqind2] = np.dot(sp, vecslst[szind][ssqind])/fct
+            fct = np.sqrt(ssq * (ssq + 2) - sz * (sz + 2))
+            vecslst[szind2][ssqind2] = np.dot(sp, vecslst[szind][ssqind]) / fct
             valslst[szind2][ssqind2] = valslst[szind][ssqind]
     # Construct the eigenstates with smaller (negative) sz by acting with S^{-}
-    for sz in range(szlow, -szmax+1, -2):
+    for sz in range(szlow, -szmax + 1, -2):
         szind = sz_to_ind(sz, charge, nsingle)
-        szind2 = sz_to_ind(sz-2, charge, nsingle)
-        for ssq in ssqrange(charge, sz-2, nsingle):
+        szind2 = sz_to_ind(sz - 2, charge, nsingle)
+        for ssq in ssqrange(charge, sz - 2, nsingle):
             ssqind = ssq_to_ind(ssq, sz)
-            ssqind2 = ssq_to_ind(ssq, sz-2)
+            ssqind2 = ssq_to_ind(ssq, sz - 2)
             sm = operator_sm(charge, sz, si)
-            fct = np.sqrt(ssq*(ssq+2) - sz*(sz-2))
-            vecslst[szind2][ssqind2] = np.dot(sm, vecslst[szind][ssqind])/fct
+            fct = np.sqrt(ssq * (ssq + 2) - sz * (sz - 2))
+            vecslst[szind2][ssqind2] = np.dot(sm, vecslst[szind][ssqind]) / fct
             valslst[szind2][ssqind2] = valslst[szind][ssqind]
     return valslst, vecslst
+
+
 # ---------------------------------------------------------------------------------------------------
 
 
@@ -617,8 +621,7 @@ def make_hsingle_dict(qd, hsingle, add_zeros=False):
         for j0 in hsingle_dict:
             j1, j2 = j0
             hop = hsingle_dict[j0]
-            hsingle_dict_spin.update({(j1+si.nsingle_sym,
-                                       j2+si.nsingle_sym): hop})
+            hsingle_dict_spin.update({(j1 + si.nsingle_sym, j2 + si.nsingle_sym): hop})
         return hsingle_dict_spin
     else:
         return hsingle_dict
@@ -662,23 +665,25 @@ def make_coulomb_dict(qd, coulomb):
             m, n, k, l = j0
             U = coulomb_dict[j0]
             # up, down, down, up
-            if not herm_c or (l, k+nss, n+nss, m) not in coulomb_dict_spin.keys():
-                coulomb_dict_spin.update({(m, n+nss, k+nss, l): U})
+            if not herm_c or (l, k + nss, n + nss, m) not in coulomb_dict_spin:
+                coulomb_dict_spin.update({(m, n + nss, k + nss, l): U})
             # down, up, up, down
             if m_less_n:
-                if not herm_c or (k, l+nss, m+nss, n) not in coulomb_dict_spin.keys():
-                    coulomb_dict_spin.update({(n, m+nss, l+nss, k): U})
+                if not herm_c or (k, l + nss, m + nss, n) not in coulomb_dict_spin:
+                    coulomb_dict_spin.update({(n, m + nss, l + nss, k): U})
             else:
-                coulomb_dict_spin.update({(m+nss, n, k, l+nss): U})
+                coulomb_dict_spin.update({(m + nss, n, k, l + nss): U})
             # down, down, down, down
-            coulomb_dict_spin.update({(m+nss, n+nss, k+nss, l+nss): U})
+            coulomb_dict_spin.update({(m + nss, n + nss, k + nss, l + nss): U})
         return coulomb_dict_spin
     else:
         return coulomb_dict
+
+
 # ---------------------------------------------------------------------------------------------------
 
 
-class QuantumDot(object):
+class QuantumDot:
     """
     Class for constructing and diagonalising many-body Hamiltonian describing
     the quantum dot.
@@ -726,9 +731,7 @@ class QuantumDot(object):
         nmany by 1 array containing many-body Hamiltonian eigenvalues.
     """
 
-    def __init__(self, hsingle, coulomb, si,
-                 herm_hs=True, herm_c=False, m_less_n=True,
-                 mtype=float, ham_ssq_q=False):
+    def __init__(self, hsingle, coulomb, si, herm_hs=True, herm_c=False, m_less_n=True, mtype=float, ham_ssq_q=False):
         """Initialization of the QuantumDot class."""
         self.si = si
         self.mtype = mtype
@@ -751,9 +754,9 @@ class QuantumDot(object):
             self.vecslst = empty_ssqlst(si.nsingle, True)
             self.hamlst = empty_szlst(si.nsingle, True)
         else:
-            self.valslst = [None]*si.ncharge
-            self.vecslst = [None]*si.ncharge
-            self.hamlst = [None]*si.ncharge
+            self.valslst = [None] * si.ncharge
+            self.vecslst = [None] * si.ncharge
+            self.hamlst = [None] * si.ncharge
         self.add(self.hsingle, self.coulomb, False)
         self.Ea = np.zeros(si.nmany, dtype=float)
         self.Ea_ext = None
@@ -795,10 +798,8 @@ class QuantumDot(object):
                 for sz in szrange(charge, self.si.nsingle):
                     szlst = self.si.get_lst(charge, sz)
                     szind = sz_to_ind(sz, charge, self.si.nsingle)
-                    self.hamlst[charge][szind] = construct_ham_coulomb(self, coulomb, szlst,
-                                                                       self.hamlst[charge][szind])
-                    self.hamlst[charge][szind] = construct_ham_hopping(self, hsingle, szlst,
-                                                                       self.hamlst[charge][szind])
+                    self.hamlst[charge][szind] = construct_ham_coulomb(self, coulomb, szlst, self.hamlst[charge][szind])
+                    self.hamlst[charge][szind] = construct_ham_hopping(self, hsingle, szlst, self.hamlst[charge][szind])
         elif self.si.indexing == 'ssq':
             for charge in range(self.si.ncharge):
                 szlow = -(charge % 2)
@@ -806,17 +807,13 @@ class QuantumDot(object):
                 for sz in szrng:
                     szlst = self.si.get_lst(charge, sz)
                     szind = sz_to_ind(sz, charge, self.si.nsingle)
-                    self.hamlst[charge][szind] = construct_ham_coulomb(self, coulomb, szlst,
-                                                                       self.hamlst[charge][szind])
-                    self.hamlst[charge][szind] = construct_ham_hopping(self, hsingle, szlst,
-                                                                       self.hamlst[charge][szind])
+                    self.hamlst[charge][szind] = construct_ham_coulomb(self, coulomb, szlst, self.hamlst[charge][szind])
+                    self.hamlst[charge][szind] = construct_ham_hopping(self, hsingle, szlst, self.hamlst[charge][szind])
         else:
             for charge in range(self.si.ncharge):
                 chargelst = self.si.get_lst(charge)
-                self.hamlst[charge] = construct_ham_coulomb(self, coulomb, chargelst,
-                                                            self.hamlst[charge])
-                self.hamlst[charge] = construct_ham_hopping(self, hsingle, chargelst,
-                                                            self.hamlst[charge])
+                self.hamlst[charge] = construct_ham_coulomb(self, coulomb, chargelst, self.hamlst[charge])
+                self.hamlst[charge] = construct_ham_hopping(self, hsingle, chargelst, self.hamlst[charge])
 
     def change(self, hsingle=None, coulomb=None, updateq=True):
         """
@@ -845,7 +842,7 @@ class QuantumDot(object):
         # and from the previous Coulomb matrix elements
         for j0 in hsingle:
             if j0 in self.hsingle:
-                hsingle_diff = hsingle[j0]-self.hsingle[j0]
+                hsingle_diff = hsingle[j0] - self.hsingle[j0]
                 if hsingle_diff != 0:
                     hsingle_add.update({j0: hsingle_diff})
                     if updateq:
@@ -858,7 +855,7 @@ class QuantumDot(object):
                         self.hsingle.update({j0: hsingle_diff})
         for j0 in coulomb:
             if j0 in self.coulomb:
-                coulomb_diff = coulomb[j0]-self.coulomb[j0]
+                coulomb_diff = coulomb[j0] - self.coulomb[j0]
                 if coulomb_diff != 0:
                     coulomb_add.update({j0: coulomb_diff})
                     if updateq:
@@ -890,28 +887,24 @@ class QuantumDot(object):
             return None
         elif sz is None:
             chargelst = self.si.get_lst(charge)
-            (self.valslst[charge],
-             self.vecslst[charge]) = (
-                construct_manybody_eigenstates(self, self.hsingle, self.coulomb,
-                                               chargelst, self.hamlst[charge]))
-            return self.valslst[charge], self.vecslst[charge]
+            ham = self.hamlst[charge]
+            vals, vecs = construct_manybody_eigenstates(self, self.hsingle, self.coulomb, chargelst, ham)
+            self.valslst[charge], self.vecslst[charge] = vals, vecs
+            return vals, vecs
         elif ssq is None and (self.si.indexing == 'sz' or self.si.indexing == 'ssq'):
             szlst = self.si.get_lst(charge, sz)
             szind = sz_to_ind(sz, charge, self.si.nsingle)
-            (self.valslst[charge][szind],
-             self.vecslst[charge][szind]) = (
-                construct_manybody_eigenstates(self, self.hsingle, self.coulomb,
-                                               szlst, self.hamlst[charge][szind]))
-            return self.valslst[charge][szind], self.vecslst[charge][szind]
+            ham = self.hamlst[charge][szind]
+            vals, vecs = construct_manybody_eigenstates(self, self.hsingle, self.coulomb, szlst, ham)
+            self.valslst[charge][szind], self.vecslst[charge][szind] = vals, vecs
+            return vals, vecs
         elif self.si.indexing == 'ssq':
             szind = sz_to_ind(sz, charge, self.si.nsingle)
             ssqind = ssq_to_ind(ssq, sz)
-            (self.valslst[charge][szind][ssqind],
-             self.vecslst[charge][szind][ssqind]) = (
-                construct_manybody_eigenstates_ssq(self, charge, sz, ssq,
-                                                   self.hsingle, self.coulomb,
-                                                   self.hamlst[charge][szind]))
-            return self.valslst[charge][szind][ssqind], self.vecslst[charge][szind][ssqind]
+            ham = self.hamlst[charge][szind]
+            vals, vecs = construct_manybody_eigenstates_ssq(self, charge, sz, ssq, self.hsingle, self.coulomb, ham)
+            self.valslst[charge][szind][ssqind], self.vecslst[charge][szind][ssqind] = vals, vecs
+            return vals, vecs
         else:
             print("WARNING: No indexing by 'sz' or 'ssq'. Return None.")
             return None
@@ -926,9 +919,9 @@ class QuantumDot(object):
             for charge in range(self.si.ncharge):
                 szlow = -(charge % 2)
                 szind = sz_to_ind(szlow, charge, self.si.nsingle)
-                (self.valslst[charge], self.vecslst[charge]) = (
-                    construct_manybody_eigenstates_ssq_all(self, charge, self.hsingle, self.coulomb,
-                                                           self.hamlst[charge][szind]))
+                self.valslst[charge], self.vecslst[charge] = construct_manybody_eigenstates_ssq_all(
+                    self, charge, self.hsingle, self.coulomb, self.hamlst[charge][szind]
+                )
         else:
             for charge in range(self.si.ncharge):
                 self.diagonalise_charge(charge)

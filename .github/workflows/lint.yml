@@ -1,7 +1,8 @@
 name: Lint
 
 # Unlike the build, the checks run on every push and pull request, also on
-# changes only to a workflow that build_wheels.yml ignores
+# changes only to the documentation or to a workflow that build_wheels.yml
+# ignores: ruff format also checks the Python examples in the Markdown files
 on:
   push:
     branches:
@@ -15,7 +16,7 @@ jobs:
   # The tools and their versions are in the dependency group lint in
   # pyproject.toml. Each step runs, also after one before it has failed
   checks:
-    name: Lint the workflows
+    name: Lint the workflows and the Python files
     runs-on: ubuntu-24.04
 
     steps:
@@ -38,3 +39,11 @@ jobs:
         run: zizmor .
         env:
           GH_TOKEN: ${{ github.token }}
+
+      - name: Check the Python files with ruff
+        if: ${{ !cancelled() }}
+        run: ruff check --output-format github
+
+      - name: Check the formatting with ruff
+        if: ${{ !cancelled() }}
+        run: ruff format --check --diff

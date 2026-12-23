@@ -15,6 +15,14 @@
   reached their end of life, now 3.11 to 3.15. On older versions, pip keeps
   installing QmeQ 1.1.1
 
+### Fixed
+
+- Python no longer warns `"is" with 'str' literal` when QmeQ is installed or
+  first imported
+- The warnings for an unknown kerntype or indexing list all allowed values,
+  including `'pyRTD'` and `'ssq'`, and two warnings of the indexing no longer
+  print a run of spaces in the middle
+
 ## [1.1.1] - 2026-12-17
 
 ### Added

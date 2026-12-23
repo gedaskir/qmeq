@@ -3,7 +3,6 @@
 import numpy as np
 import itertools
 
-from ...wrappers.mytypes import doublenp
 
 from ...specfunc.specfunc_elph import FuncPauliElPh
 
@@ -15,7 +14,6 @@ from ..base.lindblad import ApproachLindblad as ApproachLindbladBase
 # Lindblad approach
 # ---------------------------------------------------------------------------------------------------------
 class ApproachLindblad(ApproachElPh):
-
     kerntype = 'pyLindblad'
 
     def prepare_arrays(self):
@@ -31,29 +29,28 @@ class ApproachLindblad(ApproachElPh):
     def generate_fct(self):
         ApproachLindbladBase.generate_fct(self)
 
-        Vbbp, E = self.baths.Vbbp, self.qd.Ea,
+        Vbbp, E = self.baths.Vbbp, self.qd.Ea
         si = self.si
         ncharge, nbaths, statesdm = si.ncharge, si.nbaths, si.statesdm
 
-        func_pauli = FuncPauliElPh(self.baths.tlst_ph, self.baths.dlst_ph,
-                                   self.baths.bath_func, self.funcp.eps_elph)
+        func_pauli = FuncPauliElPh(self.baths.tlst_ph, self.baths.dlst_ph, self.baths.bath_func, self.funcp.eps_elph)
 
         tLbbp = self.tLbbp
         # Diagonal elements
         for l in range(nbaths):
-            func_pauli.eval(0., l)
+            func_pauli.eval(0.0, l)
             for charge in range(ncharge):
                 for b in si.statesdm[charge]:
-                    tLbbp[l, b, b, 0] = np.sqrt(0.5*func_pauli.val)*Vbbp[l, b, b]
+                    tLbbp[l, b, b, 0] = np.sqrt(0.5 * func_pauli.val) * Vbbp[l, b, b]
                     tLbbp[l, b, b, 1] = tLbbp[l, b, b, 0].conjugate()
         # Off-diagonal elements
         for charge in range(ncharge):
             for b, bp in itertools.permutations(statesdm[charge], 2):
-                Ebbp = E[b]-E[bp]
+                Ebbp = E[b] - E[bp]
                 for l in range(nbaths):
                     func_pauli.eval(Ebbp, l)
-                    tLbbp[l, b, bp, 0] = np.sqrt(0.5*func_pauli.val)*Vbbp[l, b, bp]
-                    tLbbp[l, b, bp, 1] = np.sqrt(0.5*func_pauli.val)*Vbbp[l, bp, b].conjugate()
+                    tLbbp[l, b, bp, 0] = np.sqrt(0.5 * func_pauli.val) * Vbbp[l, b, bp]
+                    tLbbp[l, b, bp, 1] = np.sqrt(0.5 * func_pauli.val) * Vbbp[l, bp, b].conjugate()
         self.tLbbp = tLbbp
 
     def generate_coupling_terms(self, b, bp, bcharge):
@@ -61,7 +58,7 @@ class ApproachLindblad(ApproachElPh):
 
         tLbbp = self.tLbbp
         si, kh = self.si, self.kernel_handler
-        nbaths, statesdm = si.nbaths, si.statesdm
+        statesdm = si.statesdm
 
         acharge = bcharge
 
@@ -71,24 +68,24 @@ class ApproachLindblad(ApproachElPh):
         for a, ap in itertools.product(statesdm[acharge], statesdm[acharge]):
             if kh.is_included(a, ap, acharge):
                 fct_aap = 0
-                for (l, q) in itertools.product(range(si.nbaths), range(2)):
-                    fct_aap += tLbbp[l, b, a, q]*tLbbp[l, bp, ap, q].conjugate()
-                kh.set_matrix_element(1j*fct_aap, b, bp, bcharge, a, ap, acharge)
+                for l, q in itertools.product(range(si.nbaths), range(2)):
+                    fct_aap += tLbbp[l, b, a, q] * tLbbp[l, bp, ap, q].conjugate()
+                kh.set_matrix_element(1j * fct_aap, b, bp, bcharge, a, ap, acharge)
         # --------------------------------------------------
         for bpp in statesdm[bcharge]:
             if kh.is_included(bpp, bp, bcharge):
                 fct_bppbp = 0
                 for a in statesdm[acharge]:
-                    for (l, q) in itertools.product(range(si.nbaths), range(2)):
-                        fct_bppbp += -0.5*tLbbp[l, a, b, q].conjugate()*tLbbp[l, a, bpp, q]
-                kh.set_matrix_element(1j*fct_bppbp, b, bp, bcharge, bpp, bp, bcharge)
+                    for l, q in itertools.product(range(si.nbaths), range(2)):
+                        fct_bppbp += -0.5 * tLbbp[l, a, b, q].conjugate() * tLbbp[l, a, bpp, q]
+                kh.set_matrix_element(1j * fct_bppbp, b, bp, bcharge, bpp, bp, bcharge)
             # --------------------------------------------------
             if kh.is_included(b, bpp, bcharge):
                 fct_bbpp = 0
                 for a in statesdm[acharge]:
-                    for (l, q) in itertools.product(range(si.nbaths), range(2)):
-                        fct_bbpp += -0.5*tLbbp[l, a, bpp, q].conjugate()*tLbbp[l, a, bp, q]
-                kh.set_matrix_element(1j*fct_bbpp, b, bp, bcharge, b, bpp, bcharge)
+                    for l, q in itertools.product(range(si.nbaths), range(2)):
+                        fct_bbpp += -0.5 * tLbbp[l, a, bpp, q].conjugate() * tLbbp[l, a, bp, q]
+                kh.set_matrix_element(1j * fct_bbpp, b, bp, bcharge, b, bpp, bcharge)
         # --------------------------------------------------
 
     def generate_current(self):

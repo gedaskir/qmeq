@@ -3,6 +3,7 @@
 import itertools
 
 import numpy as np
+
 try:
     from scipy.special import factorial
 except ImportError:
@@ -48,7 +49,7 @@ def integer_to_binarylist(num, binlen=0, strq=False):
     list
         A list containing digits of a binary number.
     """
-    value = format(num, '0'+str(binlen)+'b')
+    value = format(num, '0' + str(binlen) + 'b')
     rez = value if strq else list(map(int, str(value)))
     return rez
 
@@ -69,7 +70,7 @@ def construct_chargelst(nsingle):
         chargelst[charge][ind] gives state index.
     """
     nmany = np.power(2, nsingle)
-    chargelst = [[] for _ in range(nsingle+1)]
+    chargelst = [[] for _ in range(nsingle + 1)]
     # Iterate over many-body states
     for j1 in range(nmany):
         state = integer_to_binarylist(j1, nsingle)
@@ -95,8 +96,8 @@ def sz_to_ind(sz, charge, nsingle):
     int
         Value of the list index corresponding to sz.
     """
-    szmax = min(charge, nsingle-charge)
-    return int((szmax+sz)/2)
+    szmax = min(charge, nsingle - charge)
+    return int((szmax + sz) / 2)
 
 
 def szrange(charge, nsingle):
@@ -115,8 +116,8 @@ def szrange(charge, nsingle):
     list
         List containing :math:`S_{z}` values for given charge.
     """
-    szmax = min(charge, nsingle-charge)
-    return list(range(-szmax, szmax+1, +2))
+    szmax = min(charge, nsingle - charge)
+    return list(range(-szmax, szmax + 1, +2))
     # return range(szmax, -szmax-1, -2)
 
 
@@ -137,7 +138,7 @@ def empty_szlst(nsingle, noneq=False):
     list of lists
         Contains None objects or [].
     """
-    ncharge = nsingle+1
+    ncharge = nsingle + 1
     if noneq:
         return [[None for _ in szrange(i, nsingle)] for i in range(ncharge)]
     else:
@@ -167,7 +168,7 @@ def construct_szlst(nsingle):
     for j1 in range(nmany):
         state = integer_to_binarylist(j1, nsingle)
         charge = sum(state)
-        sz = sum(state[0:int(nsingle/2)])-sum(state[int(nsingle/2):nsingle])
+        sz = sum(state[0 : int(nsingle / 2)]) - sum(state[int(nsingle / 2) : nsingle])
         szind = sz_to_ind(sz, charge, nsingle)
         szlst[charge][szind].append(j1)
     return szlst
@@ -189,7 +190,7 @@ def ssq_to_ind(ssq, sz):
     int
         An index corresponding to given :math:`S^{2}` and :math:`S_{z}`.
     """
-    return int((ssq-abs(sz))/2)
+    return int((ssq - abs(sz)) / 2)
 
 
 def ssqrange(charge, sz, nsingle):
@@ -210,8 +211,8 @@ def ssqrange(charge, sz, nsingle):
     list
         List of all possible :math:`S^{2}` values for given charge and :math:`S_{z}`.
     """
-    szmax = min(charge, nsingle-charge)
-    return list(range(abs(sz), szmax+1, +2))
+    szmax = min(charge, nsingle - charge)
+    return list(range(abs(sz), szmax + 1, +2))
 
 
 def empty_ssqlst(nsingle, noneq=False):
@@ -232,7 +233,7 @@ def empty_ssqlst(nsingle, noneq=False):
     list of lists of lists
         Contains None objects or [].
     """
-    ncharge = nsingle+1
+    ncharge = nsingle + 1
     if noneq:
         return [[[None for _ in ssqrange(i, j, nsingle)] for j in szrange(i, nsingle)] for i in range(ncharge)]
     else:
@@ -260,7 +261,7 @@ def construct_ssqlst(szlst, nsingle):
         ssqlst[charge][sz][ssq] gives a list corresponding to charge, :math:`S_{z}`, and :math:`S^{2}`.
         ssqlst[charge][sz][ssq][ind] gives a state index.
     """
-    ncharge = nsingle+1
+    ncharge = nsingle + 1
     ssqlst = empty_ssqlst(nsingle)
     ssqcount = [[0 for _ in ssqrange(i, i % 2, nsingle)] for i in range(ncharge)]
     # Find the number of multiplets for given charge
@@ -268,8 +269,8 @@ def construct_ssqlst(szlst, nsingle):
         ssqr = ssqrange(j1, j1 % 2, nsingle)
         lssqr = len(ssqr)
         for j2 in range(lssqr):
-            ssqind = ssq_to_ind(ssqr[lssqr-j2-1], 0)
-            ssqcount[j1][ssqind] = len(szlst[j1][j2]) - (len(szlst[j1][j2-1]) if j2 > 0 else 0)
+            ssqind = ssq_to_ind(ssqr[lssqr - j2 - 1], 0)
+            ssqcount[j1][ssqind] = len(szlst[j1][j2]) - (len(szlst[j1][j2 - 1]) if j2 > 0 else 0)
     # For Lin index charge, sz, and ssq are assigned
     ind = 0
     for charge in range(ncharge):
@@ -337,7 +338,7 @@ def enum_szlst(szlst_lin):
     szlst : list of lists of lists
     """
     ncharge = len(szlst_lin)
-    nsingle = ncharge-1
+    nsingle = ncharge - 1
     szlst = empty_szlst(nsingle)
     # [[[] for j in szrange(i, nsingle)] for i in range(ncharge)]
     counter1 = 0
@@ -363,7 +364,7 @@ def make_inverse_map(lst):
     rez : list
         List containing a map from Lin index to a state index.
     """
-    rez = [0]*len(lst)
+    rez = [0] * len(lst)
     for j1 in range(len(lst)):
         rez[lst[j1]] = j1
     return rez
@@ -417,7 +418,7 @@ def make_quantum_numbers(si):
     return qn_ind, ind_qn
 
 
-class StateIndexing(object):
+class StateIndexing:
     """
     Class for indexing many-body states.
 
@@ -477,14 +478,14 @@ class StateIndexing(object):
             Possible value is 'spin'.
         """
         #
-        self.nsingle_sym = nsingle//2 if symmetry == 'spin' else nsingle
+        self.nsingle_sym = nsingle // 2 if symmetry == 'spin' else nsingle
         self.nsingle = nsingle
         self.indexing = indexing
         self.symmetry = symmetry
-        self.ncharge = nsingle+1
+        self.ncharge = nsingle + 1
         self.nmany = 2**nsingle
         self.nleads = nleads
-        self.nleads_sym = nleads//2 if symmetry == 'spin' else nleads
+        self.nleads_sym = nleads // 2 if symmetry == 'spin' else nleads
         self.nbaths = nbaths
         #
         self.szlst_lin = None
@@ -503,8 +504,7 @@ class StateIndexing(object):
             if indexing == 'ssq':
                 self.ssqlst = construct_ssqlst(self.szlst, nsingle)
         elif (indexing == 'sz' or indexing == 'ssq') and self.nsingle % 2 != 0:
-            print("WARNING: For 'sz' or 'ssq' indexing, nsingle has to be even. \
-                   Using 'Lin' indexing.")
+            print("WARNING: For 'sz' or 'ssq' indexing, nsingle has to be even. Using 'Lin' indexing.")
             self.indexing = 'Lin'
             self.chargelst = construct_chargelst(nsingle)
             self.i = list(range(self.nmany))
@@ -512,8 +512,7 @@ class StateIndexing(object):
             self.chargelst = construct_chargelst(nsingle)
             self.i = list(range(self.nmany))
         else:
-            print("WARNING: The indexing has to be 'Lin', 'charge', or 'sz'. \
-                   Using 'Lin' indexing.")
+            print("WARNING: The indexing has to be 'Lin', 'charge', 'sz', or 'ssq'. Using 'Lin' indexing.")
             self.indexing = 'Lin'
             self.chargelst = construct_chargelst(nsingle)
             self.i = list(range(self.nmany))
@@ -703,7 +702,7 @@ class StateIndexingPauli(StateIndexing):
             String determining that the states will be augmented by the symmetry.
         """
         StateIndexing.__init__(self, nsingle, indexing, symmetry, nleads)
-        self.shiftlst0 = np.zeros(self.ncharge+1, dtype=longnp)
+        self.shiftlst0 = np.zeros(self.ncharge + 1, dtype=longnp)
         self.dictdm = np.zeros(self.nmany, dtype=longnp)
         self.statesdm = None
         self.mapdm0, self.booldm0 = None, None
@@ -732,17 +731,16 @@ class StateIndexingPauli(StateIndexing):
         Makes dictdm, shiftlst0 for Pauli master equation indexing.
         """
         for j1 in range(self.ncharge):
-            self.shiftlst0[j1+1] = self.shiftlst0[j1] + len(self.statesdm[j1])
-            counter = 0
-            for j2 in self.statesdm[j1]:
+            self.shiftlst0[j1 + 1] = self.shiftlst0[j1] + len(self.statesdm[j1])
+            for counter, j2 in enumerate(self.statesdm[j1]):
                 self.dictdm[j2] = counter
-                counter += 1
         self.set_mapdm()
 
     def set_mapdm(self):
         """
         Reduce the number of diagonal matrix elements by using symmetries.
         """
+
         # noinspection PyShadowingNames
         def add_elem(counter, b, bp, charge, dictq=True):
             bbp = self.get_ind_dm0(b, bp, charge, maptype=0)
@@ -750,9 +748,10 @@ class StateIndexingPauli(StateIndexing):
             self.booldm0[bbp] = dictq
             # if dictq:
             #     self.inddm0.update({counter:(b, bp)})
-            return counter+1
+            return counter + 1
+
         #
-        self.mapdm0 = np.ones(self.npauli_, dtype=longnp)*(-1)
+        self.mapdm0 = np.ones(self.npauli_, dtype=longnp) * (-1)
         self.booldm0 = np.zeros(self.npauli_, dtype=boolnp)
         # self.inddm0 = {}
         counter = 0
@@ -760,13 +759,13 @@ class StateIndexingPauli(StateIndexing):
         for charge in range(self.ncharge):
             for b in self.statesdm[charge]:
                 if self.indexing == 'ssq':
-                    (b_ch,  b_sz,  b_ssq,  b_alpha) = self.ind_qn[b]
+                    (b_ch, b_sz, b_ssq, b_alpha) = self.ind_qn[b]
                     if b_ssq == -b_sz:
                         add_elem(counter, b, b, charge)
-                        for sz in range(b_sz+2, b_ssq+1, 2):
-                            b1 = self.qn_ind[(b_ch,  sz, b_ssq,  b_alpha)]
+                        for sz in range(b_sz + 2, b_ssq + 1, 2):
+                            b1 = self.qn_ind[(b_ch, sz, b_ssq, b_alpha)]
                             add_elem(counter, b1, b1, charge, dictq=False)
-                        counter = counter+1
+                        counter = counter + 1
                 else:
                     counter = add_elem(counter, b, b, charge)
         self.npauli = counter
@@ -874,10 +873,10 @@ class StateIndexingDM(StateIndexing):
             String determining that the states will be augmented by the symmetry.
         """
         StateIndexing.__init__(self, nsingle, indexing, symmetry, nleads)
-        self.ndm0_tot = int(factorial(2*self.nsingle)/factorial(self.nsingle)**2)
-        self.ndm1_tot = int(self.nsingle/(self.nsingle+1)*self.ndm0_tot)
+        self.ndm0_tot = int(factorial(2 * self.nsingle) / factorial(self.nsingle) ** 2)
+        self.ndm1_tot = int(self.nsingle / (self.nsingle + 1) * self.ndm0_tot)
         #
-        self.shiftlst0 = np.zeros(self.ncharge+1, dtype=longnp)
+        self.shiftlst0 = np.zeros(self.ncharge + 1, dtype=longnp)
         self.shiftlst1 = np.zeros(self.ncharge, dtype=longnp)
         self.lenlst = np.zeros(self.ncharge, dtype=longnp)
         self.dictdm = np.zeros(self.nmany, dtype=longnp)
@@ -899,9 +898,9 @@ class StateIndexingDM(StateIndexing):
         self.ndm0_, self.ndm1_, self.npauli_ = 0, 0, 0
         for j1 in range(self.ncharge):
             self.npauli_ += len(statesdm[j1])
-            self.ndm0_ += len(statesdm[j1])**2
-            if j1 < self.ncharge-1:
-                self.ndm1_ += len(statesdm[j1])*len(statesdm[j1+1])
+            self.ndm0_ += len(statesdm[j1]) ** 2
+            if j1 < self.ncharge - 1:
+                self.ndm1_ += len(statesdm[j1]) * len(statesdm[j1 + 1])
         self.set_dictdm()
 
         self.states_changed = True
@@ -912,20 +911,18 @@ class StateIndexingDM(StateIndexing):
         """
         for j1 in range(self.ncharge):
             self.lenlst[j1] = len(self.statesdm[j1])
-            self.shiftlst0[j1+1] = self.shiftlst0[j1] + len(self.statesdm[j1])**2
-            if j1 < self.ncharge-1:
-                self.shiftlst1[j1+1] = (self.shiftlst1[j1]
-                                        + len(self.statesdm[j1])*len(self.statesdm[j1+1]))
-            counter = 0
-            for j2 in self.statesdm[j1]:
+            self.shiftlst0[j1 + 1] = self.shiftlst0[j1] + len(self.statesdm[j1]) ** 2
+            if j1 < self.ncharge - 1:
+                self.shiftlst1[j1 + 1] = self.shiftlst1[j1] + len(self.statesdm[j1]) * len(self.statesdm[j1 + 1])
+            for counter, j2 in enumerate(self.statesdm[j1]):
                 self.dictdm[j2] = counter
-                counter += 1
         self.set_mapdm()
 
     def set_mapdm(self):
         """
         Reduce the number of diagonal matrix elements by using symmetries.
         """
+
         # noinspection PyShadowingNames
         def add_elem(counter, b, bp, charge, dictq=True, conjq=True):
             bbp = self.get_ind_dm0(b, bp, charge, maptype=0)
@@ -934,9 +931,10 @@ class StateIndexingDM(StateIndexing):
             self.conjdm0[bbp] = conjq
             if dictq:
                 self.inddm0.update({counter: (b, bp)})
-            return counter+1
+            return counter + 1
+
         #
-        self.mapdm0 = np.ones(self.ndm0_, dtype=longnp)*(-1)
+        self.mapdm0 = np.ones(self.ndm0_, dtype=longnp) * (-1)
         self.booldm0 = np.zeros(self.ndm0_, dtype=boolnp)
         self.conjdm0 = np.zeros(self.ndm0_, dtype=boolnp)
         self.inddm0 = {}
@@ -945,13 +943,13 @@ class StateIndexingDM(StateIndexing):
         for charge in range(self.ncharge):
             for b in self.statesdm[charge]:
                 if self.indexing == 'ssq':
-                    (b_ch,  b_sz,  b_ssq,  b_alpha) = self.ind_qn[b]
+                    (b_ch, b_sz, b_ssq, b_alpha) = self.ind_qn[b]
                     if b_ssq == -b_sz:
                         add_elem(counter, b, b, charge)
-                        for sz in range(b_sz+2, b_ssq+1, 2):
-                            b1 = self.qn_ind[(b_ch,  sz, b_ssq,  b_alpha)]
+                        for sz in range(b_sz + 2, b_ssq + 1, 2):
+                            b1 = self.qn_ind[(b_ch, sz, b_ssq, b_alpha)]
                             add_elem(counter, b1, b1, charge, dictq=False)
-                        counter = counter+1
+                        counter = counter + 1
                 else:
                     counter = add_elem(counter, b, b, charge)
         self.npauli = counter
@@ -963,23 +961,22 @@ class StateIndexingDM(StateIndexing):
                         add_elem(counter, bp, b, charge, dictq=False, conjq=False)
                         counter = add_elem(counter, b, bp, charge)
                 elif self.indexing == 'ssq':
-                    (b_ch,  b_sz,  b_ssq,  b_alpha) = self.ind_qn[b]
+                    (b_ch, b_sz, b_ssq, b_alpha) = self.ind_qn[b]
                     (bp_ch, bp_sz, bp_ssq, bp_alpha) = self.ind_qn[bp]
-                    if (b_sz, b_ssq) == (bp_sz, bp_ssq):
-                        if b_ssq == -b_sz:
-                            add_elem(counter, bp, b, charge, dictq=False, conjq=False)
-                            add_elem(counter, b, bp, charge)
-                            for sz in range(b_sz+2, b_ssq+1, 2):
-                                b1 = self.qn_ind[(b_ch,  sz, b_ssq,  b_alpha)]
-                                b1p = self.qn_ind[(bp_ch, sz, bp_ssq, bp_alpha)]
-                                add_elem(counter, b1p, b1, charge, dictq=False, conjq=False)
-                                add_elem(counter, b1, b1p, charge, dictq=False)
-                            counter = counter+1
+                    if (b_sz, b_ssq) == (bp_sz, bp_ssq) and b_ssq == -b_sz:
+                        add_elem(counter, bp, b, charge, dictq=False, conjq=False)
+                        add_elem(counter, b, bp, charge)
+                        for sz in range(b_sz + 2, b_ssq + 1, 2):
+                            b1 = self.qn_ind[(b_ch, sz, b_ssq, b_alpha)]
+                            b1p = self.qn_ind[(bp_ch, sz, bp_ssq, bp_alpha)]
+                            add_elem(counter, b1p, b1, charge, dictq=False, conjq=False)
+                            add_elem(counter, b1, b1p, charge, dictq=False)
+                        counter = counter + 1
                 else:
                     add_elem(counter, bp, b, charge, dictq=False, conjq=False)
                     counter = add_elem(counter, b, bp, charge)
         self.ndm0 = counter
-        self.ndm0r = self.npauli+2*(self.ndm0-self.npauli)
+        self.ndm0r = self.npauli + 2 * (self.ndm0 - self.npauli)
         self.ndm1 = self.ndm1_
 
     def get_ind_dm0(self, b, bp, charge, maptype=1):
@@ -1005,18 +1002,15 @@ class StateIndexingDM(StateIndexing):
         # j = self.dictdm[bp]
         # shiftas = self.shiftlst0[charge]
         # print('index is', l*i + j + shiftas)
+        ind = self.lenlst[charge] * self.dictdm[b] + self.dictdm[bp] + self.shiftlst0[charge]
         if maptype == 0:
-            return (self.lenlst[charge]*self.dictdm[b] + self.dictdm[bp]
-                    + self.shiftlst0[charge])
+            return ind
         elif maptype == 1:
-            return (self.mapdm0[self.lenlst[charge]*self.dictdm[b] + self.dictdm[bp]
-                    + self.shiftlst0[charge]])
+            return self.mapdm0[ind]
         elif maptype == 2:
-            return (self.booldm0[self.lenlst[charge]*self.dictdm[b] + self.dictdm[bp]
-                    + self.shiftlst0[charge]])
+            return self.booldm0[ind]
         elif maptype == 3:
-            return (self.conjdm0[self.lenlst[charge]*self.dictdm[b] + self.dictdm[bp]
-                    + self.shiftlst0[charge]])
+            return self.conjdm0[ind]
 
     def get_ind_dm1(self, c, b, bcharge):
         """
@@ -1043,7 +1037,7 @@ class StateIndexingDM(StateIndexing):
         #     -----
         #   c |   |
         #     -----
-        return self.lenlst[bcharge]*self.dictdm[c] + self.dictdm[b] + self.shiftlst1[bcharge]
+        return self.lenlst[bcharge] * self.dictdm[c] + self.dictdm[b] + self.shiftlst1[bcharge]
 
     def remove_fock_states(self, lin_state_indices):
         StateIndexing.remove_fock_states(self, lin_state_indices)
@@ -1076,10 +1070,10 @@ class StateIndexingDMc(StateIndexing):
             String determining that the states will be augmented by the symmetry.
         """
         StateIndexing.__init__(self, nsingle, indexing, symmetry, nleads)
-        self.ndm0_tot = int(factorial(2*self.nsingle)/factorial(self.nsingle)**2)
-        self.ndm1_tot = int(self.nsingle/(self.nsingle+1)*self.ndm0_tot)
+        self.ndm0_tot = int(factorial(2 * self.nsingle) / factorial(self.nsingle) ** 2)
+        self.ndm1_tot = int(self.nsingle / (self.nsingle + 1) * self.ndm0_tot)
         #
-        self.shiftlst0 = np.zeros(self.ncharge+1, dtype=longnp)
+        self.shiftlst0 = np.zeros(self.ncharge + 1, dtype=longnp)
         self.shiftlst1 = np.zeros(self.ncharge, dtype=longnp)
         self.lenlst = np.zeros(self.ncharge, dtype=longnp)
         self.dictdm = np.zeros(self.nmany, dtype=longnp)
@@ -1101,9 +1095,9 @@ class StateIndexingDMc(StateIndexing):
         self.ndm0_, self.ndm1_, self.npauli_ = 0, 0, 0
         for j1 in range(self.ncharge):
             self.npauli_ += len(statesdm[j1])
-            self.ndm0_ += len(statesdm[j1])**2
-            if j1 < self.ncharge-1:
-                self.ndm1_ += len(statesdm[j1])*len(statesdm[j1+1])
+            self.ndm0_ += len(statesdm[j1]) ** 2
+            if j1 < self.ncharge - 1:
+                self.ndm1_ += len(statesdm[j1]) * len(statesdm[j1 + 1])
         self.set_dictdm()
 
         self.states_changed = True
@@ -1114,20 +1108,18 @@ class StateIndexingDMc(StateIndexing):
         """
         for j1 in range(self.ncharge):
             self.lenlst[j1] = len(self.statesdm[j1])
-            self.shiftlst0[j1+1] = self.shiftlst0[j1] + len(self.statesdm[j1])**2
-            if j1 < self.ncharge-1:
-                self.shiftlst1[j1+1] = (self.shiftlst1[j1]
-                                        + len(self.statesdm[j1])*len(self.statesdm[j1+1]))
-            counter = 0
-            for j2 in self.statesdm[j1]:
+            self.shiftlst0[j1 + 1] = self.shiftlst0[j1] + len(self.statesdm[j1]) ** 2
+            if j1 < self.ncharge - 1:
+                self.shiftlst1[j1 + 1] = self.shiftlst1[j1] + len(self.statesdm[j1]) * len(self.statesdm[j1 + 1])
+            for counter, j2 in enumerate(self.statesdm[j1]):
                 self.dictdm[j2] = counter
-                counter += 1
         self.set_mapdm()
 
     def set_mapdm(self):
         """
         Reduce the number of diagonal matrix elements by using symmetries.
         """
+
         # noinspection PyShadowingNames
         def add_elem(counter, b, bp, charge, dictq=True):
             bbp = self.get_ind_dm0(b, bp, charge, maptype=0)
@@ -1135,9 +1127,10 @@ class StateIndexingDMc(StateIndexing):
             self.booldm0[bbp] = dictq
             if dictq:
                 self.inddm0.update({counter: (b, bp)})
-            return counter+1
+            return counter + 1
+
         #
-        self.mapdm0 = np.ones(self.ndm0_, dtype=longnp)*(-1)
+        self.mapdm0 = np.ones(self.ndm0_, dtype=longnp) * (-1)
         self.booldm0 = np.zeros(self.ndm0_, dtype=boolnp)
         self.conjdm0 = None
         self.inddm0 = {}
@@ -1146,13 +1139,13 @@ class StateIndexingDMc(StateIndexing):
         for charge in range(self.ncharge):
             for b in self.statesdm[charge]:
                 if self.indexing == 'ssq':
-                    (b_ch,  b_sz,  b_ssq,  b_alpha) = self.ind_qn[b]
+                    (b_ch, b_sz, b_ssq, b_alpha) = self.ind_qn[b]
                     if b_ssq == -b_sz:
                         add_elem(counter, b, b, charge)
-                        for sz in range(b_sz+2, b_ssq+1, 2):
-                            b1 = self.qn_ind[(b_ch,  sz, b_ssq,  b_alpha)]
+                        for sz in range(b_sz + 2, b_ssq + 1, 2):
+                            b1 = self.qn_ind[(b_ch, sz, b_ssq, b_alpha)]
                             add_elem(counter, b1, b1, charge, dictq=False)
-                        counter = counter+1
+                        counter = counter + 1
                 else:
                     counter = add_elem(counter, b, b, charge)
         self.npauli = counter
@@ -1165,20 +1158,19 @@ class StateIndexingDMc(StateIndexing):
                     if self.ind_qn[b][1] == self.ind_qn[bp][1]:
                         counter = add_elem(counter, b, bp, charge)
                 elif self.indexing == 'ssq':
-                    (b_ch,  b_sz,  b_ssq,  b_alpha) = self.ind_qn[b]
+                    (b_ch, b_sz, b_ssq, b_alpha) = self.ind_qn[b]
                     (bp_ch, bp_sz, bp_ssq, bp_alpha) = self.ind_qn[bp]
-                    if (b_sz, b_ssq) == (bp_sz, bp_ssq):
-                        if b_ssq == -b_sz:
-                            add_elem(counter, b, bp, charge)
-                            for sz in range(b_sz+2, b_ssq+1, 2):
-                                b1 = self.qn_ind[(b_ch,  sz, b_ssq,  b_alpha)]
-                                b1p = self.qn_ind[(bp_ch, sz, bp_ssq, bp_alpha)]
-                                add_elem(counter, b1, b1p, charge, dictq=False)
-                            counter = counter+1
+                    if (b_sz, b_ssq) == (bp_sz, bp_ssq) and b_ssq == -b_sz:
+                        add_elem(counter, b, bp, charge)
+                        for sz in range(b_sz + 2, b_ssq + 1, 2):
+                            b1 = self.qn_ind[(b_ch, sz, b_ssq, b_alpha)]
+                            b1p = self.qn_ind[(bp_ch, sz, bp_ssq, bp_alpha)]
+                            add_elem(counter, b1, b1p, charge, dictq=False)
+                        counter = counter + 1
                 else:
                     counter = add_elem(counter, b, bp, charge)
         self.ndm0 = counter
-        self.ndm0r = self.npauli+2*(self.ndm0-self.npauli)
+        self.ndm0r = self.npauli + 2 * (self.ndm0 - self.npauli)
         self.ndm1 = self.ndm1_
 
     def get_ind_dm0(self, b, bp, charge, maptype=1):
@@ -1204,14 +1196,13 @@ class StateIndexingDMc(StateIndexing):
         # j = self.dictdm[bp]
         # shiftas = self.shiftlst0[charge]
         # print('index is', l*i + j + shiftas)
+        ind = self.lenlst[charge] * self.dictdm[b] + self.dictdm[bp] + self.shiftlst0[charge]
         if maptype == 0:
-            return self.lenlst[charge]*self.dictdm[b] + self.dictdm[bp] + self.shiftlst0[charge]
+            return ind
         elif maptype == 1:
-            return (self.mapdm0[self.lenlst[charge]*self.dictdm[b] + self.dictdm[bp]
-                    + self.shiftlst0[charge]])
+            return self.mapdm0[ind]
         elif maptype == 2:
-            return (self.booldm0[self.lenlst[charge]*self.dictdm[b] + self.dictdm[bp]
-                    + self.shiftlst0[charge]])
+            return self.booldm0[ind]
 
     def get_ind_dm1(self, c, b, bcharge):
         """
@@ -1238,7 +1229,7 @@ class StateIndexingDMc(StateIndexing):
         #     -----
         #   c |   |
         #     -----
-        return self.lenlst[bcharge]*self.dictdm[c] + self.dictdm[b] + self.shiftlst1[bcharge]
+        return self.lenlst[bcharge] * self.dictdm[c] + self.dictdm[b] + self.shiftlst1[bcharge]
 
     def remove_fock_states(self, lin_state_indices):
         StateIndexing.remove_fock_states(self, lin_state_indices)

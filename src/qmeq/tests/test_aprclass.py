@@ -10,14 +10,14 @@ def test_Approach2vN_kpnt():
     assert appr.Ek_grid.tolist() == [-1000, -500, 0, 500, 1000]
     appr.funcp.kpnt = 6
     appr.make_Ek_grid()
-    assert appr.Ek_grid.tolist() == [-1000, -600,  -200, 200, 600, 1000]
+    assert appr.Ek_grid.tolist() == [-1000, -600, -200, 200, 600, 1000]
     #
     system = qmeq.Builder(1, {}, {}, 1, {}, {}, {}, {0: 1000}, kpnt=5, kerntype='2vN')
     system.appr.make_Ek_grid()
     assert system.appr.Ek_grid.tolist() == [-1000, -500, 0, 500, 1000]
     system.kpnt = 6
     system.appr.make_Ek_grid()
-    assert system.appr.Ek_grid.tolist() == [-1000, -600,  -200, 200, 600, 1000]
+    assert system.appr.Ek_grid.tolist() == [-1000, -600, -200, 200, 600, 1000]
 
 
 def test_Approach2vN_make_Ek_grid():

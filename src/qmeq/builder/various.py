@@ -27,7 +27,7 @@ def get_charge(self, b):
     return sum(self.si.get_state(b))
 
 
-def multiarray_sort(arr, srt=[0]):
+def multiarray_sort(arr, srt=(0,)):
     """
     Sort rows of a two-dimensional array for a given
     hierarchy of rows.
@@ -116,9 +116,9 @@ def get_phi0(self, b_, bp_):
                 phi0bbp = self.phi0[ind]
             else:
                 ndm0, npauli = self.si.ndm0, self.si.npauli
-                phi0bbp = (self.phi0[ind] + 1j*self.phi0[ndm0-npauli+ind]
-                           * (+1 if conj else -1)
-                           * (0 if ind < npauli else 1))
+                sign = +1 if conj else -1
+                offdiag = 0 if ind < npauli else 1
+                phi0bbp = self.phi0[ind] + 1j * self.phi0[ndm0 - npauli + ind] * sign * offdiag
     return phi0bbp
 
 
@@ -149,10 +149,10 @@ def get_phi1(self, l, c_, b_):
         ccharge = sum(self.si.get_state(c))
         bcharge = sum(self.si.get_state(b))
         phi1cb = 0.0
-        if ccharge == bcharge+1:
+        if ccharge == bcharge + 1:
             ind = self.si.get_ind_dm1(c, b, bcharge)
             phi1cb = self.phi1[l, ind]
-        elif ccharge+1 == bcharge:
+        elif ccharge + 1 == bcharge:
             ind = self.si.get_ind_dm1(b, c, ccharge)
             phi1cb = self.phi1[l, ind].conjugate()
         return phi1cb
@@ -259,7 +259,7 @@ def remove_coherences(self, dE):
         if si.mapdm0[i] != -1:
             ind = si.mapdm0[i]
             b, bp = si.inddm0[ind]
-            if abs(E[b]-E[bp]) > dE:
+            if abs(E[b] - E[bp]) > dE:
                 si.mapdm0[i] = -1
             else:
                 ilst.append(i)
@@ -276,8 +276,8 @@ def remove_coherences(self, dE):
             ind = indlst[i]
             indlst[i] = count
     # Relabel the density matrix elements
-    si.ndm0 = count+1
-    si.ndm0r = 2*si.ndm0-si.npauli
+    si.ndm0 = count + 1
+    si.ndm0r = 2 * si.ndm0 - si.npauli
     for i in range(len(indlst)):
         si.mapdm0[ilst[i]] = indlst[i]
 
@@ -297,8 +297,8 @@ def remove_states(self, dE):
     self.si.statesdm : list
         (Modifies) List containing indices of many-body state under consideration.
     """
-    Emax = min(self.qd.Ea)+dE
-    statesdm = [[] for _ in range(self.si.nsingle+1)]
+    Emax = min(self.qd.Ea) + dE
+    statesdm = [[] for _ in range(self.si.nsingle + 1)]
     for charge in range(self.si.ncharge):
         for b in self.si.chargelst[charge]:
             if self.qd.Ea[b] < Emax:
@@ -344,64 +344,55 @@ def print_state(self, b_, eps=0.0, prntq=True, filename=None, separator=''):
     si = self.si
     b = si.states_order[b_]
     Eb = self.qd.Ea[b]
-    sout = ('Energy: ' + str(Eb)+'\n' +
-            'Eigenstate coefficients:')
+    sout = f'Energy: {Eb}\nEigenstate coefficients:'
     #
     if si.indexing == 'sz':
-        charge, sz, alpha = si.ind_qn[b]
+        charge, sz, _alpha = si.ind_qn[b]
         sout = 'S^z [in units of 1/2]: ' + str(sz) + '\n' + sout
         szind = sz_to_ind(sz, charge, si.nsingle)
         ind = si.szlst[charge][szind].index(b)
-        coeffs = np.array([abs(self.qd.vecslst[charge][szind][:, ind]),
-                           range(len(si.szlst[charge][szind]))])
+        coeffs = np.array([abs(self.qd.vecslst[charge][szind][:, ind]), range(len(si.szlst[charge][szind]))])
         coeffs = np.array(multiarray_sort(coeffs)[1], dtype=int)
         # for j1 in range(len(si.szlst[charge][szind])):
         for j1 in reversed(coeffs):
             sn = si.szlst[charge][szind][j1]
             val = self.qd.vecslst[charge][szind][j1, ind]
             if abs(val) >= eps:
-                sout = sout + '\n'+'    |'+si.get_state(sn, strq=True)+'>: ' + str(val)
+                sout = sout + '\n' + '    |' + si.get_state(sn, strq=True) + '>: ' + str(val)
     elif si.indexing == 'ssq':
-        charge, sz, ssq, alpha = si.ind_qn[b]
-        sout = ('S^z [in units of 1/2]: ' + str(sz) + '\n' +
-                'S^2 [in units of 1/2]: ' + str(ssq) + '\n' + sout)
+        charge, sz, ssq, _alpha = si.ind_qn[b]
+        sout = f'S^z [in units of 1/2]: {sz}\nS^2 [in units of 1/2]: {ssq}\n{sout}'
         szind = sz_to_ind(sz, charge, si.nsingle)
         ssqind = ssq_to_ind(ssq, sz)
         ind = si.ssqlst[charge][szind][ssqind].index(b)
-        coeffs = np.array([abs(self.qd.vecslst[charge][szind][ssqind][:, ind]),
-                           range(len(si.szlst[charge][szind]))])
+        coeffs = np.array([abs(self.qd.vecslst[charge][szind][ssqind][:, ind]), range(len(si.szlst[charge][szind]))])
         coeffs = np.array(multiarray_sort(coeffs)[1], dtype=int)
         # for j1 in range(len(si.szlst[charge][szind])):
         for j1 in reversed(coeffs):
             sn = si.szlst[charge][szind][j1]
             val = self.qd.vecslst[charge][szind][ssqind][j1, ind]
             if abs(val) >= eps:
-                sout = sout + '\n'+'    |'+si.get_state(sn, strq=True)+'>: ' + str(val)
+                sout = sout + '\n' + '    |' + si.get_state(sn, strq=True) + '>: ' + str(val)
     else:
-        charge, alpha = si.ind_qn[b]
+        charge, _alpha = si.ind_qn[b]
         # ind = si.dictdm[b]
         ind = si.chargelst[charge].index(b)
-        coeffs = np.array([abs(self.qd.vecslst[charge][:, ind]),
-                           range(len(si.chargelst[charge]))])
+        coeffs = np.array([abs(self.qd.vecslst[charge][:, ind]), range(len(si.chargelst[charge]))])
         coeffs = np.array(multiarray_sort(coeffs)[1], dtype=int)
         # for j1 in range(len(si.chargelst[charge])):
         for j1 in reversed(coeffs):
             sn = si.chargelst[charge][j1]
             val = self.qd.vecslst[charge][j1, ind]
             if abs(val) >= eps:
-                sout = sout + '\n'+'    |'+si.get_state(sn, strq=True)+'>: ' + str(val)
+                sout = sout + '\n' + '    |' + si.get_state(sn, strq=True) + '>: ' + str(val)
     #
-    sout = (separator +
-            'Sorted label: ' + str(b_) + '\n' +
-            'Original label: ' + str(b) + '\n' +
-            'Charge: ' + str(charge) + '\n' + sout)
+    sout = f'{separator}Sorted label: {b_}\nOriginal label: {b}\nCharge: {charge}\n{sout}'
     #
     if filename is not None:
         with open(filename, 'a') as f:
-            f.writelines(sout+'\n')
+            f.writelines(sout + '\n')
     if prntq:
         print(sout)
-    pass
 
 
 def print_all_states(self, filename, eps=0.0, separator='', mode='w'):
@@ -427,4 +418,3 @@ def print_all_states(self, filename, eps=0.0, separator='', mode='w'):
         f.close()
     for ind in range(self.si.nmany):
         print_state(self, ind, eps, False, filename, separator)
-    pass

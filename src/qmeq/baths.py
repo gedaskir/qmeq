@@ -50,14 +50,14 @@ def elph_construct_Vbbp(baths, velph, Vbbp_=None):
             elif state[j2] == 1 and state[j3] == 0:
                 # Calculate fermion sign for added/removed electrons in a given state
                 # Note that if j3 is larger than j2 additional sign appears for flipping j3 with j2
-                fsign = np.power(-1, sum(state[0:j2])+sum(state[0:j3])) * (+1 if j2 > j3 else -1)
+                fsign = np.power(-1, sum(state[0:j2]) + sum(state[0:j3])) * (+1 if j2 > j3 else -1)
                 statep = list(state)
                 statep[j2] = 0
                 statep[j3] = 1
                 ind = si.get_ind(statep)
                 if ind is None:
                     continue
-                Vbbp[j4, ind, j1] += vamp*fsign
+                Vbbp[j4, ind, j1] += vamp * fsign
     return Vbbp
 
 
@@ -107,8 +107,8 @@ def elph_rotate_Vbbp(Vbbp0, vecslst, si, indexing=None, mtype=complex):
                     continue
                 i1 = si.szlst[charge][szind][0]
                 i2 = si.szlst[charge][szind][-1] + 1
-                Vbbp[l, i1:i2][:, i1:i2] = np.dot(vecslst[charge][szind].conj().T,
-                                                  np.dot(Vbbp0[l, i1:i2][:, i1:i2], vecslst[charge][szind]))
+                vecslst1 = vecslst[charge][szind]
+                Vbbp[l, i1:i2][:, i1:i2] = np.dot(vecslst1.conj().T, np.dot(Vbbp0[l, i1:i2][:, i1:i2], vecslst1))
     elif indexingp == 'ssq':
         for l, charge in itertools.product(range(si.nbaths), range(si.ncharge)):
             szrng = szrange(charge, si.nsingle)
@@ -124,8 +124,8 @@ def elph_rotate_Vbbp(Vbbp0, vecslst, si, indexing=None, mtype=complex):
                 continue
             i1 = si.chargelst[charge][0]
             i2 = si.chargelst[charge][-1] + 1
-            Vbbp[l, i1:i2][:, i1:i2] = np.dot(vecslst[charge].conj().T,
-                                              np.dot(Vbbp0[l, i1:i2][:, i1:i2], vecslst[charge]))
+            vecslst1 = vecslst[charge]
+            Vbbp[l, i1:i2][:, i1:i2] = np.dot(vecslst1.conj().T, np.dot(Vbbp0[l, i1:i2][:, i1:i2], vecslst1))
     return Vbbp
 
 
@@ -164,20 +164,18 @@ def make_velph_dict(velph, si, add_zeros=False):
     else:
         velph_dict = {}
     #
-    if si.symmetry is 'spin':
+    if si.symmetry == 'spin':
         velph_dict_spin = dict(velph_dict)
         for j0 in velph_dict:
             j1, j2, j3 = j0
             vamp = velph_dict[j0]
-            velph_dict_spin.update({(j1,
-                                     j2+si.nsingle_sym,
-                                     j3+si.nsingle_sym): vamp})
+            velph_dict_spin.update({(j1, j2 + si.nsingle_sym, j3 + si.nsingle_sym): vamp})
         return velph_dict_spin
     else:
         return velph_dict
 
 
-class PhononBaths(object):
+class PhononBaths:
     """
     Class for defining electron-phonon couplings from baths to the quantum dot.
 
@@ -283,7 +281,7 @@ class PhononBaths(object):
             velph_add = {}
             for j0 in velph:
                 if j0 in self.velph:
-                    velph_diff = velph[j0]-self.velph[j0]
+                    velph_diff = velph[j0] - self.velph[j0]
                     if velph_diff != 0:
                         velph_add.update({j0: velph_diff})
                         self.velph[j0] += velph_diff
