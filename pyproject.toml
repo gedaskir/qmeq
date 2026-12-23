@@ -64,6 +64,7 @@ lint = [
     "zizmor==1.33.1",
     # Within required-version in [tool.ruff]
     "ruff==0.17.8",
+    "cython-lint==0.22.1",
 ]
 
 [tool.ruff]
