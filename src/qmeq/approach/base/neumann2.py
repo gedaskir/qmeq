@@ -491,9 +491,9 @@ class TermsCalculator2vN:
                 for b1, a1 in itertools.product(statesdm[bcharge], statesdm[acharge]):
                     b1a1 = si.get_ind_dm1(b1, a1, acharge)
                     for l1 in range(nleads):
-                        kern1[cb, b1a1] -= +Tba[l1, c, b1]*Tba[l1, a1, b]*(
-                                             + func_2vN(+(Ek-E[b1]+E[b]), l1, +1, hfkp)
-                                             - func_2vN(-(Ek-E[c]+E[a1]), l1, -1, hfkp))
+                        gamma_cb1_a1b = Tba[l1, c, b1]*Tba[l1, a1, b]
+                        kern1[cb, b1a1] -= +gamma_cb1_a1b*func_2vN(+(Ek-E[b1]+E[b]), l1, +1, hfkp)
+                        kern1[cb, b1a1] -= -gamma_cb1_a1b*func_2vN(-(Ek-E[c]+E[a1]), l1, -1, hfkp)
                 # 6th and 8th terms
                 for b1 in statesdm[bcharge]:
                     cb1 = si.get_ind_dm1(c, b1, bcharge)
@@ -518,9 +518,9 @@ class TermsCalculator2vN:
                 for d1, c1 in itertools.product(statesdm[dcharge], statesdm[ccharge]):
                     d1c1 = si.get_ind_dm1(d1, c1, ccharge)
                     for l1 in range(nleads):
-                        kern1[cb, d1c1] -= +Tba[l1, c, d1]*Tba[l1, c1, b]*(
-                                             + func_2vN(+(Ek-E[c]+E[c1]), l1, +1, hfkm)
-                                             - func_2vN(-(Ek-E[d1]+E[b]), l1, -1, hfkm))
+                        gamma_cd1_c1b = Tba[l1, c, d1]*Tba[l1, c1, b]
+                        kern1[cb, d1c1] -= +gamma_cd1_c1b*func_2vN(+(Ek-E[c]+E[c1]), l1, +1, hfkm)
+                        kern1[cb, d1c1] -= -gamma_cd1_c1b*func_2vN(-(Ek-E[d1]+E[b]), l1, -1, hfkm)
 
         kern1_inv = np.linalg.inv(kern1)
         kern0 = np.dot(kern1_inv, kern0)

@@ -75,8 +75,8 @@ class Approach1vN(Approach):
                 bap = si.get_ind_dm1(b, ap, acharge)
                 fct_aap = 0
                 for l in range(nleads):
-                    fct_aap += (+ Tba[l, b, a]*Tba[l, ap, bp]*phi1fct[l, bpa, 0].conjugate()
-                                - Tba[l, b, a]*Tba[l, ap, bp]*phi1fct[l, bap, 0])
+                    fct_aap += +Tba[l, b, a]*Tba[l, ap, bp]*phi1fct[l, bpa, 0].conjugate()
+                    fct_aap += -Tba[l, b, a]*Tba[l, ap, bp]*phi1fct[l, bap, 0]
                 kh.set_matrix_element(fct_aap, b, bp, bcharge, a, ap, acharge)
         # --------------------------------------------------
         for bpp in statesdm[bcharge]:
@@ -110,8 +110,8 @@ class Approach1vN(Approach):
                 cpb = si.get_ind_dm1(cp, b, bcharge)
                 fct_ccp = 0
                 for l in range(nleads):
-                    fct_ccp += (+ Tba[l, b, c]*Tba[l, cp, bp]*phi1fct[l, cbp, 1]
-                                - Tba[l, b, c]*Tba[l, cp, bp]*phi1fct[l, cpb, 1].conjugate())
+                    fct_ccp += +Tba[l, b, c]*Tba[l, cp, bp]*phi1fct[l, cbp, 1]
+                    fct_ccp += -Tba[l, b, c]*Tba[l, cp, bp]*phi1fct[l, cpb, 1].conjugate()
                 kh.set_matrix_element(fct_ccp, b, bp, bcharge, c, cp, ccharge)
         # --------------------------------------------------
 
