@@ -46,7 +46,8 @@ def test_construct_manybody_eigenstates():
     qd = QuantumDot({}, {}, si)
     statelst = [1, 2, 4, 8]  # si.chargelst[1]
     ham_vals, _ham_vecs = construct_manybody_eigenstates(qd, p.hsingle, p.coulomb, statelst)
-    assert norm(ham_vals - np.array([-18.506249023742555, -18.506249023742555, 21.50624902374256, 21.50624902374256])) < EPS
+    vals_ref = np.array([-18.506249023742555, -18.506249023742555, 21.50624902374256, 21.50624902374256])
+    assert norm(ham_vals - vals_ref) < EPS
     statelst = [3, 5, 6, 9, 10, 12]  # si.chargelst[2]
     ham_vals, _ham_vecs = construct_manybody_eigenstates(qd, p.hsingle, p.coulomb, statelst)
     assert norm(ham_vals - np.array([10.82683790853667, 33.0, 33.0, 33.0, 82.96879990127198, 105.20436219019136])) < EPS
@@ -92,8 +93,10 @@ def test_operator_ssquare():
 def test_ssquare_eigenstates():
     si = StateIndexing(4, indexing='ssq')
     assert ssquare_eigenstates(2, -2, si)[0].tolist() == [[1]]
-    assert norm(ssquare_eigenstates(2,  0, si)[0] - np.array([[1.0, 0.0, 0.0], [0.0, -0.5*np.sqrt(2), 0.0], [0.0, -0.5*np.sqrt(2), 0.0], [0.0, 0.0, 1.0]])) < EPS
-    assert norm(ssquare_eigenstates(2,  0, si)[1] - np.array([[0.0], [-0.5*np.sqrt(2)], [0.5*np.sqrt(2)], [0.0]])) < EPS
+    vecs_ref = np.array([[1.0, 0.0, 0.0], [0.0, -0.5*np.sqrt(2), 0.0], [0.0, -0.5*np.sqrt(2), 0.0], [0.0, 0.0, 1.0],])
+    assert norm(ssquare_eigenstates(2,  0, si)[0] - vecs_ref) < EPS
+    vecs_ref = np.array([[0.0], [-0.5*np.sqrt(2)], [0.5*np.sqrt(2)], [0.0]])
+    assert norm(ssquare_eigenstates(2,  0, si)[1] - vecs_ref) < EPS
     assert ssquare_eigenstates(2, -2, si)[0].tolist() == [[1]]
 
 
@@ -102,7 +105,8 @@ def test_ssquare_all_szlow():
     rez = ssquare_all_szlow(si)
     assert rez[0][0].tolist() == [[1.0]]
     assert rez[1][0].tolist() == [[1.0, 0.0], [0.0, 1.0]]
-    assert norm(rez[2][0].tolist() - np.array([[1.0, 0.0, 0.0], [0.0, -0.5*np.sqrt(2), 0.0], [0.0, -0.5*np.sqrt(2), 0.0], [0.0, 0.0, 1.0]])) < EPS
+    vecs_ref = np.array([[1.0, 0.0, 0.0], [0.0, -0.5*np.sqrt(2), 0.0], [0.0, -0.5*np.sqrt(2), 0.0], [0.0, 0.0, 1.0],])
+    assert norm(rez[2][0].tolist() - vecs_ref) < EPS
     assert norm(rez[2][1].tolist() - np.array([[0.0], [-0.5*np.sqrt(2)], [0.5*np.sqrt(2)], [0.0]])) < EPS
     assert rez[3][0].tolist() == [[1.0, 0.0], [0.0, 1.0]]
     assert rez[4][0].tolist() == [[1.0]]
@@ -228,35 +232,41 @@ def test_QuantumDot(symmetry=None):
         #
         if symmetry == 'spin':
             qd.add(hsingle={(0,0):1.23, (0,1):0.77}, coulomb={(0,0,0,0):0.55})
-            assert norm(norm(make_hsingle_mtr(qd.hsingle, 4) - make_hsingle_mtr({(0,0):e1+1.23, (2,2):e1+1.23, (1,1):e2, (3,3):e2, (0,1):omega+0.77, (2,3):omega+0.77}, 4))) < EPS
+            hsingle_ref = {(0,0):e1+1.23, (2,2):e1+1.23, (1,1):e2, (3,3):e2, (0,1):omega+0.77, (2,3):omega+0.77}
+            assert norm(norm(make_hsingle_mtr(qd.hsingle, 4) - make_hsingle_mtr(hsingle_ref, 4))) < EPS
             assert norm(qd.coulomb[(0,2,2,0)] - (uintra+0.55)) < EPS
-            qd.change(hsingle={(0,0):1.23, (0,1):0.77}, coulomb={(0,0,0,0):0.55})  # , coulomb={1: 2.13}
-            assert norm(norm(make_hsingle_mtr(qd.hsingle, 4) - make_hsingle_mtr({(0,0):1.23, (2,2):1.23, (1,1):e2, (3,3):e2, (0,1):0.77, (2,3):0.77}, 4))) < EPS
+            qd.change(hsingle={(0,0):1.23, (0,1):0.77}, coulomb={(0,0,0,0):0.55})
+            hsingle_ref = {(0,0):1.23, (2,2):1.23, (1,1):e2, (3,3):e2, (0,1):0.77, (2,3):0.77}
+            assert norm(norm(make_hsingle_mtr(qd.hsingle, 4) - make_hsingle_mtr(hsingle_ref, 4))) < EPS
             assert norm(qd.coulomb[(0,2,2,0)] - 0.55) < EPS
         else:
             qd.add(hsingle={(0,0):1.23, (2,2):1.23, (0,1):0.77, (2,3):0.77}, coulomb={(0,2,2,0):0.55})
-            assert norm(norm(make_hsingle_mtr(qd.hsingle, 4) - make_hsingle_mtr({(0,0):e1+1.23, (2,2):e1+1.23, (1,1):e2, (3,3):e2, (0,1):omega+0.77, (2,3):omega+0.77}, 4))) < EPS
+            hsingle_ref = {(0,0):e1+1.23, (2,2):e1+1.23, (1,1):e2, (3,3):e2, (0,1):omega+0.77, (2,3):omega+0.77}
+            assert norm(norm(make_hsingle_mtr(qd.hsingle, 4) - make_hsingle_mtr(hsingle_ref, 4))) < EPS
             assert norm(qd.coulomb[(0,2,2,0)] - (uintra+0.55)) < EPS
-            qd.change(hsingle={(0,0):1.23, (2,2):1.23, (0,1):0.77, (2,3):0.77}, coulomb={(0,2,2,0):0.55})  # , coulomb={1: 2.13}
-            assert norm(norm(make_hsingle_mtr(qd.hsingle, 4) - make_hsingle_mtr({(0,0):1.23, (2,2):1.23, (1,1):e2, (3,3):e2, (0,1):0.77, (2,3):0.77}, 4))) < EPS
+            qd.change(hsingle={(0,0):1.23, (2,2):1.23, (0,1):0.77, (2,3):0.77}, coulomb={(0,2,2,0):0.55})
+            hsingle_ref = {(0,0):1.23, (2,2):1.23, (1,1):e2, (3,3):e2, (0,1):0.77, (2,3):0.77}
+            assert norm(norm(make_hsingle_mtr(qd.hsingle, 4) - make_hsingle_mtr(hsingle_ref, 4))) < EPS
             assert norm(qd.coulomb[(0,2,2,0)] - 0.55) < EPS
 
         qd.diagonalise()
         assert norm(qd.Ea - data1[indexing]) < EPS
         if indexing in ('Lin', 'charge'):
             assert norm(qd.hamlst[0] - [[0.0]]) < EPS
-            assert norm(qd.hamlst[1] - [[2.0, 0.77, 0.0, 0.0], [0.77, 1.23, 0.0, 0.0], [0.0, 0.0, 2.0, 0.77], [0.0, 0.0, 0.77, 1.23]]) < EPS
-            # fmt: off
-            assert norm(qd.hamlst[2] - [[33.23, 0.0, 0.0, 0.0, 0.0, 0.0], [0.0, 84.0, 0.77, 0.77, 0.0, 0.0], [0.0, 0.77, 33.23, 0.0, 0.77, 0.0], [0.0, 0.77, 0.0, 33.23, 0.77, 0.0], [0.0, 0.0, 0.77, 0.77, 3.01, 0.0], [0.0, 0.0, 0.0, 0.0, 0.0, 33.23]]) < EPS
-            # fmt: on
-            assert norm(qd.hamlst[3] - [[145.23, 0.77, 0.0, 0.0], [0.77, 65.01, 0.0, 0.0], [0.0, 0.0, 145.23, 0.77], [0.0, 0.0, 0.77, 65.01]]) < EPS
+            ham_ref = [[2.0, 0.77, 0.0, 0.0], [0.77, 1.23, 0.0, 0.0], [0.0, 0.0, 2.0, 0.77], [0.0, 0.0, 0.77, 1.23],]
+            assert norm(qd.hamlst[1] - ham_ref) < EPS
+            ham_ref = [[33.23, 0.0, 0.0, 0.0, 0.0, 0.0], [0.0, 84.0, 0.77, 0.77, 0.0, 0.0], [0.0, 0.77, 33.23, 0.0, 0.77, 0.0], [0.0, 0.77, 0.0, 33.23, 0.77, 0.0], [0.0, 0.0, 0.77, 0.77, 3.01, 0.0], [0.0, 0.0, 0.0, 0.0, 0.0, 33.23],]
+            assert norm(qd.hamlst[2] - ham_ref) < EPS
+            ham_ref = [[145.23, 0.77, 0.0, 0.0], [0.77, 65.01, 0.0, 0.0], [0.0, 0.0, 145.23, 0.77], [0.0, 0.0, 0.77, 65.01],]
+            assert norm(qd.hamlst[3] - ham_ref) < EPS
             assert norm(qd.hamlst[4] - [[207.01]]) < EPS
         elif indexing == 'sz':
             assert norm(qd.hamlst[0][0] - [[0.0]]) < EPS
             assert norm(qd.hamlst[1][0] - [[2.0, 0.77], [0.77, 1.23]]) < EPS
             assert norm(qd.hamlst[1][1] - [[2.0, 0.77], [0.77, 1.23]]) < EPS
             assert norm(qd.hamlst[2][0] - [[33.23]]) < EPS
-            assert norm(qd.hamlst[2][1] - [[84.0, 0.77, 0.77, 0.0], [0.77, 33.23, 0.0, 0.77], [0.77, 0.0, 33.23, 0.77], [0.0, 0.77, 0.77, 3.01]]) < EPS
+            ham_ref = [[84.0, 0.77, 0.77, 0.0], [0.77, 33.23, 0.0, 0.77], [0.77, 0.0, 33.23, 0.77], [0.0, 0.77, 0.77, 3.01],]
+            assert norm(qd.hamlst[2][1] - ham_ref) < EPS
             assert norm(qd.hamlst[2][2] - [[33.23]]) < EPS
             assert norm(qd.hamlst[3][0] - [[145.23, 0.77], [0.77, 65.01]]) < EPS
             assert norm(qd.hamlst[3][1] - [[145.23, 0.77], [0.77, 65.01]]) < EPS
@@ -266,7 +276,8 @@ def test_QuantumDot(symmetry=None):
             assert norm(qd.hamlst[1][0] - [[2.0, 0.77], [0.77, 1.23]]) < EPS
             assert qd.hamlst[1][1] is None
             assert qd.hamlst[2][0] is None
-            assert norm(qd.hamlst[2][1] - [[84.0, 0.77, 0.77, 0.0], [0.77, 33.23, 0.0, 0.77], [0.77, 0.0, 33.23, 0.77], [0.0, 0.77, 0.77, 3.01]]) < EPS
+            ham_ref = [[84.0, 0.77, 0.77, 0.0], [0.77, 33.23, 0.0, 0.77], [0.77, 0.0, 33.23, 0.77], [0.0, 0.77, 0.77, 3.01],]
+            assert norm(qd.hamlst[2][1] - ham_ref) < EPS
             assert qd.hamlst[2][2] is None
             assert norm(qd.hamlst[3][0] - [[145.23, 0.77], [0.77, 65.01]]) < EPS
             assert qd.hamlst[3][1] is None

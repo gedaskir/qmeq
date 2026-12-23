@@ -49,7 +49,7 @@ class ParametersDoubleDotSpinless:
         self.tlst = [temp, temp]
         self.dlst = [dband, dband]
         self.dlst2 = [[-dband+vbias/2, dband+vbias/2],
-                      [-dband-vbias/2, dband-vbias/2]]
+                      [-dband-vbias/2, dband-vbias/2],]
         #
         self.nsingle, self.nleads = 2, 2
         self.kpnt = np.power(2, 9)

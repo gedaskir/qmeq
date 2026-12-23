@@ -79,17 +79,15 @@ class SpinfulDoubleDotWithElPh(BuilderElPh):
 
         # Initialise the system
         BuilderElPh.__init__(self,
-            nsingle, hsingle, coulomb,
-            nleads, tleads, mulst, tlst, dband,
-            nbaths, yelph, tlst_ph, dband_ph,
-            bath_func=bath_func,
-            kerntype=kerntype,
-            itype=itype,
-            itype_ph=itype_ph,
-            symq=symq,
-            mfreeq=mfreeq,
-            indexing=indexing,
-            symmetry='spin')
+                             # Dot parameters
+                             nsingle, hsingle, coulomb,
+                             # Tunneling and lead parameters
+                             nleads, tleads, mulst, tlst, dband,
+                             # Phonon baths and electron-phonon coupling parameters
+                             nbaths, yelph, tlst_ph, dband_ph, bath_func=bath_func,
+                             # Master equation parameters
+                             kerntype=kerntype, itype=itype, itype_ph=itype_ph, symq=symq, mfreeq=mfreeq,
+                             indexing=indexing, symmetry='spin')
 
     # ------------------------------------------------
 
@@ -118,8 +116,8 @@ def save_Builder_double_dot_spinful(fname='data_builder_elph.py'):
         system = SpinfulDoubleDotWithElPh(kerntype=kerntype, itype=itype, itype_ph=itype_ph)
         system.solve()
         attr = kerntype+str(itype)+str(itype_ph)
-        data = data+' '*4+'\''+attr+'current\': '+str(system.current.tolist())+',\n'
-        data = data+' '*4+'\''+attr+'energy_current\': '+str(system.energy_current.tolist())
+        data = data + f"    '{attr}current': {system.current.tolist()},\n"
+        data = data + f"    '{attr}energy_current': {system.energy_current.tolist()}"
         data = data + ('\n    }' if kerntype == 'pyLindblad' and itype == 2 and itype_ph == 2 else ',\n' )
     #
     with open(fname, 'w') as f:

@@ -115,6 +115,7 @@ class Calcs:
 
 def save_Builder_double_dot_spinful(fname='data_builder.py'):
     p = ParametersDoubleDotSpinful()
+    args = (p.nsingle, p.hsingle, p.coulomb, p.nleads, p.tleads, p.mulst, p.tlst, p.dlst)
     # data = {}
     kerns = ['Pauli', 'Redfield', '1vN', 'Lindblad', 'pyPauli', 'pyRedfield', 'py1vN', 'pyLindblad']
     # kerns = ['Pauli']
@@ -124,12 +125,11 @@ def save_Builder_double_dot_spinful(fname='data_builder.py'):
         if kerntype in {'Pauli', 'pyPauli', 'Lindblad', 'pyLindblad'} and itype in [0, 1]:
             continue
 
-        system = Builder(p.nsingle, p.hsingle, p.coulomb, p.nleads, p.tleads, p.mulst, p.tlst, p.dlst,
-                         kerntype=kerntype, itype=itype)
+        system = Builder(*args, kerntype=kerntype, itype=itype)
         system.solve()
         attr = kerntype+str(itype)
-        data = data+' '*4+'\''+attr+'current\': '+str(system.current.tolist())+',\n'
-        data = data+' '*4+'\''+attr+'energy_current\': '+str(system.energy_current.tolist())
+        data = data + f"    '{attr}current': {system.current.tolist()},\n"
+        data = data + f"    '{attr}energy_current': {system.energy_current.tolist()}"
         data = data + ('\n    }' if kerntype == 'pyLindblad' and itype == 2 else ',\n')
     #
     with open(fname, 'w') as f:
@@ -139,6 +139,7 @@ def save_Builder_double_dot_spinful(fname='data_builder.py'):
 def test_Builder_double_dot_spinful():
     from qmeq.tests.data_builder import data
     p = ParametersDoubleDotSpinful()
+    args = (p.nsingle, p.hsingle, p.coulomb, p.nleads, p.tleads, p.mulst, p.tlst, p.dlst)
     calcs = Calcs()
 
     # Check if the results agree with previously calculated data
@@ -147,12 +148,12 @@ def test_Builder_double_dot_spinful():
     itypes = [0, 1, 2]
     repetitions = 3
     for kerntype, itype in itertools.product(kerns, itypes):
-        if ((kerntype in {'Pauli', 'pyPauli', 'Lindblad', 'pyLindblad'} and itype in [0, 1])
-                or (kerntype in {'RTD', 'pyRTD'} and itype in [0, 2])):
+        if kerntype in {'Pauli', 'pyPauli', 'Lindblad', 'pyLindblad'} and itype in [0, 1]:
+            continue
+        if kerntype in {'RTD', 'pyRTD'} and itype in [0, 2]:
             continue
 
-        system = Builder(p.nsingle, p.hsingle, p.coulomb, p.nleads, p.tleads, p.mulst, p.tlst, p.dlst,
-                         kerntype=kerntype, itype=itype)
+        system = Builder(*args, kerntype=kerntype, itype=itype)
 
         for i in range(repetitions):
             system.solve()
@@ -178,8 +179,7 @@ def test_Builder_double_dot_spinful():
     # Check least-squares solution with non-square matrix, i.e., symq=False
     for kerntype in kerns:
         itype = 1 if kerntype in ('pyRTD', 'RTD') else 2
-        system = Builder(p.nsingle, p.hsingle, p.coulomb, p.nleads, p.tleads, p.mulst, p.tlst, p.dlst,
-                         kerntype=kerntype, itype=itype, symq=False)
+        system = Builder(*args, kerntype=kerntype, itype=itype, symq=False)
 
         for i in range(repetitions):
             system.solve()
@@ -193,8 +193,7 @@ def test_Builder_double_dot_spinful():
     # Check matrix-free methods
     for kerntype in kerns:
         itype = 2
-        system = Builder(p.nsingle, p.hsingle, p.coulomb, p.nleads, p.tleads, p.mulst, p.tlst, p.dlst,
-                         kerntype=kerntype, itype=itype, mfreeq=True)
+        system = Builder(*args, kerntype=kerntype, itype=itype, mfreeq=True)
 
         for i in range(repetitions):
             system.solve()
@@ -205,8 +204,7 @@ def test_Builder_double_dot_spinful():
     # Check results with different indexing
     indexings = ['Lin', 'charge', 'sz', 'ssq']
     for kerntype, indexing in itertools.product(kerns, indexings):
-        system = Builder(p.nsingle, p.hsingle, p.coulomb, p.nleads, p.tleads, p.mulst, p.tlst, p.dlst,
-                         kerntype=kerntype, itype=2, indexing=indexing)
+        system = Builder(*args, kerntype=kerntype, itype=2, indexing=indexing)
 
         for i in range(repetitions):
             system.solve()
@@ -223,9 +221,9 @@ def test_Builder_double_dot_spinless_2vN():
     kerns += ['py2vN'] if CHECK_PY else []
     indexings = ['Lin', 'charge']
     p = ParametersDoubleDotSpinless()
+    args = (p.nsingle, p.hsingle, p.coulomb, p.nleads, p.tleads, p.mulst, p.tlst, p.dlst)
     for kerntype, indexing in itertools.product(kerns, indexings):
-        system = Builder(p.nsingle, p.hsingle, p.coulomb, p.nleads, p.tleads, p.mulst, p.tlst, p.dlst,
-                         kerntype=kerntype, indexing=indexing, kpnt=p.kpnt)
+        system = Builder(*args, kerntype=kerntype, indexing=indexing, kpnt=p.kpnt)
         system.solve(niter=5)
         assert norm(system.current - data_current['2vN']) < EPS
         assert norm(system.energy_current - data_energy_current['2vN']) < EPS
@@ -246,9 +244,9 @@ def test_Builder_single_orbital_spinful():
     indexings = ['Lin', 'charge', 'sz', 'ssq']
     itypes = [0, 1, 2]
     p = ParametersSingleOrbitalSpinful()
+    args = (p.nsingle, p.hsingle, p.coulomb, p.nleads, p.tleads, p.mulst, p.tlst, p.dlst)
     for kerntype, indexing, itype in itertools.product(kerns, indexings, itypes):
-        system = Builder(p.nsingle, p.hsingle, p.coulomb, p.nleads, p.tleads, p.mulst, p.tlst, p.dlst,
-                         kerntype=kerntype, indexing=indexing, itype=itype)
+        system = Builder(*args, kerntype=kerntype, indexing=indexing, itype=itype)
         system.solve()
         assert norm(system.current - data_current['Pauli']) < EPS
         assert norm(system.energy_current - data_energy_current['Pauli']) < EPS
@@ -257,8 +255,7 @@ def test_Builder_single_orbital_spinful():
     kerns += ['py2vN'] if CHECK_PY else []
     indexings = ['Lin', 'charge']
     for kerntype, indexing in itertools.product(kerns, indexings):
-        system = Builder(p.nsingle, p.hsingle, p.coulomb, p.nleads, p.tleads, p.mulst, p.tlst, p.dlst,
-                         kerntype=kerntype, indexing=indexing, kpnt=p.kpnt)
+        system = Builder(*args, kerntype=kerntype, indexing=indexing, kpnt=p.kpnt)
         system.solve(niter=5)
         assert norm(system.current - data_current['2vN']) < EPS
         assert norm(system.energy_current - data_energy_current['2vN']) < EPS
@@ -283,9 +280,9 @@ def test_Builder_double_orbital_spinful():
     kerns = ['RTD']
     kerns += ['pyRTD'] if CHECK_PY else []
     p = ParametersDoubleOrbitalSpinful()
+    args = (p.nsingle, p.hsingle, p.coulomb, p.nleads, p.tleads, p.mulst, p.tlst, p.dlst)
     for kerntype in kerns:
-        system = Builder(p.nsingle, p.hsingle, p.coulomb, p.nleads, p.tleads, p.mulst, p.tlst, p.dlst,
-                         kerntype=kerntype, indexing='charge', itype=1)
+        system = Builder(*args, kerntype=kerntype, indexing='charge', itype=1)
         system.solve()
         assert norm(system.current - data_current['RTD']) < EPS
         assert norm(system.energy_current - data_energy_current['RTD']) < EPS
@@ -358,15 +355,16 @@ def test_Builder_coulomb_symmetry_spin():
         coulomb.update({(m+ns, n+ns, k+ns, l+ns): Vmnkl(m,n,k,l)/2})
 
     indexing = 'ssq'
-    sys_ref_spinful = Builder(nsingle=nsingle, coulomb=coulomb, mtype_qd=complex, m_less_n=False, herm_c=False, indexing=indexing)
+    common = dict(nsingle=nsingle, mtype_qd=complex, indexing=indexing)
+    sys_ref_spinful = Builder(coulomb=coulomb, m_less_n=False, herm_c=False, **common)
     sys_ref_spinful.solve(masterq=False)
-    sys0_spinful = Builder(nsingle=nsingle, coulomb=coulomb0, mtype_qd=complex, m_less_n=False, herm_c=False, symmetry='spin', indexing=indexing)
+    sys0_spinful = Builder(coulomb=coulomb0, m_less_n=False, herm_c=False, symmetry='spin', **common)
     sys0_spinful.solve(masterq=False)
-    sys1_spinful = Builder(nsingle=nsingle, coulomb=coulomb1, mtype_qd=complex, m_less_n=False, herm_c=True, symmetry='spin', indexing=indexing)
+    sys1_spinful = Builder(coulomb=coulomb1, m_less_n=False, herm_c=True, symmetry='spin', **common)
     sys1_spinful.solve(masterq=False)
-    sys2_spinful = Builder(nsingle=nsingle, coulomb=coulomb2, mtype_qd=complex, m_less_n=True, herm_c=False, symmetry='spin', indexing=indexing)
+    sys2_spinful = Builder(coulomb=coulomb2, m_less_n=True, herm_c=False, symmetry='spin', **common)
     sys2_spinful.solve(masterq=False)
-    sys3_spinful = Builder(nsingle=nsingle, coulomb=coulomb3, mtype_qd=complex, m_less_n=True, herm_c=True, symmetry='spin', indexing=indexing)
+    sys3_spinful = Builder(coulomb=coulomb3, m_less_n=True, herm_c=True, symmetry='spin', **common)
     sys3_spinful.solve(masterq=False)
 
     assert sum(abs(sys0_spinful.Ea-sys_ref_spinful.Ea)) < EPS
@@ -499,13 +497,14 @@ def serial_triple_dot_coulomb_symmetry_spin():
                     coulomb.append([m,n,k,l,usc/2])  # Charge-quadrupole
 
     indexing='ssq'
-    sys_ref_spinful = qmeq.Builder(nsingle=10, coulomb=coulomb, indexing=indexing)
+    common = dict(nsingle=10, indexing=indexing)
+    sys_ref_spinful = qmeq.Builder(coulomb=coulomb, **common)
     sys_ref_spinful.solve(masterq=False)
-    sys0_spinful = qmeq.Builder(nsingle=10, coulomb=coulomb0, symmetry='spin', m_less_n=False, indexing=indexing)
+    sys0_spinful = qmeq.Builder(coulomb=coulomb0, symmetry='spin', m_less_n=False, **common)
     sys0_spinful.solve(masterq=False)
-    sys1_spinful = qmeq.Builder(nsingle=10, coulomb=coulomb1, symmetry='spin', m_less_n=True, herm_c=False, indexing=indexing)
+    sys1_spinful = qmeq.Builder(coulomb=coulomb1, symmetry='spin', m_less_n=True, herm_c=False, **common)
     sys1_spinful.solve(masterq=False)
-    sys2_spinful = qmeq.Builder(nsingle=10, coulomb=coulomb2, symmetry='spin', m_less_n=True, herm_c=True, indexing=indexing)
+    sys2_spinful = qmeq.Builder(coulomb=coulomb2, symmetry='spin', m_less_n=True, herm_c=True, **common)
     sys2_spinful.solve(masterq=False)
 
     assert sum(abs(sys0_spinful.Ea-sys_ref_spinful.Ea)) < 10*EPS

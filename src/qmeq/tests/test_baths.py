@@ -84,7 +84,7 @@ def test_PhononBaths():
     tlst_ph  = {0: temp_ph, 1: temp_ph}
     dlst_ph  = {0: dband_ph, 1: dband_ph}
     velph = np.array([[[b1_elph_d,b1_elph_o], [b1_elph_o,b1_elph_d]],
-                      [[b2_elph_d,b2_elph_o], [b2_elph_o,b2_elph_d]]])
+                      [[b2_elph_d,b2_elph_o], [b2_elph_o,b2_elph_d]],])
     si = StateIndexing(nsingle)
     baths = PhononBaths(nbaths, velph, si, tlst_ph, dlst_ph)
     #
@@ -144,7 +144,7 @@ def test_PhononBaths_spin():
     tlst_ph  = {0: temp_ph, 1: temp_ph}
     dlst_ph  = {0: dband_ph, 1: dband_ph}
     velph = np.array([[[b1_elph_d,b1_elph_o], [b1_elph_o,b1_elph_d]],
-                      [[b2_elph_d,b2_elph_o], [b2_elph_o,b2_elph_d]]])
+                      [[b2_elph_d,b2_elph_o], [b2_elph_o,b2_elph_d]],])
     si = StateIndexing(nsingle, symmetry='spin')
     baths = PhononBaths(nbaths, velph, si, tlst_ph, dlst_ph)
     #

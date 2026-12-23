@@ -17,7 +17,7 @@ def test_construct_chargelst():
                                       [1, 2, 4, 8],
                                       [3, 5, 6, 9, 10, 12],
                                       [7, 11, 13, 14],
-                                      [15]]
+                                      [15],]
 
 
 def test_sz_to_ind():
@@ -37,12 +37,12 @@ def test_empty_szlst():
                               [[], []],
                               [[], [], []],
                               [[], []],
-                              [[]]]
+                              [[]],]
     assert empty_szlst(4, noneq=True) == [[None],
                                           [None, None],
                                           [None, None, None],
                                           [None, None],
-                                          [None]]
+                                          [None],]
 
 
 def test_construct_szlst():
@@ -50,7 +50,7 @@ def test_construct_szlst():
                                   [[1, 2], [4, 8]],
                                   [[3], [5, 6, 9, 10], [12]],
                                   [[7, 11], [13, 14]],
-                                  [[15]]]
+                                  [[15]],]
 
 
 def test_ssq_to_ind():
@@ -69,12 +69,12 @@ def test_empty_ssqlst():
                                [[[]], [[]]],
                                [[[]], [[], []], [[]]],
                                [[[]], [[]]],
-                               [[[]]]]
+                               [[[]]],]
     assert empty_ssqlst(4, noneq=True) == [[[None]],
                                            [[None], [None]],
                                            [[None], [None, None], [None]],
                                            [[None], [None]],
-                                           [[None]]]
+                                           [[None]],]
 
 
 def tezt_construct_ssqlst():
@@ -83,7 +83,7 @@ def tezt_construct_ssqlst():
                                           [[[1, 2]], [[3, 4]]],
                                           [[[5]], [[6, 7, 8], [9]], [[10]]],
                                           [[[11, 12]], [[13, 14]]],
-                                          [[[15]]]]
+                                          [[[15]]],]
 
 
 def test_flatten():

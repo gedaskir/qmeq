@@ -95,9 +95,10 @@ def test_make_array():
     si = StateIndexing(0)
     si.nleads = 7
     si.nleads_sym = 7
-    assert make_array(None, {0:0.3, 1:0.2, 2:0.1, 3:0.01, 6:1.0}, si).tolist() == [0.3, 0.2, 0.1, 0.01, 0., 0., 1.]
+    lst_dict = {0:0.3, 1:0.2, 2:0.1, 3:0.01, 6:1.0}
+    assert make_array(None, lst_dict, si).tolist() == [0.3, 0.2, 0.1, 0.01, 0., 0., 1.]
     assert make_array(None, 2, si).tolist() == [2, 2, 2, 2, 2, 2, 2]
-    assert make_array_dlst(None, {0:0.3, 1:0.2, 2:0.1, 3:0.01, 6:1.0}, si).tolist() == [[-0.3,0.3], [-0.2,0.2], [-0.1,0.1], [-0.01,0.01], [0.,0.], [0.,0.], [-1.,1.]]
+    assert make_array_dlst(None, lst_dict, si).tolist() == [[-0.3,0.3], [-0.2,0.2], [-0.1,0.1], [-0.01,0.01], [0.,0.], [0.,0.], [-1.,1.]]
 
 
 def test_LeadsTunneling():
@@ -131,7 +132,8 @@ def test_LeadsTunneling():
                  tlst=[temp, temp, temp, temp],
                  dlst=[dband, dband, dband, dband])
     # The change function introduces numerical errors to tleads
-    assert norm( make_tleads_mtr(leads.tleads, 4, 2) - make_tleads_mtr({(0,0):t0, (1,0):t0, (2,1):t0, (3,1):t0}, 4, 2) ) < EPS
+    tleads_ref = make_tleads_mtr({(0,0):t0, (1,0):t0, (2,1):t0, (3,1):t0}, 4, 2)
+    assert norm(make_tleads_mtr(leads.tleads, 4, 2) - tleads_ref) < EPS
     assert leads.mulst.tolist() == [vbias/2, -vbias/2, vbias/2, -vbias/2]
     assert leads.tlst.tolist() == [temp, temp, temp, temp]
     assert leads.dlst.tolist() == [[-dband,dband], [-dband,dband], [-dband,dband], [-dband,dband]]
@@ -203,7 +205,8 @@ def test_LeadsTunneling_spin():
                  tlst=[temp, temp],
                  dlst=[dband, dband])
     # The change function introduces numerical errors to tleads
-    assert norm( make_tleads_mtr(leads.tleads, 4, 2) - make_tleads_mtr({(0,0):t0, (1,0):t0, (2,1):t0, (3,1):t0}, 4, 2) ) < EPS
+    tleads_ref = make_tleads_mtr({(0,0):t0, (1,0):t0, (2,1):t0, (3,1):t0}, 4, 2)
+    assert norm(make_tleads_mtr(leads.tleads, 4, 2) - tleads_ref) < EPS
     assert leads.mulst.tolist() == [vbias/2, -vbias/2, vbias/2, -vbias/2]
     assert leads.tlst.tolist() == [temp, temp, temp, temp]
     assert leads.dlst.tolist() == [[-dband,dband], [-dband,dband], [-dband,dband], [-dband,dband]]
