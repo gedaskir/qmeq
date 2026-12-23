@@ -166,7 +166,7 @@ cdef int_t func_pauli(
 cdef int_t func_1vN(
     double_t Ecb, double_t mu, double_t T, double_t Dm, double_t Dp, int_t itype, int_t limit, complex_t [:] rez
 ) noexcept:
-    cdef double_t alpha, Rm, Rp, _err
+    cdef double_t alpha, Rm, Rp, _err, logm, logp
     cdef complex_t cur0, cur1, en0, en1, const0, const1
     # -------------------------
     if itype == 0:
@@ -176,8 +176,9 @@ cdef int_t func_1vN(
         cur1 = cur0 + log(abs((Rm-alpha)/(Rp-alpha)))
         cur1 = cur1 + (1.0j*pi if Rm < alpha < Rp else 0.0j)
         #
-        const0 = T*((-Rm if Rm < -40.0 else log(1+exp(-Rm)))
-                   -(-Rp if Rp < -40.0 else log(1+exp(-Rp))))
+        logm = -Rm if Rm < -40.0 else log(1+exp(-Rm))
+        logp = -Rp if Rp < -40.0 else log(1+exp(-Rp))
+        const0 = T*(logm - logp)
         const1 = const0 + Dm-Dp
         #
         en0 = const0 + Ecb*cur0
@@ -374,24 +375,34 @@ cdef double_t D_integral_equal_T(
 ) noexcept nogil:
     cdef double_t E_MIN = 1e-10
     cdef double_t  ret = 0.0
+    cdef double_t term1, term2, term3, term4
 
     if fabs(E1 - E2) < E_MIN:
         if fabs( deltaE ) < E_MIN:
-            ret = ( p1*p2*( -diff2_phi(E1) + diff_fermi(E1)*phi(-E1,Dp,Dm) - diff_phi(-E1)*fermi_func(E1)
-                    - 0.5*diff_phi(E1)) + 0.5*p2*diff_phi(E1) )
+            term1 = diff2_phi(E1)
+            term2 = diff_fermi(E1)*phi(-E1, Dp, Dm)
+            term3 = diff_phi(-E1)*fermi_func(E1)
+            term4 = 0.5*diff_phi(E1)
+            ret = p1*p2*(-term1 + term2 - term3 - term4) + 0.5*p2*diff_phi(E1)
         else:
-            ret = ( p1*p2*( -fermi_func(E1)*diff_phi(deltaE - E1) - bose(deltaE)*diff_phi(deltaE - E1)
-                + diff_fermi(E1)*phi(deltaE - E1,Dp,Dm) - (bose(deltaE) + 0.5)*diff_phi(E1)) +
-                0.5*p2*diff_phi(E1) )
+            term1 = fermi_func(E1)*diff_phi(deltaE - E1)
+            term2 = bose(deltaE)*diff_phi(deltaE - E1)
+            term3 = diff_fermi(E1)*phi(deltaE - E1, Dp, Dm)
+            term4 = (bose(deltaE) + 0.5)*diff_phi(E1)
+            ret = p1*p2*(-term1 - term2 + term3 - term4) + 0.5*p2*diff_phi(E1)
     else:
         if fabs(deltaE) < E_MIN:
-            ret = ( 1.0/(E1 - E2)*(p1*p2*( -(diff_phi(E1) - diff_phi(E2)) + fermi_func(E1)*phi(-E1,Dp,Dm)
-                    -fermi_func(E2)*phi(-E2,Dp,Dm) - 0.5*delta_phi(E1, E2, Dp, Dm)) + 0.5*p2*delta_phi(E1, E2, Dp, Dm)) )
+            term1 = diff_phi(E1) - diff_phi(E2)
+            term2 = fermi_func(E1)*phi(-E1, Dp, Dm)
+            term3 = fermi_func(E2)*phi(-E2, Dp, Dm)
+            term4 = 0.5*delta_phi(E1, E2, Dp, Dm)
+            ret = 1.0/(E1 - E2)*(p1*p2*(-term1 + term2 - term3 - term4) + 0.5*p2*delta_phi(E1, E2, Dp, Dm))
 
         else:
-            ret = ( 1.0/(E1 - E2)*(p1*p2*((fermi_func(E1) + bose(deltaE))*phi(deltaE - E1, Dp, Dm) -
-                    ( fermi_func(E2) + bose(deltaE))*phi(deltaE - E2, Dp, Dm)
-                    - (bose(deltaE) + 0.5)*delta_phi(E1, E2, Dp, Dm)) + 0.5*p2*delta_phi(E1, E2, Dp, Dm)) )
+            term1 = (fermi_func(E1) + bose(deltaE))*phi(deltaE - E1, Dp, Dm)
+            term2 = (fermi_func(E2) + bose(deltaE))*phi(deltaE - E2, Dp, Dm)
+            term3 = (bose(deltaE) + 0.5)*delta_phi(E1, E2, Dp, Dm)
+            ret = 1.0/(E1 - E2)*(p1*p2*(term1 - term2 - term3) + 0.5*p2*delta_phi(E1, E2, Dp, Dm))
     return ret
 
 
@@ -401,20 +412,25 @@ cdef double_t X_integral_equal_T(
 ) noexcept nogil:
     cdef double_t E_MIN = 1e-10
     cdef double_t ret = 0.0
+    cdef double_t term1, term2, term3
 
     if fabs( deltaE - E1 - E2 ) < E_MIN:
         if fabs( deltaE ) < E_MIN:
             ret = ( diff2_phi(E1) + fermi_func(E1)*diff_phi(-E1) + diff_phi(E1)*fermi_func(-E1) )
         else:
-            ret = ( (fermi_func(E1) + bose( E1 + E2))*diff_phi(E2) + diff_phi(E1)*(fermi_func(E2)
-                + bose(E1 + E2)) )
+            term1 = (fermi_func(E1) + bose(E1 + E2))*diff_phi(E2)
+            term2 = diff_phi(E1)*(fermi_func(E2) + bose(E1 + E2))
+            ret = term1 + term2
     else:
         if fabs( deltaE ) < E_MIN:
-            ret = ( -1.0/(E1 + E2)*(fermi_func(E1)*delta_phi(-E1, E2, Dp, Dm) + fermi_func(E2)*
-                    delta_phi(-E2, E1, Dp, Dm) - (diff_phi( E1) + diff_phi(E2))) )
+            term1 = fermi_func(E1)*delta_phi(-E1, E2, Dp, Dm)
+            term2 = fermi_func(E2)*delta_phi(-E2, E1, Dp, Dm)
+            term3 = diff_phi(E1) + diff_phi(E2)
+            ret = -1.0/(E1 + E2)*(term1 + term2 - term3)
         else:
-            ret = ( 1.0/(deltaE - E1 - E2)*((fermi_func(E1) + bose(deltaE))*delta_phi(deltaE - E1, E2, Dp, Dm)
-                    + (fermi_func(E2) + bose(deltaE))*delta_phi(deltaE - E2, E1, Dp, Dm)) )
+            term1 = (fermi_func(E1) + bose(deltaE))*delta_phi(deltaE - E1, E2, Dp, Dm)
+            term2 = (fermi_func(E2) + bose(deltaE))*delta_phi(deltaE - E2, E1, Dp, Dm)
+            ret = 1.0/(deltaE - E1 - E2)*(term1 + term2)
 
     return p1*p2*ret
 
@@ -437,6 +453,7 @@ cdef complex_t D_integral(
 ) noexcept nogil:
     cdef double_t BW, BWT, val, pi2T, x
     cdef complex_t temp_f1, temp_f2, ret, A, B, C
+    cdef complex_t psi3, psi1
     cdef long_t i
 
     E_MIN = 1e-10
@@ -459,7 +476,9 @@ cdef complex_t D_integral(
     temp_f1 *= 0 - 8*pi*T1*1j
 
     if( fabs(z3/T1-z1/T1)>E_MIN ):
-        temp_f2 = ( digamma(0.5 - (z3+mu1)/(2*pi*T1)*1j ) - digamma(0.5 - (z1+mu1)/( 2*pi*T1 )*1j )) / (z3/T1-z1/T1)
+        psi3 = digamma(0.5 - (z3+mu1)/(2*pi*T1)*1j)
+        psi1 = digamma(0.5 - (z1+mu1)/(2*pi*T1)*1j)
+        temp_f2 = (psi3 - psi1)/(z3/T1-z1/T1)
         temp_f2 = temp_f2*(-2*pi*1j)/T1
     else:
         temp_f2 = polygamma(0.5 -(z3+mu1)/(2*pi*T1)*1j , 1 ) * (-1.0/T1)

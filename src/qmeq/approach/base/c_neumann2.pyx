@@ -115,6 +115,7 @@ cdef class TermsCalculator2vN:
         cdef long_t acharge, bcharge, ccharge, dcharge, charge
         cdef long_t acount, bcount, ccount, dcount
         cdef long_t c, b, cb, a1, b1, c1, d1, b1a1, b1b, cb1, c1b, cc1, d1c1
+        cdef complex_t gamma_b1c1_c1b, gamma_b1a1_a1b, gamma_cb1_b1c1, gamma_cd1_d1c1
 
         cdef double_t [:] E = self.Ea
         cdef complex_t [:, :, :] Tba = self.Tba
@@ -138,8 +139,10 @@ cdef class TermsCalculator2vN:
         cdef double_t Ek = Ek_grid[ind]
 
         # Note that the bias is put in the distributions and not in the dispersion
-        cdef double_t fp = fk[l, ind]  # fermi_func(+(Ek-mulst[l])/tlst[l])
-        cdef double_t fm = 1.-fp       # fermi_func(-(Ek-mulst[l])/tlst[l])
+        # fermi_func(+(Ek-mulst[l])/tlst[l])
+        cdef double_t fp = fk[l, ind]
+        # fermi_func(-(Ek-mulst[l])/tlst[l])
+        cdef double_t fm = 1.-fp
 
         for i in range(kh.ndm1):
             c = kh.all_ba[i, 0]
@@ -187,12 +190,16 @@ cdef class TermsCalculator2vN:
                 for l1 in range(nleads):
                     for j2 in range(ccount):
                         c1 = statesdm[ccharge, j2]
-                        kern1[cb, cb1] = kern1[cb, cb1] - (Tba[l1, b1, c1]*Tba[l1, c1, b]
-                                          * self.func_2vN(+(Ek-E[c]+E[c1]), l1, +1, hfkp))
+                        gamma_b1c1_c1b = Tba[l1, b1, c1]*Tba[l1, c1, b]
+                        kern1[cb, cb1] = (
+                            kern1[cb, cb1] - gamma_b1c1_c1b*self.func_2vN(+(Ek-E[c]+E[c1]), l1, +1, hfkp)
+                        )
                     for j2 in range(acount):
                         a1 = statesdm[acharge, j2]
-                        kern1[cb, cb1] = kern1[cb, cb1] + (Tba[l1, b1, a1]*Tba[l1, a1, b]
-                                          * self.func_2vN(-(Ek-E[c]+E[a1]), l1, -1, hfkm))
+                        gamma_b1a1_a1b = Tba[l1, b1, a1]*Tba[l1, a1, b]
+                        kern1[cb, cb1] = (
+                            kern1[cb, cb1] + gamma_b1a1_a1b*self.func_2vN(-(Ek-E[c]+E[a1]), l1, -1, hfkm)
+                        )
             # 1st and 3rd terms
             for j1 in range(ccount):
                 c1 = statesdm[ccharge, j1]
@@ -200,12 +207,16 @@ cdef class TermsCalculator2vN:
                 for l1 in range(nleads):
                     for j2 in range(bcount):
                         b1 = statesdm[bcharge, j2]
-                        kern1[cb, c1b] = kern1[cb, c1b] - (Tba[l1, c, b1]*Tba[l1, b1, c1]
-                                          * self.func_2vN(+(Ek-E[b1]+E[b]), l1, +1, hfkm))
+                        gamma_cb1_b1c1 = Tba[l1, c, b1]*Tba[l1, b1, c1]
+                        kern1[cb, c1b] = (
+                            kern1[cb, c1b] - gamma_cb1_b1c1*self.func_2vN(+(Ek-E[b1]+E[b]), l1, +1, hfkm)
+                        )
                     for j2 in range(dcount):
                         d1 = statesdm[dcharge, j2]
-                        kern1[cb, c1b] = kern1[cb, c1b] + (Tba[l1, c, d1]*Tba[l1, d1, c1]
-                                          * self.func_2vN(-(Ek-E[d1]+E[b]), l1, -1, hfkp))
+                        gamma_cd1_d1c1 = Tba[l1, c, d1]*Tba[l1, d1, c1]
+                        kern1[cb, c1b] = (
+                            kern1[cb, c1b] + gamma_cd1_d1c1*self.func_2vN(-(Ek-E[d1]+E[b]), l1, -1, hfkp)
+                        )
             # 4th and 5th terms
             for j1 in range(dcount):
                 for j2 in range(ccount):
@@ -363,7 +374,8 @@ cdef class TermsCalculator2vN:
             return 0
 
         b_idx = (<long_t>((Ek-Ek_grid[0])/(Ek_grid[1]-Ek_grid[0])))+1
-        if b_idx == Eklen: b_idx -= 1
+        if b_idx == Eklen:
+            b_idx -= 1
         a_idx = b_idx - 1
         b, a = Ek_grid[b_idx], Ek_grid[a_idx]
 
@@ -393,7 +405,8 @@ cdef class TermsCalculator2vN:
         b_idx = (<long_t>((Ek-Ek_grid[0])/(Ek_grid[1]-Ek_grid[0])))+1
         # NOTE This line needs to be optimized
         # if b_idx == len(Ek_grid): b_idx -= 1
-        if b_idx == Eklen: b_idx -= 1
+        if b_idx == Eklen:
+            b_idx -= 1
         a_idx = b_idx - 1
         b, a = Ek_grid[b_idx], Ek_grid[a_idx]
 

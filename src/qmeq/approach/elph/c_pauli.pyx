@@ -62,6 +62,7 @@ cdef class ApproachPauli(ApproachElPh):
 
         cdef long_t b, bp, bbp, bcharge, l, i
         cdef double_t Ebbp, xbbp
+        cdef complex_t gamma1, gamma2
 
         func_pauli = FuncPauliElPh(self._tlst_ph, self._dlst_ph, self.baths.bath_func, self.funcp.eps_elph)
 
@@ -79,8 +80,9 @@ cdef class ApproachPauli(ApproachElPh):
             bbp = kh.get_ind_dm0(b, bp, bcharge)
             Ebbp = E[b]-E[bp]
             for l in range(nbaths):
-                xbbp = 0.5*(Vbbp[l, b, bp]*Vbbp[l, b, bp].conjugate() +
-                            Vbbp[l, bp, b].conjugate()*Vbbp[l, bp, b]).real
+                gamma1 = Vbbp[l, b, bp]*Vbbp[l, b, bp].conjugate()
+                gamma2 = Vbbp[l, bp, b].conjugate()*Vbbp[l, bp, b]
+                xbbp = 0.5*(gamma1 + gamma2).real
                 func_pauli.eval(Ebbp, l)
                 paulifct[l, bbp] = xbbp*func_pauli.val
 

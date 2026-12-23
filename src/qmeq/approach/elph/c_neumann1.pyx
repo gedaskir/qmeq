@@ -99,12 +99,13 @@ cdef class Approach1vN(ApproachElPh):
 
         Approach1vNBase.generate_coupling_terms(self, b, bp, bcharge, kh)
 
-        cdef long_t a, ap, bpp, c, cp, \
-                    ba, bap, bpa, cb, cbp, cpb
+        cdef long_t a, ap, bpp, c, cp
+        cdef long_t ba, bap, bpa, cb, cbp, cpb
 
-        cdef complex_t fct_aap, fct_bppbp, fct_bbpp, fct_ccp, \
-                       gamma_ba_bpap, gamma_ba_bppa, gamma_bc_bppc, \
-                       gamma_abpp_abp, gamma_cbpp_cbp, gamma_bc_bpcp
+        cdef complex_t fct_aap, fct_bppbp, fct_bbpp, fct_ccp
+        cdef complex_t gamma_ba_bpap, gamma_ba_bppa, gamma_bc_bppc
+        cdef complex_t gamma_abpp_abp, gamma_cbpp_cbp, gamma_bc_bpcp
+        cdef complex_t gamma1, gamma2
 
         cdef long_t i, j, l
         cdef long_t nbaths = kh.nbaths
@@ -133,8 +134,9 @@ cdef class Approach1vN(ApproachElPh):
                     continue
                 fct_aap = 0
                 for l in range(nbaths):
-                    gamma_ba_bpap = 0.5*(Vbbp[l, b, a]*Vbbp[l, bp, ap].conjugate() +
-                                         Vbbp[l, a, b].conjugate()*Vbbp[l, ap, bp])
+                    gamma1 = Vbbp[l, b, a]*Vbbp[l, bp, ap].conjugate()
+                    gamma2 = Vbbp[l, a, b].conjugate()*Vbbp[l, ap, bp]
+                    gamma_ba_bpap = 0.5*(gamma1 + gamma2)
                     fct_aap += gamma_ba_bpap*(w1fct[l, bpa, 0].conjugate() - w1fct[l, bap, 0])
                 kh.set_matrix_element(fct_aap, b, bp, bcharge, a, ap, acharge)
         # --------------------------------------------------
@@ -148,8 +150,9 @@ cdef class Approach1vN(ApproachElPh):
                     if bpa == -1:
                         continue
                     for l in range(nbaths):
-                        gamma_ba_bppa = 0.5*(Vbbp[l, b, a]*Vbbp[l, bpp, a].conjugate() +
-                                             Vbbp[l, a, b].conjugate()*Vbbp[l, a, bpp])
+                        gamma1 = Vbbp[l, b, a]*Vbbp[l, bpp, a].conjugate()
+                        gamma2 = Vbbp[l, a, b].conjugate()*Vbbp[l, a, bpp]
+                        gamma_ba_bppa = 0.5*(gamma1 + gamma2)
                         fct_bppbp += gamma_ba_bppa*w1fct[l, bpa, 1].conjugate()
                 for j in range(ccount):
                     c = statesdm[ccharge, j]
@@ -157,8 +160,9 @@ cdef class Approach1vN(ApproachElPh):
                     if cbp == -1:
                         continue
                     for l in range(nbaths):
-                        gamma_bc_bppc = 0.5*(Vbbp[l, b, c]*Vbbp[l, bpp, c].conjugate() +
-                                             Vbbp[l, c, b].conjugate()*Vbbp[l, c, bpp])
+                        gamma1 = Vbbp[l, b, c]*Vbbp[l, bpp, c].conjugate()
+                        gamma2 = Vbbp[l, c, b].conjugate()*Vbbp[l, c, bpp]
+                        gamma_bc_bppc = 0.5*(gamma1 + gamma2)
                         fct_bppbp += gamma_bc_bppc*w1fct[l, cbp, 0]
                 kh.set_matrix_element(fct_bppbp, b, bp, bcharge, bpp, bp, bcharge)
             # --------------------------------------------------
@@ -170,8 +174,9 @@ cdef class Approach1vN(ApproachElPh):
                     if ba == -1:
                         continue
                     for l in range(nbaths):
-                        gamma_abpp_abp = 0.5*(Vbbp[l, a, bpp].conjugate()*Vbbp[l, a, bp] +
-                                              Vbbp[l, bpp, a]*Vbbp[l, bp, a].conjugate())
+                        gamma1 = Vbbp[l, a, bpp].conjugate()*Vbbp[l, a, bp]
+                        gamma2 = Vbbp[l, bpp, a]*Vbbp[l, bp, a].conjugate()
+                        gamma_abpp_abp = 0.5*(gamma1 + gamma2)
                         fct_bbpp += -gamma_abpp_abp*w1fct[l, ba, 1]
                 for j in range(ccount):
                     c = statesdm[ccharge, j]
@@ -179,8 +184,9 @@ cdef class Approach1vN(ApproachElPh):
                     if cb == -1:
                         continue
                     for l in range(nbaths):
-                        gamma_cbpp_cbp = 0.5*(Vbbp[l, c, bpp].conjugate()*Vbbp[l, c, bp] +
-                                              Vbbp[l, bpp, c]*Vbbp[l, bp, c].conjugate())
+                        gamma1 = Vbbp[l, c, bpp].conjugate()*Vbbp[l, c, bp]
+                        gamma2 = Vbbp[l, bpp, c]*Vbbp[l, bp, c].conjugate()
+                        gamma_cbpp_cbp = 0.5*(gamma1 + gamma2)
                         fct_bbpp += -gamma_cbpp_cbp*w1fct[l, cb, 0].conjugate()
                 kh.set_matrix_element(fct_bbpp, b, bp, bcharge, b, bpp, bcharge)
         # --------------------------------------------------
@@ -196,8 +202,9 @@ cdef class Approach1vN(ApproachElPh):
                     continue
                 fct_ccp = 0
                 for l in range(nbaths):
-                    gamma_bc_bpcp = 0.5*(Vbbp[l, b, c]*Vbbp[l, bp, cp].conjugate() +
-                                         Vbbp[l, c, b].conjugate()*Vbbp[l, cp, bp])
+                    gamma1 = Vbbp[l, b, c]*Vbbp[l, bp, cp].conjugate()
+                    gamma2 = Vbbp[l, c, b].conjugate()*Vbbp[l, cp, bp]
+                    gamma_bc_bpcp = 0.5*(gamma1 + gamma2)
                     fct_ccp += gamma_bc_bpcp*(w1fct[l, cbp, 1] - w1fct[l, cpb, 1].conjugate())
                 kh.set_matrix_element(fct_ccp, b, bp, bcharge, c, cp, ccharge)
         # --------------------------------------------------

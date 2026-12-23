@@ -271,15 +271,19 @@ cdef class ApproachRTD(Approach):
             self.energy_current.fill(np.nan)
             self.heat_current.fill(np.nan)
             if not self.printed_warning_ImGamma:
-                print('Warning! Complex matrix elements detected, which are not supported for the RTD approach ' +
-                      'when calculating the energy current.')
+                print(
+                    'Warning! Complex matrix elements detected, which are not supported for the RTD approach '
+                    'when calculating the energy current.'
+                )
                 self.printed_warning_ImGamma = True
 
         if self.si.nsingle == 0 and not self.nsingle_warning_printed:
-            print('Warning! No single particle tunneling amplitudes (tleads) detected. Corrections to the energy ' +
-                  'current in the RTD approach uses tleads. Please specify BuilderManyBody.tleads_array and ' +
-                  'BuilderManyBody.nsingle, if possible.\n\nThe correction terms can be neglected if no single' +
-                  ' particle state is connected to more than one lead.')
+            print(
+                'Warning! No single particle tunneling amplitudes (tleads) detected. Corrections to the energy '
+                'current in the RTD approach uses tleads. Please specify BuilderManyBody.tleads_array and '
+                'BuilderManyBody.nsingle, if possible.\n\nThe correction terms can be neglected if no single'
+                ' particle state is connected to more than one lead.'
+            )
             self.nsingle_warning_printed = True
 
     cpdef void generate_fct(self) noexcept:
@@ -391,7 +395,8 @@ cdef class ApproachRTD(Approach):
                 mu, Tr, gamma = mulst[l], tlst[l], 0.0 + 0.0j
                 dE = E[b] - E[a]
                 for lp in range(nleads):
-                    if lp == l: continue
+                    if lp == l:
+                        continue
                     gamma_ab_ab = Tba[l, a, b] * Tba[lp, a, b].conjugate()
                     for n1 in range(nsingle):
                         gamma += gamma_ab_ab * tleads_array[l, n1] * tleads_array[lp, n1].conjugate()
@@ -411,7 +416,8 @@ cdef class ApproachRTD(Approach):
                 mu, Tr, gamma = mulst[l], tlst[l], 0.0 + 0.0j
                 dE = E[c] - E[b]
                 for lp in range(nleads):
-                    if lp == l: continue
+                    if lp == l:
+                        continue
                     gamma_bc_bc = Tba[l, b, c] * Tba[lp, b, c].conjugate()
                     for n1 in range(nsingle):
                         gamma += gamma_bc_bc * tleads_array[l, n1] * tleads_array[lp, n1].conjugate()
@@ -717,6 +723,7 @@ cdef class ApproachRTD(Approach):
         cdef long_t a2, c, i, j, l, acharge, bcharge, ccharge, acount, bcount, ccount, nleads
         cdef long_t[:,:] statesdm
         cdef double_t E1, E2, f, phi0, temp1, temp2, PI
+        cdef double_t x1, x2
         cdef double_t[:] E, mulst, tlst
         cdef double_t[:,:] dlst
         cdef complex_t t2
@@ -747,9 +754,9 @@ cdef class ApproachRTD(Approach):
                 E2 = E[a2] - E[b1]
                 for l in range(nleads):
                     t2 = Tba[l, a2, a1] * Tba[l, a2, b1].conjugate()
-                    f = fermi_func((E1 - mulst[l]) / tlst[l]) + fermi_func((E2 - mulst[l]) / tlst[l])
-                    phi0 = delta_phi((E1 - mulst[l]) / tlst[l], (E2 - mulst[l]) / tlst[l],
-                                     dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l])
+                    x1, x2 = (E1 - mulst[l]) / tlst[l], (E2 - mulst[l]) / tlst[l]
+                    f = fermi_func(x1) + fermi_func(x2)
+                    phi0 = delta_phi(x1, x2, dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l])
                     temp1 = PI * t2.real * f - t2.imag * phi0
                     temp2 = t2.real * phi0 + PI * t2.imag * f
                     kh.add_matrix_element(temp1, l, a2, a2, ccharge, a1, b1, bcharge, 3)
@@ -763,9 +770,9 @@ cdef class ApproachRTD(Approach):
                 E2 = E[a1] - E[a2]
                 for l in range(nleads):
                     t2 = Tba[l, b1, a2] * Tba[l, a1, a2].conjugate()
-                    f = fermi_func(-(E1 - mulst[l]) / tlst[l]) + fermi_func(-(E2 - mulst[l]) / tlst[l])
-                    phi0 = delta_phi((E1 - mulst[l]) / tlst[l], (E2 - mulst[l]) / tlst[l],
-                                     dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l], sign=-1)
+                    x1, x2 = (E1 - mulst[l]) / tlst[l], (E2 - mulst[l]) / tlst[l]
+                    f = fermi_func(-x1) + fermi_func(-x2)
+                    phi0 = delta_phi(x1, x2, dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l], sign=-1)
                     temp1 = PI * t2.real * f - t2.imag * phi0
                     temp2 = t2.real * phi0 + PI * t2.imag * f
                     kh.add_matrix_element(temp1, l, a2, a2, acharge, a1, b1, bcharge, 3)
@@ -781,9 +788,9 @@ cdef class ApproachRTD(Approach):
                         E1 = E[c] - E[a2]
                         for l in range(nleads):
                             t2 = Tba[l, c, a1] * Tba[l, c, a2].conjugate()
-                            f = fermi_func((E1 - mulst[l]) / tlst[l])
-                            phi0 = phi((E1 - mulst[l]) / tlst[l], dlst[l, 0] / tlst[l],
-                                       dlst[l, 1] / tlst[l], sign=1)
+                            x1 = (E1 - mulst[l]) / tlst[l]
+                            f = fermi_func(x1)
+                            phi0 = phi(x1, dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l], sign=1)
                             temp1 = -PI * t2.real * f - t2.imag * phi0
                             temp2 = -PI * t2.imag * f + t2.real * phi0
                             kh.add_matrix_element(temp1, l, a2, a2, bcharge, a1, b1, bcharge, 3)
@@ -792,9 +799,9 @@ cdef class ApproachRTD(Approach):
                         E1 = E[c] - E[a2]
                         for l in range(nleads):
                             t2 = Tba[l, c, a2] * Tba[l, c, b1].conjugate()
-                            f = fermi_func((E1 - mulst[l]) / tlst[l])
-                            phi0 = phi((E1 - mulst[l]) / tlst[l], dlst[l, 0] / tlst[l],
-                                       dlst[l, 1] / tlst[l], sign=1)
+                            x1 = (E1 - mulst[l]) / tlst[l]
+                            f = fermi_func(x1)
+                            phi0 = phi(x1, dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l], sign=1)
                             temp1 = - PI * t2.real * f + t2.imag * phi0
                             temp2 = - PI * t2.imag * f - t2.real * phi0
                             kh.add_matrix_element(temp1, l, a2, a2, bcharge, a1, b1, bcharge, 3)
@@ -807,9 +814,9 @@ cdef class ApproachRTD(Approach):
                         E1 = E[a2] - E[c]
                         for l in range(nleads):
                             t2 = Tba[l, a2, c] * Tba[l, a1, c].conjugate()
-                            f = fermi_func(-(E1 - mulst[l]) / tlst[l])
-                            phi0 = phi((E1 - mulst[l]) / tlst[l], dlst[l, 0] / tlst[l],
-                                       dlst[l, 1] / tlst[l], sign=-1)
+                            x1 = (E1 - mulst[l]) / tlst[l]
+                            f = fermi_func(-x1)
+                            phi0 = phi(x1, dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l], sign=-1)
                             temp1 = - PI * t2.real * f + t2.imag * phi0
                             temp2 = - PI * t2.imag * f - t2.real * phi0
                             kh.add_matrix_element(temp1, l, a2, a2, bcharge, a1, b1, bcharge, 3)
@@ -818,9 +825,9 @@ cdef class ApproachRTD(Approach):
                         E1 = E[a2] - E[c]
                         for l in range(nleads):
                             t2 = Tba[l, b1, c] * Tba[l, a2, c].conjugate()
-                            f = fermi_func(-(E1 - mulst[l]) / tlst[l])
-                            phi0 = phi((E1 - mulst[l]) / tlst[l], dlst[l, 0] / tlst[l],
-                                       dlst[l, 1] / tlst[l], sign=-1)
+                            x1 = (E1 - mulst[l]) / tlst[l]
+                            f = fermi_func(-x1)
+                            phi0 = phi(x1, dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l], sign=-1)
                             temp1 = - PI * t2.real * f - t2.imag * phi0
                             temp2 = - PI * t2.imag * f + t2.real * phi0
                             kh.add_matrix_element(temp1, l, a2, a2, bcharge, a1, b1, bcharge, 3)
@@ -833,6 +840,7 @@ cdef class ApproachRTD(Approach):
         cdef long_t a2, b2, c, i, j, k, l, acharge, bcharge, ccharge, acount, bcount, ccount, nleads
         cdef long_t[:,:] statesdm
         cdef double_t E1, E2, f, phi0, temp1, temp2, PI
+        cdef double_t x1, x2
         cdef double_t[:] E, mulst, tlst
         cdef double_t[:,:] dlst
         cdef complex_t t2
@@ -866,9 +874,9 @@ cdef class ApproachRTD(Approach):
                     E1 = E[b2] - E[a1]
                     for l in range(nleads):
                         t2 = Tba[l, a2, a1] * Tba[l, b2, a1].conjugate()
-                        f = fermi_func((E1 - mulst[l]) / tlst[l]) + fermi_func((E2 - mulst[l]) / tlst[l])
-                        phi0 = delta_phi((E1 - mulst[l]) / tlst[l], (E2 - mulst[l]) / tlst[l],
-                                         dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l])
+                        x1, x2 = (E1 - mulst[l]) / tlst[l], (E2 - mulst[l]) / tlst[l]
+                        f = fermi_func(x1) + fermi_func(x2)
+                        phi0 = delta_phi(x1, x2, dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l])
                         temp1 = PI * t2.real * f - t2.imag * phi0
                         temp2 = t2.real * phi0 + PI * t2.imag * f
                         kh.add_matrix_element(temp1, l, a2, b2, bcharge + 1, a1, a1, bcharge, 5)
@@ -885,9 +893,9 @@ cdef class ApproachRTD(Approach):
                     E2 = E[a1] - E[b2]
                     for l in range(nleads):
                         t2 = Tba[l, a1, b2] * Tba[l, a1, a2].conjugate()
-                        f = fermi_func(-(E1 - mulst[l]) / tlst[l]) + fermi_func(-(E2 - mulst[l]) / tlst[l])
-                        phi0 = delta_phi((E1 - mulst[l]) / tlst[l], (E2 - mulst[l]) / tlst[l],
-                                         dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l], sign=-1)
+                        x1, x2 = (E1 - mulst[l]) / tlst[l], (E2 - mulst[l]) / tlst[l]
+                        f = fermi_func(-x1) + fermi_func(-x2)
+                        phi0 = delta_phi(x1, x2, dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l], sign=-1)
                         temp1 = PI * t2.real * f - t2.imag * phi0
                         temp2 = t2.real * phi0 + PI * t2.imag * f
                         kh.add_matrix_element(temp1, l, a2, b2, acharge, a1, a1, bcharge, 5)
@@ -907,8 +915,9 @@ cdef class ApproachRTD(Approach):
                             E1 = E[c] - E[b2]
                             for l in range(nleads):
                                 t2 = Tba[l, c, a1] * Tba[l, c, a2].conjugate()
-                                f = fermi_func((E1 - mulst[l]) / tlst[l])
-                                phi0 = phi((E1 - mulst[l]) / tlst[l], dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l])
+                                x1 = (E1 - mulst[l]) / tlst[l]
+                                f = fermi_func(x1)
+                                phi0 = phi(x1, dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l])
                                 temp1 = - PI * t2.real * f - t2.imag * phi0
                                 temp2 = - PI * t2.imag * f + t2.real * phi0
                                 kh.add_matrix_element(temp1, l, a2, b2, bcharge, a1, a1, bcharge, 5)
@@ -917,8 +926,9 @@ cdef class ApproachRTD(Approach):
                             E1 = E[c] - E[a2]
                             for l in range(nleads):
                                 t2 = Tba[l, c, b2] * Tba[l, c, a1].conjugate()
-                                f = fermi_func((E1 - mulst[l]) / tlst[l])
-                                phi0 = phi((E1 - mulst[l]) / tlst[l], dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l])
+                                x1 = (E1 - mulst[l]) / tlst[l]
+                                f = fermi_func(x1)
+                                phi0 = phi(x1, dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l])
                                 temp1 = - PI * t2.real * f + t2.imag * phi0
                                 temp2 = - PI * t2.imag * f - t2.real * phi0
                                 kh.add_matrix_element(temp1, l, a2, b2, bcharge, a1, a1, bcharge, 5)
@@ -931,8 +941,9 @@ cdef class ApproachRTD(Approach):
                             E1 = E[b2] - E[c]
                             for l in range(nleads):
                                 t2 = Tba[l, a2, c] * Tba[l, a1, c].conjugate()
-                                f = fermi_func(-(E1 - mulst[l]) / tlst[l])
-                                phi0 = phi((E1 - mulst[l])/tlst[l], dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l], sign=-1)
+                                x1 = (E1 - mulst[l]) / tlst[l]
+                                f = fermi_func(-x1)
+                                phi0 = phi(x1, dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l], sign=-1)
                                 temp1 = - PI * t2.real * f + t2.imag * phi0
                                 temp2 = - PI * t2.imag * f - t2.real * phi0
                                 kh.add_matrix_element(temp1, l, a2, b2, bcharge, a1, a1, bcharge, 5)
@@ -941,8 +952,9 @@ cdef class ApproachRTD(Approach):
                             E1 = E[a2] - E[c]
                             for l in range(nleads):
                                 t2 = Tba[l, a1, c] * Tba[l, b2, c].conjugate()
-                                f = fermi_func(-(E1 - mulst[l]) / tlst[l])
-                                phi0 = phi((E1 - mulst[l])/tlst[l], dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l], sign=-1)
+                                x1 = (E1 - mulst[l]) / tlst[l]
+                                f = fermi_func(-x1)
+                                phi0 = phi(x1, dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l], sign=-1)
                                 temp1 = - PI * t2.real * f - t2.imag * phi0
                                 temp2 = - PI * t2.imag * f + t2.real * phi0
                                 kh.add_matrix_element(temp1, l, a2, b2, bcharge, a1, a1, bcharge, 5)
