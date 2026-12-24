@@ -1,5 +1,9 @@
 ### Files
 
+# uv lock file and Python version
+uv.lock
+.python-version
+
 # Compiled library files
 *.o
 *.so
@@ -44,6 +48,7 @@ src/qmeq/build
 src/qmeq/tests/__pycache__
 
 # Specific directories
+.venv/
 instructions/
 project/
 src/qmeq/tests_

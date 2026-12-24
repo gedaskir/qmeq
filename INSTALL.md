@@ -94,6 +94,28 @@ Then the tests of the installed QmeQ can be performed by calling
 $ pytest --pyargs qmeq
 ```
 
+Development with uv
+-------------------
+
+With [uv][uv], running
+
+```bash
+$ uv sync
+```
+
+in the source directory creates a virtual environment in `.venv`, with QmeQ
+installed in editable mode, pytest, and the linters of the dependency group
+`lint`. The tests can then be performed by calling
+
+```bash
+$ uv run pytest --pyargs qmeq
+```
+
+and the Python files checked by calling `uv run ruff check`. When a `*.pyx` or
+`*.pxd` file changes, uv rebuilds the Cython extensions on the next `uv run`,
+which takes a few minutes. The packages for the documentation are installed
+with `uv sync --group docs`.
+
 Documentation
 -------------
 
@@ -129,6 +151,7 @@ The generated documentation should be in
 [Jupyter]: http://jupyter.org
 [Sphinx]: http://www.sphinx-doc.org
 [pytest]: http://doc.pytest.org
+[uv]: https://docs.astral.sh/uv/
 
 [setuptools]: http://setuptools.readthedocs.io
 [pip]: http://pip.pypa.io

@@ -71,6 +71,19 @@ lint = [
     "cython-lint==0.22.1",
     "codespell==2.4.3",
 ]
+# uv sync installs the group dev by default
+dev = [{ include-group = "test" }, { include-group = "lint" }]
+
+[tool.uv]
+# uv installs QmeQ in editable mode, with the extensions compiled in place.
+# Rebuild them when the Cython sources or the build files change
+cache-keys = [
+    { file = "pyproject.toml" },
+    { file = "setup.py" },
+    { file = "scripts/*.py" },
+    { file = "src/**/*.pyx" },
+    { file = "src/**/*.pxd" },
+]
 
 [tool.ruff]
 # ruff 0.16 grew its default rule set, so pin the minor version. The exact
