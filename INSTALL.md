@@ -57,26 +57,6 @@ example, on Apple silicon run
 $ ARCHFLAGS="-arch arm64" python -m pip install .
 ```
 
-NumPy and ATLAS/OpenBLAS/MKL
-----------------------------
-
-For a good performance of the calculations NumPy needs to be linked to
-so-called ATLAS, OpenBLAS, or MKL libraries. To check if NumPy is linked go to
-Python interpreter and write
-
-```python
-import numpy
-
-numpy.show_config()
-```
-
-If all of the entries like **atlas\_info**, **openblas\_info**, or **mkl\_info**
-says **NOT AVAILABLE** then it is likely that your NumPy does not perform well.
-
-For Windows the NumPy and SciPy libraries linked to MKL can be obtained from
-[Unofficial Windows Binaries for Python Extension Packages][cgohlke] by
-Christoph Gohlke.
-
 Tests
 -----
 
@@ -155,7 +135,6 @@ The generated documentation should be in
 [brew]: https://brew.sh
 [mingw]: http://www.mingw.org
 [mingwpy]: https://mingwpy.github.io
-[cgohlke]: http://www.lfd.uci.edu/~gohlke/pythonlibs
 [srtdt]: https://github.com/snide/sphinx_rtd_theme
 
 [qmeqdocs]: http://github.com/gedaskir/qmeq/tree/master/docs
