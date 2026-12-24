@@ -113,3 +113,5 @@ ignore = [
 [tool.codespell]
 # Names of variables, and the journal abbreviation Commun.
 ignore-words-list = "acount,commun,exept,indx,nd"
+# The C files that Cython generates, which an in-place build leaves in src
+skip = "*.c"
