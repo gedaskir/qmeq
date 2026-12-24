@@ -78,13 +78,13 @@ cdef class ApproachPauli(ApproachElPh):
                 continue
 
             bbp = kh.get_ind_dm0(b, bp, bcharge)
-            Ebbp = E[b]-E[bp]
+            Ebbp = E[b] - E[bp]
             for l in range(nbaths):
-                gamma1 = Vbbp[l, b, bp]*Vbbp[l, b, bp].conjugate()
-                gamma2 = Vbbp[l, bp, b].conjugate()*Vbbp[l, bp, b]
-                xbbp = 0.5*(gamma1 + gamma2).real
+                gamma1 = Vbbp[l, b, bp] * Vbbp[l, b, bp].conjugate()
+                gamma2 = Vbbp[l, bp, b].conjugate() * Vbbp[l, bp, b]
+                xbbp = 0.5 * (gamma1 + gamma2).real
                 func_pauli.eval(Ebbp, l)
-                paulifct[l, bbp] = xbbp*func_pauli.val
+                paulifct[l, bbp] = xbbp * func_pauli.val
 
     cdef void generate_coupling_terms(self, long_t b, long_t bp, long_t bcharge, KernelHandler kh) noexcept nogil:
 
@@ -106,11 +106,11 @@ cdef class ApproachPauli(ApproachElPh):
             a = statesdm[bcharge, i]
 
             aa = kh.get_ind_dm0(a, a, bcharge)
-            if aa == -1: # if not kh.is_included(a, a, bcharge)
+            if aa == -1:  # if not kh.is_included(a, a, bcharge)
                 continue
 
             ab = kh.elph.get_ind_dm0(a, b, bcharge)
-            if ab == -1: # if not kh.elph.is_included(a, b, bcharge)
+            if ab == -1:  # if not kh.elph.is_included(a, b, bcharge)
                 continue
 
             ba = kh.elph.get_ind_dm0(b, a, bcharge)

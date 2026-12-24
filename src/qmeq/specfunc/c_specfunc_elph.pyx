@@ -18,7 +18,7 @@ cdef class Func:
 cdef class FuncBose:
     """Bose function."""
     cdef double_t eval(self, double_t x) noexcept:
-        return 1./(exp(x)-1.)
+        return 1. / (exp(x) - 1.)
 
 
 @cython.cdivision(True)
@@ -37,18 +37,18 @@ cdef class FuncPauliElPh:
     cpdef void eval(self, double_t Ebbp, int_t l) noexcept:
         cdef double_t T, omm, omp
         cdef double_t alpha, Rm, Rp
-        T, omm, omp = self.tlst[l], self.dlst[l,0], self.dlst[l,1]
+        T, omm, omp = self.tlst[l], self.dlst[l, 0], self.dlst[l, 1]
         # alpha, Rm, Rp = Ebbp/T, omm/T, omp/T
-        alpha = max(abs(Ebbp/T), self.eps) * (1 if Ebbp >= 0 else -1)
-        Rm, Rp = max(omm/T, 0.9*self.eps), omp/T
+        alpha = max(abs(Ebbp / T), self.eps) * (1 if Ebbp >= 0 else -1)
+        Rm, Rp = max(omm / T, 0.9 * self.eps), omp / T
         if self.bath_func_q:
             self.dos = self.bath_func[l]
         if Rm < alpha < Rp:
             # Absorption
-            self.val = 2*pi*self.bose.eval(alpha)*self.dos.eval(T*alpha)
+            self.val = 2 * pi * self.bose.eval(alpha) * self.dos.eval(T * alpha)
         elif Rm < -alpha < Rp:
             # Emission
-            self.val = 2*pi*(1+self.bose.eval(-alpha))*self.dos.eval(-T*alpha)
+            self.val = 2 * pi * (1 + self.bose.eval(-alpha)) * self.dos.eval(-T * alpha)
         else:
             self.val = 0.
 
@@ -68,18 +68,18 @@ cdef class Func1vNElPh:
         self.val0, self.val1 = 0., 0.
 
     cpdef double_t iplus(self, double_t x) noexcept:
-        return +self.dos.eval(self.T*x)*self.bose.eval(x)
+        return +self.dos.eval(self.T * x) * self.bose.eval(x)
 
     cpdef double_t iminus(self, double_t x) noexcept:
-        return -self.dos.eval(self.T*x)*(1.+self.bose.eval(x))
+        return -self.dos.eval(self.T * x) * (1. + self.bose.eval(x))
 
     cpdef void eval(self, double_t Ebbp, int_t l) noexcept:
         cdef double_t T, omm, omp
         cdef double_t alpha, Rm, Rp, err
-        T, omm, omp = self.tlst[l], self.dlst[l,0], self.dlst[l,1]
+        T, omm, omp = self.tlst[l], self.dlst[l, 0], self.dlst[l, 1]
         # alpha, Rm, Rp = Ebbp/T, omm/T, omp/T
-        alpha = max(abs(Ebbp/T), self.eps) * (1 if Ebbp >= 0 else -1)
-        Rm, Rp = max(omm/T, 0.9*self.eps), omp/T
+        alpha = max(abs(Ebbp / T), self.eps) * (1 if Ebbp >= 0 else -1)
+        Rm, Rp = max(omm / T, 0.9 * self.eps), omp / T
         self.T = T
         if self.bath_func_q:
             self.dos = self.bath_func[l]
@@ -87,11 +87,11 @@ cdef class Func1vNElPh:
             self.val0, err = quad(
                 self.iplus, Rm, Rp, weight='cauchy', wvar=alpha, epsabs=1.0e-6, epsrel=1.0e-6, limit=self.limit
             )
-            self.val0 = self.val0 + (-1.0j*pi*self.iplus(alpha) if Rm < alpha < Rp else 0)
+            self.val0 = self.val0 + (-1.0j * pi * self.iplus(alpha) if Rm < alpha < Rp else 0)
             self.val1, err = quad(
                 self.iminus, Rm, Rp, weight='cauchy', wvar=alpha, epsabs=1.0e-6, epsrel=1.0e-6, limit=self.limit
             )
-            self.val1 = self.val1 + (-1.0j*pi*self.iminus(alpha) if Rm < alpha < Rp else 0)
+            self.val1 = self.val1 + (-1.0j * pi * self.iminus(alpha) if Rm < alpha < Rp else 0)
         elif self.itype is 2:
-            self.val0 = -1.0j*pi*self.iplus(alpha) if Rm < alpha < Rp else 0
-            self.val1 = -1.0j*pi*self.iminus(alpha) if Rm < alpha < Rp else 0
+            self.val0 = -1.0j * pi * self.iplus(alpha) if Rm < alpha < Rp else 0
+            self.val1 = -1.0j * pi * self.iminus(alpha) if Rm < alpha < Rp else 0

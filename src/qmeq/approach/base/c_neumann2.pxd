@@ -32,8 +32,7 @@ cdef class TermsCalculator2vN:
     cdef complex_t [:, :, :, :] phi1k_delta
     cdef complex_t [:, :, :, :] phi1k_delta_old
     cdef complex_t [:, :, :, :] kern1k_inv
-    cdef complex_t [:, :, : ,:] hphi1k_delta
-
+    cdef complex_t [:, :, :, :] hphi1k_delta
 
     cdef void retrieve_approach_variables(self) noexcept
 

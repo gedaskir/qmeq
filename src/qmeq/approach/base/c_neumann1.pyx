@@ -73,7 +73,7 @@ cdef class Approach1vN(Approach):
             b = kh.all_ba[i, 1]
             bcharge = kh.all_ba[i, 2]
             cb = kh.get_ind_dm1(c, b, bcharge)
-            Ecb = E[c]-E[b]
+            Ecb = E[c] - E[b]
             for l in range(nleads):
                 func_1vN(Ecb, mulst[l], tlst[l], dlst[l, 0], dlst[l, 1], itype, limit, rez)
                 phi1fct[l, cb, 0] = rez[0]
@@ -94,8 +94,8 @@ cdef class Approach1vN(Approach):
         cdef complex_t [:, :, :] phi1fct = self._phi1fct
         cdef complex_t [:, :, :] Tba = self._Tba
 
-        cdef long_t acharge = bcharge-1
-        cdef long_t ccharge = bcharge+1
+        cdef long_t acharge = bcharge - 1
+        cdef long_t ccharge = bcharge + 1
 
         cdef long_t acount = kh.statesdm_count[acharge] if acharge >= 0 else 0
         cdef long_t bcount = kh.statesdm_count[bcharge]
@@ -112,8 +112,8 @@ cdef class Approach1vN(Approach):
                 bap = kh.get_ind_dm1(b, ap, acharge)
                 fct_aap = 0
                 for l in range(nleads):
-                    fct_aap += +Tba[l, b, a]*Tba[l, ap, bp]*phi1fct[l, bpa, 0].conjugate()
-                    fct_aap += -Tba[l, b, a]*Tba[l, ap, bp]*phi1fct[l, bap, 0]
+                    fct_aap += +Tba[l, b, a] * Tba[l, ap, bp] * phi1fct[l, bpa, 0].conjugate()
+                    fct_aap += -Tba[l, b, a] * Tba[l, ap, bp] * phi1fct[l, bap, 0]
                 kh.set_matrix_element(fct_aap, b, bp, bcharge, a, ap, acharge)
         # --------------------------------------------------
         for i in range(bcount):
@@ -124,12 +124,12 @@ cdef class Approach1vN(Approach):
                     a = statesdm[acharge, j]
                     bpa = kh.get_ind_dm1(bp, a, acharge)
                     for l in range(nleads):
-                        fct_bppbp += +Tba[l, b, a]*Tba[l, a, bpp]*phi1fct[l, bpa, 1].conjugate()
+                        fct_bppbp += +Tba[l, b, a] * Tba[l, a, bpp] * phi1fct[l, bpa, 1].conjugate()
                 for j in range(ccount):
                     c = statesdm[ccharge, j]
                     cbp = kh.get_ind_dm1(c, bp, bcharge)
                     for l in range(nleads):
-                        fct_bppbp += +Tba[l, b, c]*Tba[l, c, bpp]*phi1fct[l, cbp, 0]
+                        fct_bppbp += +Tba[l, b, c] * Tba[l, c, bpp] * phi1fct[l, cbp, 0]
                 kh.set_matrix_element(fct_bppbp, b, bp, bcharge, bpp, bp, bcharge)
             # --------------------------------------------------
             if kh.is_included(b, bpp, bcharge):
@@ -138,12 +138,12 @@ cdef class Approach1vN(Approach):
                     a = statesdm[acharge, j]
                     ba = kh.get_ind_dm1(b, a, acharge)
                     for l in range(nleads):
-                        fct_bbpp += -Tba[l, bpp, a]*Tba[l, a, bp]*phi1fct[l, ba, 1]
+                        fct_bbpp += -Tba[l, bpp, a] * Tba[l, a, bp] * phi1fct[l, ba, 1]
                 for j in range(ccount):
                     c = statesdm[ccharge, j]
                     cb = kh.get_ind_dm1(c, b, bcharge)
                     for l in range(nleads):
-                        fct_bbpp += -Tba[l, bpp, c]*Tba[l, c, bp]*phi1fct[l, cb, 0].conjugate()
+                        fct_bbpp += -Tba[l, bpp, c] * Tba[l, c, bp] * phi1fct[l, cb, 0].conjugate()
                 kh.set_matrix_element(fct_bbpp, b, bp, bcharge, b, bpp, bcharge)
         # --------------------------------------------------
         for i in range(ccount):
@@ -156,8 +156,8 @@ cdef class Approach1vN(Approach):
                 cpb = kh.get_ind_dm1(cp, b, bcharge)
                 fct_ccp = 0
                 for l in range(nleads):
-                    fct_ccp += +Tba[l, b, c]*Tba[l, cp, bp]*phi1fct[l, cbp, 1]
-                    fct_ccp += -Tba[l, b, c]*Tba[l, cp, bp]*phi1fct[l, cpb, 1].conjugate()
+                    fct_ccp += +Tba[l, b, c] * Tba[l, cp, bp] * phi1fct[l, cbp, 1]
+                    fct_ccp += -Tba[l, b, c] * Tba[l, cp, bp] * phi1fct[l, cpb, 1].conjugate()
                 kh.set_matrix_element(fct_ccp, b, bp, bcharge, c, cp, ccharge)
         # --------------------------------------------------
 
@@ -188,7 +188,7 @@ cdef class Approach1vN(Approach):
             b = kh.all_ba[i, 1]
 
             bcharge = kh.all_ba[i, 2]
-            ccharge = bcharge+1
+            ccharge = bcharge + 1
 
             bcount = kh.statesdm_count[bcharge]
             ccount = kh.statesdm_count[ccharge] if ccharge <= kh.ncharge else 0
@@ -209,9 +209,9 @@ cdef class Approach1vN(Approach):
                         continue
                     phi0bpb = kh.get_phi0_element(bp, b, bcharge)
 
-                    phi1_l += Tba[l, c, bp]*phi0bpb*fct1
-                    current_l += Tba[l, b, c]*Tba[l, c, bp]*phi0bpb*fct1
-                    energy_current_l += Tba[l, b, c]*Tba[l, c, bp]*phi0bpb*fct1h
+                    phi1_l += Tba[l, c, bp] * phi0bpb * fct1
+                    current_l += Tba[l, b, c] * Tba[l, c, bp] * phi0bpb * fct1
+                    energy_current_l += Tba[l, b, c] * Tba[l, c, bp] * phi0bpb * fct1h
 
                 for j in range(ccount):
                     cp = statesdm[ccharge, j]
@@ -219,14 +219,14 @@ cdef class Approach1vN(Approach):
                         continue
                     phi0ccp = kh.get_phi0_element(c, cp, ccharge)
 
-                    phi1_l += Tba[l, cp, b]*phi0ccp*fct2
-                    current_l += Tba[l, b, c]*phi0ccp*Tba[l, cp, b]*fct2
-                    energy_current_l += Tba[l, b, c]*phi0ccp*Tba[l, cp, b]*fct2h
+                    phi1_l += Tba[l, cp, b] * phi0ccp * fct2
+                    current_l += Tba[l, b, c] * phi0ccp * Tba[l, cp, b] * fct2
+                    energy_current_l += Tba[l, b, c] * phi0ccp * Tba[l, cp, b] * fct2h
 
                 phi1[l, cb] = phi1[l, cb] + phi1_l
-                current[l] += -2*current_l.imag
-                energy_current[l] += -2*energy_current_l.imag
+                current[l] += -2 * current_l.imag
+                energy_current[l] += -2 * energy_current_l.imag
 
         for l in range(nleads):
-            heat_current[l] = energy_current[l] - current[l]*self._mulst[l]
+            heat_current[l] = energy_current[l] - current[l] * self._mulst[l]
 # ---------------------------------------------------------------------------------------------------

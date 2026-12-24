@@ -69,12 +69,12 @@ cdef class ApproachPauli(Approach):
             b = kh.all_ba[i, 1]
             bcharge = kh.all_ba[i, 2]
             cb = kh.get_ind_dm1(c, b, bcharge)
-            Ecb = E[c]-E[b]
+            Ecb = E[c] - E[b]
             for l in range(nleads):
-                xcb = (Tba[l, b, c]*Tba[l, c, b]).real
+                xcb = (Tba[l, b, c] * Tba[l, c, b]).real
                 func_pauli(Ecb, mulst[l], tlst[l], dlst[l, 0], dlst[l, 1], itype, rez)
-                paulifct[l, cb, 0] = xcb*rez[0]
-                paulifct[l, cb, 1] = xcb*rez[1]
+                paulifct[l, cb, 0] = xcb * rez[0]
+                paulifct[l, cb, 1] = xcb * rez[1]
 
     cdef void generate_coupling_terms(self, long_t b, long_t bp, long_t bcharge, KernelHandler kh) noexcept nogil:
 
@@ -87,8 +87,8 @@ cdef class ApproachPauli(Approach):
 
         cdef double_t [:, :, :] paulifct = self._paulifct
 
-        cdef long_t acharge = bcharge-1
-        cdef long_t ccharge = bcharge+1
+        cdef long_t acharge = bcharge - 1
+        cdef long_t ccharge = bcharge + 1
 
         cdef long_t acount = kh.statesdm_count[acharge] if acharge >= 0 else 0
         cdef long_t ccount = kh.statesdm_count[ccharge] if ccharge <= kh.ncharge else 0
@@ -137,18 +137,18 @@ cdef class ApproachPauli(Approach):
             b = kh.all_ba[i, 1]
 
             bcharge = kh.all_ba[i, 2]
-            ccharge = bcharge+1
+            ccharge = bcharge + 1
 
             bb = kh.get_ind_dm0(b, b, bcharge)
             cc = kh.get_ind_dm0(c, c, ccharge)
             cb = kh.get_ind_dm1(c, b, bcharge)
 
             for l in range(nleads):
-                fct1 = +phi0[bb]*paulifct[l, cb, 0]
-                fct2 = -phi0[cc]*paulifct[l, cb, 1]
+                fct1 = +phi0[bb] * paulifct[l, cb, 0]
+                fct2 = -phi0[cc] * paulifct[l, cb, 1]
                 current[l] = current[l] + fct1 + fct2
-                energy_current[l] = energy_current[l] - (E[b]-E[c])*(fct1 + fct2)
+                energy_current[l] = energy_current[l] - (E[b] - E[c]) * (fct1 + fct2)
 
         for l in range(nleads):
-            heat_current[l] = energy_current[l] - current[l]*self._mulst[l]
+            heat_current[l] = energy_current[l] - current[l] * self._mulst[l]
 # ---------------------------------------------------------------------------------------------------

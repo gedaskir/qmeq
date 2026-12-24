@@ -27,11 +27,12 @@ cdef class Approach:
     indexing_class_name = 'StateIndexingDM'
     no_coherences = False
 
-    #region Properties
+    # region Properties
 
     @property
     def solmethod(self):
         return self.funcp.solmethod
+
     @solmethod.setter
     def solmethod(self, value):
         ApproachPy.solmethod.fset(self, value)
@@ -39,6 +40,7 @@ cdef class Approach:
     @property
     def mfreeq(self):
         return self.funcp.mfreeq
+
     @mfreeq.setter
     def mfreeq(self, value):
         ApproachPy.mfreeq.fset(self, value)
@@ -47,6 +49,7 @@ cdef class Approach:
     @property
     def symq(self):
         return self.funcp.symq
+
     @symq.setter
     def symq(self, value):
         ApproachPy.symq.fset(self, value)
@@ -55,6 +58,7 @@ cdef class Approach:
     @property
     def norm_row(self):
         return self.funcp.norm_row
+
     @norm_row.setter
     def norm_row(self, value):
         ApproachPy.norm_row.fset(self, value)
@@ -63,6 +67,7 @@ cdef class Approach:
     @property
     def itype(self):
         return self.funcp.itype
+
     @itype.setter
     def itype(self, value):
         ApproachPy.itype.fset(self, value)
@@ -70,6 +75,7 @@ cdef class Approach:
     @property
     def success(self):
         return self._success
+
     @success.setter
     def success(self, value):
         self._success = value
@@ -77,11 +83,12 @@ cdef class Approach:
     @property
     def make_kern_copy(self):
         return self._make_kern_copy
+
     @make_kern_copy.setter
     def make_kern_copy(self, value):
         self._make_kern_copy = value
 
-    #endregion Properties
+    # endregion Properties
 
     def __init__(self, builder):
         ApproachPy.__init__(self, builder)
@@ -89,7 +96,7 @@ cdef class Approach:
     def restart(self):
         ApproachPy.restart(self)
 
-    #region Preparation
+    # region Preparation
 
     def get_kern_size(self):
         return ApproachPy.get_kern_size(self)
@@ -158,12 +165,12 @@ cdef class Approach:
         if solmethod == 'lsqr':
             self._solver = LapackSolverDGELSD(self.kern, self.bvec, self._make_kern_copy)
         else:
-        #else if solmethod == 'solve':
+            # else if solmethod == 'solve':
             self._solver = LapackSolverDGESV(self.kern, self.bvec, self._make_kern_copy)
 
-    #endregion Preparation
+    # endregion Preparation
 
-    #region Generation
+    # region Generation
 
     def generate_norm_vec(self):
         kh = self._kernel_handler
@@ -190,7 +197,7 @@ cdef class Approach:
             b = kh.all_bbp[i, 0]
             bp = kh.all_bbp[i, 1]
             bcharge = kh.all_bbp[i, 2]
-            kh.set_energy(E[b]-E[bp], b, bp, bcharge)
+            kh.set_energy(E[b] - E[bp], b, bp, bcharge)
             self.generate_coupling_terms(b, bp, bcharge, kh)
 
     cdef void generate_coupling_terms(self, long_t b, long_t bp, long_t bcharge, KernelHandler kh) noexcept nogil:
@@ -211,14 +218,13 @@ cdef class Approach:
         # Here dphi0_dt and norm will be implicitly calculated by using KernelHandlerMatrixFree
         self.generate_kern()
 
-        self._dphi0_dt[norm_row] = norm-1
+        self._dphi0_dt[norm_row] = norm - 1
 
         return self._dphi0_dt
 
+    # endregion Generation
 
-    #endregion Generation
-
-    #region Solution
+    # region Solution
 
     cpdef void solve_kern(self) noexcept:
         """Finds the stationary state using least squares or using LU decomposition."""
@@ -259,7 +265,7 @@ cdef class Approach:
     def solve(self, qdq=True, rotateq=True, masterq=True, currentq=True, *args, **kwargs):
         ApproachPy.solve(self, qdq, rotateq, masterq, currentq, args, kwargs)
 
-    #endregion Solution
+    # endregion Solution
 
 
 cdef class ApproachElPh(Approach):

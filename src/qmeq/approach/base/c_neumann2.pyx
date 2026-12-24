@@ -40,7 +40,7 @@ class Approach2vN(Approach2vNPy):
     def determine_phi1_phi0(self):
         cdef long_t i, Eklen
         cdef double_t dx
-        cdef np.ndarray[double_t, ndim=1] Ek_grid = self.Ek_grid
+        cdef np.ndarray[double_t, ndim = 1] Ek_grid = self.Ek_grid
 
         phi1k = self.phi1k
         # Get integrated Phi[1]_{cb} in terms of Phi[0]_{bb'}
@@ -51,13 +51,13 @@ class Approach2vN(Approach2vNPy):
         for i in range(Eklen):
             # Trapezoidal rule
             if i == 0:
-              dx = Ek_grid[i+1] - Ek_grid[i]
-            elif i == Eklen-1:
-              dx = Ek_grid[i] - Ek_grid[i-1]
+                dx = Ek_grid[i + 1] - Ek_grid[i]
+            elif i == Eklen - 1:
+                dx = Ek_grid[i] - Ek_grid[i - 1]
             else:
-              dx = Ek_grid[i+1] - Ek_grid[i-1]
-            phi1_phi0 += 0.5*dx*phi1k[i]
-            e_phi1_phi0 += 0.5*dx*Ek_grid[i]*phi1k[i]
+                dx = Ek_grid[i + 1] - Ek_grid[i - 1]
+            phi1_phi0 += 0.5 * dx * phi1k[i]
+            e_phi1_phi0 += 0.5 * dx * Ek_grid[i] * phi1k[i]
 
 
 cdef class TermsCalculator2vN:
@@ -143,17 +143,17 @@ cdef class TermsCalculator2vN:
         # fermi_func(+(Ek-mulst[l])/tlst[l])
         cdef double_t fp = fk[l, ind]
         # fermi_func(-(Ek-mulst[l])/tlst[l])
-        cdef double_t fm = 1.-fp
+        cdef double_t fm = 1. - fp
 
         for i in range(kh.ndm1):
             c = kh.all_ba[i, 0]
             b = kh.all_ba[i, 1]
 
             charge = kh.all_ba[i, 2]
-            dcharge = charge+2
-            ccharge = charge+1
+            dcharge = charge + 2
+            ccharge = charge + 1
             bcharge = charge
-            acharge = charge-1
+            acharge = charge - 1
 
             acount = kh.statesdm_count[acharge] if acharge >= 0 else 0
             bcount = kh.statesdm_count[bcharge]
@@ -162,16 +162,16 @@ cdef class TermsCalculator2vN:
 
             cb = kh.get_ind_dm1(c, b, bcharge)
 
-            kern1[cb, cb] = kern1[cb, cb] + (Ek-E[c]+E[b]+0j)
+            kern1[cb, cb] = kern1[cb, cb] + (Ek - E[c] + E[b] + 0j)
             # Phi[0] terms
             for j in range(bcount):
                 b1 = statesdm[bcharge, j]
                 b1b = kh.get_ind_dm0(b1, b, bcharge)
-                kern0[cb, b1b] = kern0[cb, b1b] + fp*Tba[l, c, b1]
+                kern0[cb, b1b] = kern0[cb, b1b] + fp * Tba[l, c, b1]
             for j in range(ccount):
                 c1 = statesdm[ccharge, j]
                 cc1 = kh.get_ind_dm0(c, c1, ccharge)
-                kern0[cb, cc1] = kern0[cb, cc1] - fm*Tba[l, c1, b]
+                kern0[cb, cc1] = kern0[cb, cc1] - fm * Tba[l, c1, b]
             # ---------------------------------------------------------------------------
             # Phi[1] terms
             # 2nd and 7th terms
@@ -181,12 +181,12 @@ cdef class TermsCalculator2vN:
                     a1 = statesdm[acharge, j2]
                     b1a1 = kh.get_ind_dm1(b1, a1, acharge)
                     for l1 in range(nleads):
-                        gamma_cb1_a1b = Tba[l1, c, b1]*Tba[l1, a1, b]
+                        gamma_cb1_a1b = Tba[l1, c, b1] * Tba[l1, a1, b]
                         kern1[cb, b1a1] = (
-                            kern1[cb, b1a1] - gamma_cb1_a1b*self.func_2vN(+(Ek-E[b1]+E[b]), l1, +1, hfkp)
+                            kern1[cb, b1a1] - gamma_cb1_a1b * self.func_2vN(+(Ek - E[b1] + E[b]), l1, +1, hfkp)
                         )
                         kern1[cb, b1a1] = (
-                            kern1[cb, b1a1] + gamma_cb1_a1b*self.func_2vN(-(Ek-E[c]+E[a1]), l1, -1, hfkp)
+                            kern1[cb, b1a1] + gamma_cb1_a1b * self.func_2vN(-(Ek - E[c] + E[a1]), l1, -1, hfkp)
                         )
             # 6th and 8th terms
             for j1 in range(bcount):
@@ -195,15 +195,15 @@ cdef class TermsCalculator2vN:
                 for l1 in range(nleads):
                     for j2 in range(ccount):
                         c1 = statesdm[ccharge, j2]
-                        gamma_b1c1_c1b = Tba[l1, b1, c1]*Tba[l1, c1, b]
+                        gamma_b1c1_c1b = Tba[l1, b1, c1] * Tba[l1, c1, b]
                         kern1[cb, cb1] = (
-                            kern1[cb, cb1] - gamma_b1c1_c1b*self.func_2vN(+(Ek-E[c]+E[c1]), l1, +1, hfkp)
+                            kern1[cb, cb1] - gamma_b1c1_c1b * self.func_2vN(+(Ek - E[c] + E[c1]), l1, +1, hfkp)
                         )
                     for j2 in range(acount):
                         a1 = statesdm[acharge, j2]
-                        gamma_b1a1_a1b = Tba[l1, b1, a1]*Tba[l1, a1, b]
+                        gamma_b1a1_a1b = Tba[l1, b1, a1] * Tba[l1, a1, b]
                         kern1[cb, cb1] = (
-                            kern1[cb, cb1] + gamma_b1a1_a1b*self.func_2vN(-(Ek-E[c]+E[a1]), l1, -1, hfkm)
+                            kern1[cb, cb1] + gamma_b1a1_a1b * self.func_2vN(-(Ek - E[c] + E[a1]), l1, -1, hfkm)
                         )
             # 1st and 3rd terms
             for j1 in range(ccount):
@@ -212,15 +212,15 @@ cdef class TermsCalculator2vN:
                 for l1 in range(nleads):
                     for j2 in range(bcount):
                         b1 = statesdm[bcharge, j2]
-                        gamma_cb1_b1c1 = Tba[l1, c, b1]*Tba[l1, b1, c1]
+                        gamma_cb1_b1c1 = Tba[l1, c, b1] * Tba[l1, b1, c1]
                         kern1[cb, c1b] = (
-                            kern1[cb, c1b] - gamma_cb1_b1c1*self.func_2vN(+(Ek-E[b1]+E[b]), l1, +1, hfkm)
+                            kern1[cb, c1b] - gamma_cb1_b1c1 * self.func_2vN(+(Ek - E[b1] + E[b]), l1, +1, hfkm)
                         )
                     for j2 in range(dcount):
                         d1 = statesdm[dcharge, j2]
-                        gamma_cd1_d1c1 = Tba[l1, c, d1]*Tba[l1, d1, c1]
+                        gamma_cd1_d1c1 = Tba[l1, c, d1] * Tba[l1, d1, c1]
                         kern1[cb, c1b] = (
-                            kern1[cb, c1b] + gamma_cd1_d1c1*self.func_2vN(-(Ek-E[d1]+E[b]), l1, -1, hfkp)
+                            kern1[cb, c1b] + gamma_cd1_d1c1 * self.func_2vN(-(Ek - E[d1] + E[b]), l1, -1, hfkp)
                         )
             # 4th and 5th terms
             for j1 in range(dcount):
@@ -229,12 +229,12 @@ cdef class TermsCalculator2vN:
                     c1 = statesdm[ccharge, j2]
                     d1c1 = kh.get_ind_dm1(d1, c1, ccharge)
                     for l1 in range(nleads):
-                        gamma_cd1_c1b = Tba[l1, c, d1]*Tba[l1, c1, b]
+                        gamma_cd1_c1b = Tba[l1, c, d1] * Tba[l1, c1, b]
                         kern1[cb, d1c1] = (
-                            kern1[cb, d1c1] - gamma_cd1_c1b*self.func_2vN(+(Ek-E[c]+E[c1]), l1, +1, hfkm)
+                            kern1[cb, d1c1] - gamma_cd1_c1b * self.func_2vN(+(Ek - E[c] + E[c1]), l1, +1, hfkm)
                         )
                         kern1[cb, d1c1] = (
-                            kern1[cb, d1c1] + gamma_cd1_c1b*self.func_2vN(-(Ek-E[d1]+E[b]), l1, -1, hfkm)
+                            kern1[cb, d1c1] + gamma_cd1_c1b * self.func_2vN(-(Ek - E[d1] + E[b]), l1, -1, hfkm)
                         )
 
         kern1_inv = np.linalg.inv(kern1)
@@ -269,7 +269,7 @@ cdef class TermsCalculator2vN:
         cdef double_t Ek = Ek_grid[ind]
 
         cdef double_t fp = fk[l, ind]
-        cdef double_t fm = 1.-fp
+        cdef double_t fm = 1. - fp
         cdef complex_t fct
 
         for i in range(kh.ndm1):
@@ -277,10 +277,10 @@ cdef class TermsCalculator2vN:
             b = kh.all_ba[i, 1]
 
             charge = kh.all_ba[i, 2]
-            dcharge = charge+2
-            ccharge = charge+1
+            dcharge = charge + 2
+            ccharge = charge + 1
             bcharge = charge
-            acharge = charge-1
+            acharge = charge - 1
 
             acount = kh.statesdm_count[acharge] if acharge >= 0 else 0
             bcount = kh.statesdm_count[bcharge]
@@ -297,8 +297,8 @@ cdef class TermsCalculator2vN:
                     b1 = statesdm[bcharge, j2]
                     for l1 in range(nleads):
                         # print('1')
-                        fct = -fp*Tba[l1, c, b1]*Tba[l, b1, a1]
-                        self.get_at_k1(+(Ek-E[b1]+E[b]), l1, ba1, True, fct, -1, term)
+                        fct = -fp * Tba[l1, c, b1] * Tba[l, b1, a1]
+                        self.get_at_k1(+(Ek - E[b1] + E[b]), l1, ba1, True, fct, -1, term)
             # 2nd and 5th terms
             for j1 in range(bcount):
                 for j2 in range(ccount):
@@ -308,11 +308,11 @@ cdef class TermsCalculator2vN:
                     c1b1 = kh.get_ind_dm1(c1, b1, bcharge)
                     for l1 in range(nleads):
                         # 2nd term
-                        fct = -fm*Tba[l1, c, b1]*Tba[l, c1, b]
-                        self.get_at_k1(+(Ek-E[b1]+E[b]), l1, c1b1, True, fct, -1, term)
+                        fct = -fm * Tba[l1, c, b1] * Tba[l, c1, b]
+                        self.get_at_k1(+(Ek - E[b1] + E[b]), l1, c1b1, True, fct, -1, term)
                         # 5th term
-                        fct = -fp*Tba[l, c, b1]*Tba[l1, c1, b]
-                        self.get_at_k1(+(Ek-E[c]+E[c1]), l1, c1b1, True, fct, -1, term)
+                        fct = -fp * Tba[l, c, b1] * Tba[l1, c1, b]
+                        self.get_at_k1(+(Ek - E[c] + E[c1]), l1, c1b1, True, fct, -1, term)
             # 3rd term
             for j1 in range(ccount):
                 c1 = statesdm[ccharge, j1]
@@ -321,8 +321,8 @@ cdef class TermsCalculator2vN:
                     d1 = statesdm[dcharge, j2]
                     for l1 in range(nleads):
                         # print('3')
-                        fct = +fp*Tba[l1, c, d1]*Tba[l, d1, c1]
-                        self.get_at_k1(-(Ek-E[d1]+E[b]), l1, c1b, False, fct, +1, term)
+                        fct = +fp * Tba[l1, c, d1] * Tba[l, d1, c1]
+                        self.get_at_k1(-(Ek - E[d1] + E[b]), l1, c1b, False, fct, +1, term)
             # 4th term
             for j1 in range(dcount):
                 for j2 in range(ccount):
@@ -331,8 +331,8 @@ cdef class TermsCalculator2vN:
                     # print('4')
                     d1c1 = kh.get_ind_dm1(d1, c1, ccharge)
                     for l1 in range(nleads):
-                        fct = +fm*Tba[l1, c, d1]*Tba[l, c1, b]
-                        self.get_at_k1(-(Ek-E[d1]+E[b]), l1, d1c1, False, fct, +1, term)
+                        fct = +fm * Tba[l1, c, d1] * Tba[l, c1, b]
+                        self.get_at_k1(-(Ek - E[d1] + E[b]), l1, d1c1, False, fct, +1, term)
             # 6th term
             for j1 in range(dcount):
                 d1 = statesdm[dcharge, j1]
@@ -341,8 +341,8 @@ cdef class TermsCalculator2vN:
                     c1 = statesdm[ccharge, j2]
                     for l1 in range(nleads):
                         # print('6')
-                        fct = -fm*Tba[l, d1, c1]*Tba[l1, c1, b]
-                        self.get_at_k1(+(Ek-E[c]+E[c1]), l1, d1c, True, fct, -1, term)
+                        fct = -fm * Tba[l, d1, c1] * Tba[l1, c1, b]
+                        self.get_at_k1(+(Ek - E[c] + E[c1]), l1, d1c, True, fct, -1, term)
             # 7th term
             for j1 in range(bcount):
                 for j2 in range(acount):
@@ -351,8 +351,8 @@ cdef class TermsCalculator2vN:
                     # print('7')
                     b1a1 = kh.get_ind_dm1(b1, a1, acharge)
                     for l1 in range(nleads):
-                        fct = +fp*Tba[l, c, b1]*Tba[l1, a1, b]
-                        self.get_at_k1(-(Ek-E[c]+E[a1]), l1, b1a1, False, fct, +1, term)
+                        fct = +fp * Tba[l, c, b1] * Tba[l1, a1, b]
+                        self.get_at_k1(-(Ek - E[c] + E[a1]), l1, b1a1, False, fct, +1, term)
             # 8th term
             for j1 in range(bcount):
                 b1 = statesdm[bcharge, j1]
@@ -361,8 +361,8 @@ cdef class TermsCalculator2vN:
                     a1 = statesdm[acharge, j2]
                     for l1 in range(nleads):
                         # print('8')
-                        fct = +fm*Tba[l, b1, a1]*Tba[l1, a1, b]
-                        self.get_at_k1(-(Ek-E[c]+E[a1]), l1, cb1, False, fct, +1, term)
+                        fct = +fm * Tba[l, b1, a1] * Tba[l1, a1, b]
+                        self.get_at_k1(-(Ek - E[c] + E[a1]), l1, cb1, False, fct, +1, term)
 
             for bbp in range(ndm0):
                 kern0[cb, bbp] = term[bbp]
@@ -379,10 +379,10 @@ cdef class TermsCalculator2vN:
 
         cdef double_t [:] Ek_grid = self.Ek_grid_ext
         cdef long_t Eklen = Ek_grid.shape[0]
-        if Ek<Ek_grid[0] or Ek>Ek_grid[Eklen-1]:
+        if Ek < Ek_grid[0] or Ek > Ek_grid[Eklen - 1]:
             return 0
 
-        b_idx = (<long_t>((Ek-Ek_grid[0])/(Ek_grid[1]-Ek_grid[0])))+1
+        b_idx = (<long_t>((Ek - Ek_grid[0]) / (Ek_grid[1] - Ek_grid[0]))) + 1
         if b_idx == Eklen:
             b_idx -= 1
         a_idx = b_idx - 1
@@ -390,9 +390,9 @@ cdef class TermsCalculator2vN:
 
         fb = hfk[l, b_idx]
         fa = hfk[l, a_idx]
-        rez = Ek/(b-a)*(fb-fa) + 1/(b-a)*(b*fa-a*fb)
+        rez = Ek / (b - a) * (fb - fa) + 1 / (b - a) * (b * fa - a * fb)
 
-        return pi*rez if eta+1 else pi*rez.conjugate()
+        return pi * rez if eta + 1 else pi * rez.conjugate()
 
     cdef void get_at_k1(
         self, double_t Ek, long_t l, long_t cb, bint conj, complex_t fct, int_t eta, complex_t [:] term
@@ -404,14 +404,14 @@ cdef class TermsCalculator2vN:
 
         cdef long_t ndm0 = term.shape[0]
         cdef complex_t [:, :, :, :] phi1k = self.phi1k_delta_old
-        cdef complex_t [:, :, : ,:] hphi1k = self.hphi1k_delta
+        cdef complex_t [:, :, :, :] hphi1k = self.hphi1k_delta
 
         cdef double_t [:] Ek_grid = self.Ek_grid_ext
         cdef long_t Eklen = Ek_grid.shape[0]
-        if Ek<Ek_grid[0] or Ek>Ek_grid[Eklen-1]:
+        if Ek < Ek_grid[0] or Ek > Ek_grid[Eklen - 1]:
             return
 
-        b_idx = (<long_t>((Ek-Ek_grid[0])/(Ek_grid[1]-Ek_grid[0])))+1
+        b_idx = (<long_t>((Ek - Ek_grid[0]) / (Ek_grid[1] - Ek_grid[0]))) + 1
         # NOTE This line needs to be optimized
         # if b_idx == len(Ek_grid): b_idx -= 1
         if b_idx == Eklen:
@@ -425,7 +425,7 @@ cdef class TermsCalculator2vN:
             # u = Ek/(b-a)*(fb-fa) + 1/(b-a)*(b*fa-a*fb)
             fa = phi1k[a_idx, l, cb, bbp]
             fb = phi1k[b_idx, l, cb, bbp]
-            u = Ek/(b-a)*(fb-fa) + 1/(b-a)*(b*fa-a*fb)
+            u = Ek / (b - a) * (fb - fa) + 1 / (b - a) * (b * fa - a * fb)
             u = u.conjugate() if conj else u
 
             # fa = hphi1k[a_idx, l, cb, bbp].conjugate() if conj else hphi1k[a_idx, l, cb, bbp]
@@ -433,7 +433,7 @@ cdef class TermsCalculator2vN:
             # hu = Ek/(b-a)*(fb-fa) + 1/(b-a)*(b*fa-a*fb)
             fa = hphi1k[a_idx, l, cb, bbp]
             fb = hphi1k[b_idx, l, cb, bbp]
-            hu = Ek/(b-a)*(fb-fa) + 1/(b-a)*(b*fa-a*fb)
+            hu = Ek / (b - a) * (fb - fa) + 1 / (b - a) * (b * fa - a * fb)
             hu = hu.conjugate() if conj else hu
 
-            term[bbp] = term[bbp] + pi*fct*(hu+eta*1j*u)
+            term[bbp] = term[bbp] + pi * fct * (hu + eta * 1j * u)

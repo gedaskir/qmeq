@@ -13,8 +13,8 @@ from ...wrappers.c_mytypes cimport complex_t
 
 cdef class ApproachRTD(Approach):
 
-    cdef double_t[:,:] Ozaki_poles_and_residues
-    cdef complex_t [:,:] _tleads_array
+    cdef double_t[:, :] Ozaki_poles_and_residues
+    cdef complex_t [:, :] _tleads_array
     cdef double_t BW_Ozaki_expansion
     cdef bool_t OffDiagCorrections
     cdef bool_t ImGamma

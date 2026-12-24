@@ -66,13 +66,13 @@ cdef class ApproachLindblad(Approach):
         for i in range(kh.ndm1):
             b = kh.all_ba[i, 0]
             a = kh.all_ba[i, 1]
-            Eba = E[b]-E[a]
+            Eba = E[b] - E[a]
             for l in range(nleads):
                 # fct1 = fermi_func((E[b]-E[a]-mulst[l])/tlst[l])
                 # fct2 = 1-fct1
                 func_pauli(Eba, mulst[l], tlst[l], dlst[l, 0], dlst[l, 1], itype, rez)
-                tLba[l, b, a] = sqrt(rez[0])*Tba[l, b, a]
-                tLba[l, a, b] = sqrt(rez[1])*Tba[l, a, b]
+                tLba[l, b, a] = sqrt(rez[0]) * Tba[l, b, a]
+                tLba[l, a, b] = sqrt(rez[1]) * Tba[l, a, b]
 
     cdef void generate_coupling_terms(self, long_t b, long_t bp, long_t bcharge, KernelHandler kh) noexcept nogil:
 
@@ -85,8 +85,8 @@ cdef class ApproachLindblad(Approach):
 
         cdef complex_t [:, :, :] tLba = self._tLba
 
-        cdef long_t acharge = bcharge-1
-        cdef long_t ccharge = bcharge+1
+        cdef long_t acharge = bcharge - 1
+        cdef long_t ccharge = bcharge + 1
 
         cdef long_t acount = kh.statesdm_count[acharge] if acharge >= 0 else 0
         cdef long_t bcount = kh.statesdm_count[bcharge]
@@ -101,8 +101,8 @@ cdef class ApproachLindblad(Approach):
                     continue
                 fct_aap = 0
                 for l in range(nleads):
-                    fct_aap += tLba[l, b, a]*tLba[l, bp, ap].conjugate()
-                kh.set_matrix_element(1j*fct_aap, b, bp, bcharge, a, ap, acharge)
+                    fct_aap += tLba[l, b, a] * tLba[l, bp, ap].conjugate()
+                kh.set_matrix_element(1j * fct_aap, b, bp, bcharge, a, ap, acharge)
 
         # --------------------------------------------------
         for i in range(bcount):
@@ -112,12 +112,12 @@ cdef class ApproachLindblad(Approach):
                 for j in range(acount):
                     a = statesdm[acharge, j]
                     for l in range(nleads):
-                        fct_bppbp += -0.5*tLba[l, a, b].conjugate()*tLba[l, a, bpp]
+                        fct_bppbp += -0.5 * tLba[l, a, b].conjugate() * tLba[l, a, bpp]
                 for j in range(ccount):
                     c = statesdm[ccharge, j]
                     for l in range(nleads):
-                        fct_bppbp += -0.5*tLba[l, c, b].conjugate()*tLba[l, c, bpp]
-                kh.set_matrix_element(1j*fct_bppbp, b, bp, bcharge, bpp, bp, bcharge)
+                        fct_bppbp += -0.5 * tLba[l, c, b].conjugate() * tLba[l, c, bpp]
+                kh.set_matrix_element(1j * fct_bppbp, b, bp, bcharge, bpp, bp, bcharge)
 
             # --------------------------------------------------
             if kh.is_included(b, bpp, bcharge):
@@ -125,12 +125,12 @@ cdef class ApproachLindblad(Approach):
                 for j in range(acount):
                     a = statesdm[acharge, j]
                     for l in range(nleads):
-                        fct_bbpp += -0.5*tLba[l, a, bpp].conjugate()*tLba[l, a, bp]
+                        fct_bbpp += -0.5 * tLba[l, a, bpp].conjugate() * tLba[l, a, bp]
                 for j in range(ccount):
                     c = statesdm[ccharge, j]
                     for l in range(nleads):
-                        fct_bbpp += -0.5*tLba[l, c, bpp].conjugate()*tLba[l, c, bp]
-                kh.set_matrix_element(1j*fct_bbpp, b, bp, bcharge, b, bpp, bcharge)
+                        fct_bbpp += -0.5 * tLba[l, c, bpp].conjugate() * tLba[l, c, bp]
+                kh.set_matrix_element(1j * fct_bbpp, b, bp, bcharge, b, bpp, bcharge)
 
         # --------------------------------------------------
         for i in range(ccount):
@@ -141,8 +141,8 @@ cdef class ApproachLindblad(Approach):
                     continue
                 fct_ccp = 0
                 for l in range(nleads):
-                    fct_ccp += tLba[l, b, c]*tLba[l, bp, cp].conjugate()
-                kh.set_matrix_element(1j*fct_ccp, b, bp, bcharge, c, cp, ccharge)
+                    fct_ccp += tLba[l, b, c] * tLba[l, bp, cp].conjugate()
+                kh.set_matrix_element(1j * fct_ccp, b, bp, bcharge, c, cp, ccharge)
         # --------------------------------------------------
 
     cpdef void generate_current(self) noexcept:
@@ -166,8 +166,8 @@ cdef class ApproachLindblad(Approach):
         cdef complex_t current_l, energy_current_l
 
         for bcharge in range(kh.ncharge):
-            acharge = bcharge-1
-            ccharge = bcharge+1
+            acharge = bcharge - 1
+            ccharge = bcharge + 1
 
             acount = kh.statesdm_count[acharge] if acharge >= 0 else 0
             bcount = kh.statesdm_count[bcharge]
@@ -186,19 +186,19 @@ cdef class ApproachLindblad(Approach):
 
                         for k in range(acount):
                             a = statesdm[acharge, k]
-                            fcta = tLba[l, a, b]*phi0bbp*tLba[l, a, bp].conjugate()
+                            fcta = tLba[l, a, b] * phi0bbp * tLba[l, a, bp].conjugate()
                             current_l += -fcta
-                            energy_current_l += (E[a]-0.5*(E[b]+E[bp]))*fcta
+                            energy_current_l += (E[a] - 0.5 * (E[b] + E[bp])) * fcta
                         for k in range(ccount):
                             c = statesdm[ccharge, k]
-                            fctc = tLba[l, c, b]*phi0bbp*tLba[l, c, bp].conjugate()
+                            fctc = tLba[l, c, b] * phi0bbp * tLba[l, c, bp].conjugate()
                             current_l += fctc
-                            energy_current_l += (E[c]-0.5*(E[b]+E[bp]))*fctc
+                            energy_current_l += (E[c] - 0.5 * (E[b] + E[bp])) * fctc
 
                         current[l] += current_l.real
                         energy_current[l] += energy_current_l.real
 
         for l in range(nleads):
-            heat_current[l] = energy_current[l] - current[l]*self._mulst[l]
+            heat_current[l] = energy_current[l] - current[l] * self._mulst[l]
 
 # ---------------------------------------------------------------------------------------------------

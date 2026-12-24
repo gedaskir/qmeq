@@ -34,7 +34,7 @@ cdef complex_t integralD(
     double_t mu1,
     double_t mu2,
     double_t D,
-    double_t[:,:] b_and_R,
+    double_t[:, :] b_and_R,
     bint ImGamma,
 ) noexcept nogil
 cdef complex_t integralX(
@@ -48,8 +48,8 @@ cdef complex_t integralX(
     double_t mu1,
     double_t mu2,
     double_t D,
-    double_t[:,:] b_and_R,
+    double_t[:, :] b_and_R,
     bint ImGamma,
 ) noexcept nogil
-cdef double_t[:,:] BW_Ozaki(double_t BW) noexcept
-cdef void diag_matrix_multiply(double_t[:], double_t[:,:]) noexcept
+cdef double_t[:, :] BW_Ozaki(double_t BW) noexcept
+cdef void diag_matrix_multiply(double_t[:], double_t[:, :]) noexcept
