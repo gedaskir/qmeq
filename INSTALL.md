@@ -89,54 +89,50 @@ $ uv run pytest --pyargs qmeq
 and the Python files checked by calling `uv run ruff check`. When a `*.pyx` or
 `*.pxd` file, `pyproject.toml`, `setup.py` or a Python file in `scripts`
 changes, uv rebuilds the Cython extensions on the next `uv run`, which takes a
-few minutes. The packages for the documentation are installed
-with `uv sync --group docs`.
+few minutes.
 
 Documentation
 -------------
 
 QmeQ contains the [documentation][qmeqdocs] generated from docstrings in the
-source code. This documentation can be generated in
-**html**, **latex**, and other formats using
-
-* [Sphinx][Sphinx] package,
-* [sphinx-rtd-theme][srtdt] Read the Docs Sphinx theme.
-
-To install the above packages run
+source code. It can be generated in **html**, **latex**, and other formats
+with [Sphinx][Sphinx] and the [Read the Docs Sphinx theme][srtdt], which are in
+the dependency group `docs`. Sphinx imports QmeQ from the `src` folder, so the
+Cython extensions need to be compiled there, as an editable install does. In
+the source directory, run (pip 25.1 or newer)
 
 ```bash
-$ pip install sphinx sphinx-rtd-theme
+$ python -m pip install -e . --group docs
 ```
 
-For example, to generate the documentation in **html** format run
+or `uv sync --group docs`. Then, to generate the documentation in **html**
+format, run
 
 ```bash
-$ cd 'path to qmeq source'/docs
+$ cd docs
 $ make html
 ```
 
-The generated documentation should be in
-*'path to qmeq source'/docs/build/index.html*
+On Windows, run `.\make.bat html` instead, and with uv, `uv run make html`. The
+generated documentation is in *docs/build/html/index.html*.
 
-[Python]: http://www.python.org
+[Python]: https://www.python.org
 [pyversions]: https://devguide.python.org/versions/
-[NumPy]: http://www.numpy.org
-[SciPy]: http://www.scipy.org
-[Matplotlib]: http://matplotlib.org
-[Jupyter]: http://jupyter.org
-[Sphinx]: http://www.sphinx-doc.org
-[pytest]: http://doc.pytest.org
+[NumPy]: https://numpy.org
+[SciPy]: https://scipy.org
+[Matplotlib]: https://matplotlib.org
+[Jupyter]: https://jupyter.org
+[Sphinx]: https://www.sphinx-doc.org
+[pytest]: https://docs.pytest.org
 [uv]: https://docs.astral.sh/uv/
 [tutorial]: https://github.com/gedaskir/qmeq-examples/blob/master/tutorial/tutorial.ipynb
 
-[pip]: http://pip.pypa.io
-[gcc]: http://gcc.gnu.org
+[pip]: https://pip.pypa.io
+[gcc]: https://gcc.gnu.org
 [msvc]: https://visualstudio.microsoft.com/visual-cpp-build-tools/
 [brew]: https://brew.sh
-[mingw]: http://www.mingw.org
-[mingwpy]: https://mingwpy.github.io
-[srtdt]: https://github.com/snide/sphinx_rtd_theme
+[srtdt]: https://sphinx-rtd-theme.readthedocs.io
 
-[qmeqdocs]: http://github.com/gedaskir/qmeq/tree/master/docs
-[qmeqsrc]: http://github.com/gedaskir/qmeq/archive/master.zip
-[qmeqtest]: http://github.com/gedaskir/qmeq/tree/master/src/qmeq/tests
+[qmeqdocs]: https://github.com/gedaskir/qmeq/tree/master/docs
+[qmeqsrc]: https://github.com/gedaskir/qmeq/archive/master.zip
+[qmeqtest]: https://github.com/gedaskir/qmeq/tree/master/src/qmeq/tests
