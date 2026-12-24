@@ -16,7 +16,7 @@ jobs:
   # The tools and their versions are in the dependency group lint in
   # pyproject.toml. Each step runs, also after one before it has failed
   checks:
-    name: Lint the workflows, the Python files and the Cython files
+    name: Lint the workflows, the Python files, the Cython files and the spelling
     runs-on: ubuntu-24.04
 
     steps:
@@ -51,3 +51,7 @@ jobs:
       - name: Check the Cython files with cython-lint
         if: ${{ !cancelled() }}
         run: cython-lint src
+
+      - name: Check the spelling with codespell
+        if: ${{ !cancelled() }}
+        run: codespell
