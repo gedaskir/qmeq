@@ -346,8 +346,9 @@ class ApproachPyRTD(Approach):
                 for lp in range(nleads):
                     if lp == l:
                         continue
+                    gamma_ab_ab = Tba[l, a, b] * Tba[lp, a, b].conj()
                     for n1 in range(nsingle):
-                        gamma += Tba[l, a, b] * Tba[lp, a, b].conj() * tleads[l, n1] * tleads[lp, n1].conj()
+                        gamma += gamma_ab_ab * tleads[l, n1] * tleads[lp, n1].conj()
                 temp = gamma.real * phi((dE - mu) / Tr, dlst[l, 0] / Tr, dlst[l, 1] / Tr)
                 temp += gamma.real * phi(-(dE - mu) / Tr, dlst[l, 0] / Tr, dlst[l, 1] / Tr)
                 if abs(gamma.imag) > t_cutoff:
@@ -366,8 +367,9 @@ class ApproachPyRTD(Approach):
                 for lp in range(nleads):
                     if lp == l:
                         continue
+                    gamma_bc_bc = Tba[l, b, c] * Tba[lp, b, c].conj()
                     for n1 in range(nsingle):
-                        gamma += Tba[l, b, c] * Tba[lp, b, c].conj() * tleads[l, n1] * tleads[lp, n1].conj()
+                        gamma += gamma_bc_bc * tleads[l, n1] * tleads[lp, n1].conj()
                 temp = gamma.real * phi((dE - mu) / Tr, dlst[l, 0] / Tr, dlst[l, 1] / Tr)
                 temp += gamma.real * phi(-(dE - mu) / Tr, dlst[l, 0] / Tr, dlst[l, 1] / Tr)
                 if abs(gamma.imag) > t_cutoff:
@@ -413,8 +415,9 @@ class ApproachPyRTD(Approach):
                 for lp in range(nleads):
                     if lp != l:
                         mu, Tr, gamma = mulst[lp], tlst[lp], 0.0
+                        gamma_ab_ab = Tba[l, a, b] * Tba[lp, a, b].conj()
                         for n1 in range(nsingle):
-                            gamma += Tba[l, a, b] * Tba[lp, a, b].conj() * tleads[l, n1] * tleads[lp, n1].conj()
+                            gamma += gamma_ab_ab * tleads[l, n1] * tleads[lp, n1].conj()
                         if abs(gamma.imag) > t_cutoff:
                             self.ImGamma = True
                         dE = E[b] - E[a]
@@ -434,8 +437,9 @@ class ApproachPyRTD(Approach):
                 for lp in range(nleads):
                     if lp != l:
                         mu, Tr, gamma = mulst[lp], tlst[lp], 0.0
+                        gamma_bc_bc = Tba[l, b, c] * Tba[lp, b, c].conj()
                         for n1 in range(nsingle):
-                            gamma += Tba[l, b, c] * Tba[lp, b, c].conj() * tleads[l, n1] * tleads[lp, n1].conj()
+                            gamma += gamma_bc_bc * tleads[l, n1] * tleads[lp, n1].conj()
                         dE = E[c] - E[b]
                         temp += gamma.real * phi((dE - mu) / Tr, dlst[lp, 0] / Tr, dlst[lp, 1] / Tr)
                         temp += gamma.real * phi(-(dE - mu) / Tr, dlst[lp, 0] / Tr, dlst[lp, 1] / Tr)

@@ -61,14 +61,11 @@ cdef class KernelHandler:
 
     cdef void set_energy(self, double_t energy, long_t b, long_t bp, long_t bcharge) noexcept nogil
 
-    cdef void set_matrix_element(self,
-                complex_t fct,
-                long_t b, long_t bp, long_t bcharge,
-                long_t a, long_t ap, long_t acharge) noexcept nogil
+    cdef void set_matrix_element(
+        self, complex_t fct, long_t b, long_t bp, long_t bcharge, long_t a, long_t ap, long_t acharge
+    ) noexcept nogil
 
-    cdef void set_matrix_element_pauli(self,
-                double_t fctm, double_t fctp,
-                long_t bb, long_t aa) noexcept nogil
+    cdef void set_matrix_element_pauli(self, double_t fctm, double_t fctp, long_t bb, long_t aa) noexcept nogil
 
     cdef complex_t get_phi0_element(self, long_t b, long_t bp, long_t bcharge) noexcept nogil
 
@@ -94,25 +91,26 @@ cdef class KernelHandlerRTD(KernelHandler):
 
     cdef long_t nsingle
 
-    cdef double_t[:,:,:] Wdd
-    cdef double_t[:,:,:,:] Wdd2
-    cdef double_t[:,:,:] WE1
-    cdef double_t[:,:,:] WE2
-    cdef double_t[:,:] ReWnd
-    cdef double_t[:,:] ImWnd
-    cdef double_t[:,:,:] ReWdn
-    cdef double_t[:,:,:] ImWdn
+    cdef double_t[:, :, :] Wdd
+    cdef double_t[:, :, :, :] Wdd2
+    cdef double_t[:, :, :] WE1
+    cdef double_t[:, :, :] WE2
+    cdef double_t[:, :] ReWnd
+    cdef double_t[:, :] ImWnd
+    cdef double_t[:, :, :] ReWdn
+    cdef double_t[:, :, :] ImWdn
     cdef double_t[:] Lnn
-    cdef double_t[:,:,:] LE
-    cdef double_t[:,:,:] LN
+    cdef double_t[:, :, :] LE
+    cdef double_t[:, :, :] LN
 
-    cdef void add_matrix_element(self, double_t, long_t, long_t, long_t,
-        long_t, long_t, long_t, long_t, int_t) noexcept nogil
+    cdef void add_matrix_element(
+        self, double_t, long_t, long_t, long_t, long_t, long_t, long_t, long_t, int_t
+    ) noexcept nogil
 
-    cdef void set_matrix_element_dd(self, long_t, double_t, double_t, long_t, long_t,
-        long_t) noexcept nogil
+    cdef void set_matrix_element_dd(self, long_t, double_t, double_t, long_t, long_t, long_t) noexcept nogil
 
-    cdef void add_element_2nd_order(self, long_t, long_t, double_t, long_t, long_t, long_t,
-                             long_t, long_t, long_t) noexcept nogil
+    cdef void add_element_2nd_order(
+        self, long_t, long_t, double_t, long_t, long_t, long_t, long_t, long_t, long_t
+    ) noexcept nogil
 
     cdef void set_matrix_list(self) noexcept

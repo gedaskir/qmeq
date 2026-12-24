@@ -17,7 +17,6 @@ from ..indexing import StateIndexingDMc
 # Cython imports
 
 cimport numpy as np
-cimport cython
 
 
 cdef class KernelHandler:
@@ -97,7 +96,7 @@ cdef class KernelHandler:
 
         ind = 0
         for bcharge in range(1, self.ncharge):
-            acharge = bcharge-1
+            acharge = bcharge - 1
             for i in range(self.statesdm_count[bcharge]):
                 for j in range(self.statesdm_count[acharge]):
                     b = self.statesdm[bcharge, i]
@@ -117,18 +116,13 @@ cdef class KernelHandler:
 
     cdef bool_t is_included(self, long_t b, long_t bp, long_t bcharge) noexcept nogil:
         cdef long_t bbp = self.get_ind_dm0(b, bp, bcharge)
-        if bbp == -1:
-            return False
-
-        return True
+        return bbp != -1
 
     cdef bool_t is_unique(self, long_t b, long_t bp, long_t bcharge) noexcept nogil:
         cdef bool_t bbp_bool = self.get_ind_dm0_bool(b, bp, bcharge)
         return bbp_bool
 
-    cdef void set_energy(self,
-                double_t energy,
-                long_t b, long_t bp, long_t bcharge) noexcept nogil:
+    cdef void set_energy(self, double_t energy, long_t b, long_t bp, long_t bcharge) noexcept nogil:
 
         if b == bp:
             return
@@ -139,14 +133,13 @@ cdef class KernelHandler:
         self.kern[bbp, bbpi] = self.kern[bbp, bbpi] + energy
         self.kern[bbpi, bbp] = self.kern[bbpi, bbp] - energy
 
-    cdef void set_matrix_element(self,
-                complex_t fct,
-                long_t b, long_t bp, long_t bcharge,
-                long_t a, long_t ap, long_t acharge) noexcept nogil:
+    cdef void set_matrix_element(
+        self, complex_t fct, long_t b, long_t bp, long_t bcharge, long_t a, long_t ap, long_t acharge
+    ) noexcept nogil:
 
         cdef long_t bbp = self.get_ind_dm0(b, bp, bcharge)
         cdef long_t bbpi = self.ndm0 + bbp - self.npauli
-        cdef bool_t bbpi_bool = True if bbpi >= self.ndm0 else False
+        cdef bool_t bbpi_bool = bbpi >= self.ndm0
 
         cdef long_t aap = self.get_ind_dm0(a, ap, acharge)
         cdef long_t aapi = self.ndm0 + aap - self.npauli
@@ -157,15 +150,13 @@ cdef class KernelHandler:
 
         self.kern[bbp, aap] = self.kern[bbp, aap] + fct_imag
         if aapi >= self.ndm0:
-            self.kern[bbp, aapi] = self.kern[bbp, aapi] + fct_real*aap_sgn
+            self.kern[bbp, aapi] = self.kern[bbp, aapi] + fct_real * aap_sgn
             if bbpi_bool:
-                self.kern[bbpi, aapi] = self.kern[bbpi, aapi] + fct_imag*aap_sgn
+                self.kern[bbpi, aapi] = self.kern[bbpi, aapi] + fct_imag * aap_sgn
         if bbpi_bool:
             self.kern[bbpi, aap] = self.kern[bbpi, aap] - fct_real
 
-    cdef void set_matrix_element_pauli(self,
-                double_t fctm, double_t fctp,
-                long_t bb, long_t aa) noexcept nogil:
+    cdef void set_matrix_element_pauli(self, double_t fctm, double_t fctp, long_t bb, long_t aa) noexcept nogil:
 
         self.kern[bb, bb] += fctm
         self.kern[bb, aa] += fctp
@@ -177,26 +168,26 @@ cdef class KernelHandler:
             return 0.0
 
         cdef long_t bbpi = self.ndm0 + bbp - self.npauli
-        cdef bool_t bbpi_bool = True if bbpi >= self.ndm0 else False
+        cdef bool_t bbpi_bool = bbpi >= self.ndm0
 
         cdef double_t phi0_real = self.phi0[bbp]
         cdef double_t phi0_imag = 0
         if bbpi_bool:
             phi0_imag = self.phi0[bbpi] if self.get_ind_dm0_conj(b, bp, bcharge) else -self.phi0[bbpi]
 
-        return phi0_real + 1j*phi0_imag
+        return phi0_real + 1j * phi0_imag
 
     cdef long_t get_ind_dm0(self, long_t b, long_t bp, long_t bcharge) noexcept nogil:
-        return self.mapdm0[self.lenlst[bcharge]*self.dictdm[b] + self.dictdm[bp] + self.shiftlst0[bcharge]]
+        return self.mapdm0[self.lenlst[bcharge] * self.dictdm[b] + self.dictdm[bp] + self.shiftlst0[bcharge]]
 
     cdef bool_t get_ind_dm0_conj(self, long_t b, long_t bp, long_t bcharge) noexcept nogil:
-        return self.conjdm0[self.lenlst[bcharge]*self.dictdm[b] + self.dictdm[bp] + self.shiftlst0[bcharge]]
+        return self.conjdm0[self.lenlst[bcharge] * self.dictdm[b] + self.dictdm[bp] + self.shiftlst0[bcharge]]
 
     cdef bool_t get_ind_dm0_bool(self, long_t b, long_t bp, long_t bcharge) noexcept nogil:
-        return self.booldm0[self.lenlst[bcharge]*self.dictdm[b] + self.dictdm[bp] + self.shiftlst0[bcharge]]
+        return self.booldm0[self.lenlst[bcharge] * self.dictdm[b] + self.dictdm[bp] + self.shiftlst0[bcharge]]
 
     cdef long_t get_ind_dm1(self, long_t b, long_t a, long_t acharge) noexcept nogil:
-        return self.lenlst[acharge]*self.dictdm[b] + self.dictdm[a] + self.shiftlst1[acharge]
+        return self.lenlst[acharge] * self.dictdm[b] + self.dictdm[a] + self.shiftlst1[acharge]
 
 
 cdef class KernelHandlerMatrixFree(KernelHandler):
@@ -208,9 +199,7 @@ cdef class KernelHandlerMatrixFree(KernelHandler):
     cpdef void set_dphi0_dt(self, double_t [:] dphi0_dt) noexcept:
         self.dphi0_dt = dphi0_dt
 
-    cdef void set_energy(self,
-                double_t energy,
-                long_t b, long_t bp, long_t bcharge) noexcept nogil:
+    cdef void set_energy(self, double_t energy, long_t b, long_t bp, long_t bcharge) noexcept nogil:
 
         if b == bp:
             return
@@ -219,33 +208,29 @@ cdef class KernelHandlerMatrixFree(KernelHandler):
         cdef long_t bbpi = self.ndm0 + bbp - self.npauli
 
         cdef complex_t phi0bbp = self.get_phi0_element(b, bp, bcharge)
-        cdef complex_t dphi0_dt_bbp = -1j*energy*phi0bbp
+        cdef complex_t dphi0_dt_bbp = -1j * energy * phi0bbp
 
         self.dphi0_dt[bbp] = self.dphi0_dt[bbp] + dphi0_dt_bbp.real
         self.dphi0_dt[bbpi] = self.dphi0_dt[bbpi] - dphi0_dt_bbp.imag
 
-    cdef void set_matrix_element(self,
-                complex_t fct,
-                long_t b, long_t bp, long_t bcharge,
-                long_t a, long_t ap, long_t acharge) noexcept nogil:
+    cdef void set_matrix_element(
+        self, complex_t fct, long_t b, long_t bp, long_t bcharge, long_t a, long_t ap, long_t acharge
+    ) noexcept nogil:
 
         cdef long_t bbp = self.get_ind_dm0(b, bp, bcharge)
         cdef long_t bbpi = self.ndm0 + bbp - self.npauli
-        cdef bool_t bbpi_bool = True if bbpi >= self.ndm0 else False
-        cdef long_t aap = self.get_ind_dm0(a, ap, acharge)
+        cdef bool_t bbpi_bool = bbpi >= self.ndm0
 
         cdef complex_t phi0aap = self.get_phi0_element(a, ap, acharge)
-        cdef complex_t dphi0_dt_bbp = -1j*fct*phi0aap
+        cdef complex_t dphi0_dt_bbp = -1j * fct * phi0aap
 
         self.dphi0_dt[bbp] = self.dphi0_dt[bbp] + dphi0_dt_bbp.real
         if bbpi_bool:
             self.dphi0_dt[bbpi] = self.dphi0_dt[bbpi] - dphi0_dt_bbp.imag
 
-    cdef void set_matrix_element_pauli(self,
-                double_t fctm, double_t fctp,
-                long_t bb, long_t aa) noexcept nogil:
+    cdef void set_matrix_element_pauli(self, double_t fctm, double_t fctp, long_t bb, long_t aa) noexcept nogil:
 
-        self.dphi0_dt[bb] = self.dphi0_dt[bb] + fctm*self.phi0[bb] + fctp*self.phi0[aa]
+        self.dphi0_dt[bb] = self.dphi0_dt[bb] + fctm * self.phi0[bb] + fctp * self.phi0[aa]
 
     cdef double_t get_phi0_norm(self) noexcept:
 
@@ -268,8 +253,9 @@ cdef class KernelHandlerRTD(KernelHandler):
         KernelHandler.__init__(self, si, no_coherences)
         self.nsingle = si.nsingle
 
-    cdef void add_matrix_element(self, double_t fct, long_t l, long_t b, long_t bp,
-                    long_t bcharge, long_t a, long_t ap, long_t acharge, int_t mi) noexcept nogil:
+    cdef void add_matrix_element(
+        self, double_t fct, long_t l, long_t b, long_t bp, long_t bcharge, long_t a, long_t ap, long_t acharge, int_t mi
+    ) noexcept nogil:
         cdef long_t indx1 = self.get_ind_dm0(b, bp, bcharge)
         cdef long_t indx2 = self.get_ind_dm0(a, ap, acharge)
         if b != bp:
@@ -292,8 +278,9 @@ cdef class KernelHandlerRTD(KernelHandler):
         elif mi == 7:
             self.Lnn[indx2] += fct
 
-    cdef void set_matrix_element_dd(self, long_t l, double_t fctm,
-                        double_t fctp, long_t bb, long_t aa, long_t mi) noexcept nogil:
+    cdef void set_matrix_element_dd(
+        self, long_t l, double_t fctm, double_t fctp, long_t bb, long_t aa, long_t mi
+    ) noexcept nogil:
         if mi == 0:
             self.Wdd[l, bb, bb] += fctm
             self.Wdd[l, bb, aa] += fctp
@@ -304,13 +291,23 @@ cdef class KernelHandlerRTD(KernelHandler):
             self.WE2[l, bb, bb] += fctm
             self.WE2[l, bb, aa] += fctp
 
-    cdef void add_element_2nd_order(self, long_t t_id, long_t l, double_t fct, long_t indx0, long_t indx1,
-                            long_t a3, long_t charge3, long_t a4, long_t charge4) noexcept nogil:
+    cdef void add_element_2nd_order(
+        self,
+        long_t t_id,
+        long_t l,
+        double_t fct,
+        long_t indx0,
+        long_t indx1,
+        long_t a3,
+        long_t charge3,
+        long_t a4,
+        long_t charge4,
+    ) noexcept nogil:
         cdef long_t indx3 = self.get_ind_dm0(a3, a3, charge3)
         cdef long_t indx4 = self.get_ind_dm0(a4, a4, charge4)
         fct = 2 * fct
 
-        self.Wdd2[t_id, l, indx4 , indx0] += fct
+        self.Wdd2[t_id, l, indx4, indx0] += fct
         # Flipping left-most vertex p3 = -p3
         self.Wdd2[t_id, l, indx3, indx0] += -fct
         # Flipping right-most vertex p0 = -p0

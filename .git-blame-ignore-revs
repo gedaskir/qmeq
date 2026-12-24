@@ -7,3 +7,6 @@ a2821eb77e90c8e2ac4e38587535859a2ba1fd1f
 
 # Format the code with ruff format
 a25a47773228c562f174a84a46925f00700442af
+
+# Format the Cython files with autopep8
+e6683d2ea735978a63d3b2a2783c45cc10434503

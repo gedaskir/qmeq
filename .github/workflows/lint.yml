@@ -16,7 +16,7 @@ jobs:
   # The tools and their versions are in the dependency group lint in
   # pyproject.toml. Each step runs, also after one before it has failed
   checks:
-    name: Lint the workflows and the Python files
+    name: Lint the workflows, the Python files and the Cython files
     runs-on: ubuntu-24.04
 
     steps:
@@ -47,3 +47,7 @@ jobs:
       - name: Check the formatting with ruff
         if: ${{ !cancelled() }}
         run: ruff format --check --diff
+
+      - name: Check the Cython files with cython-lint
+        if: ${{ !cancelled() }}
+        run: cython-lint src

@@ -32,8 +32,7 @@ cdef class TermsCalculator2vN:
     cdef complex_t [:, :, :, :] phi1k_delta
     cdef complex_t [:, :, :, :] phi1k_delta_old
     cdef complex_t [:, :, :, :] kern1k_inv
-    cdef complex_t [:, :, : ,:] hphi1k_delta
-
+    cdef complex_t [:, :, :, :] hphi1k_delta
 
     cdef void retrieve_approach_variables(self) noexcept
 
@@ -43,5 +42,6 @@ cdef class TermsCalculator2vN:
 
     cdef complex_t func_2vN(self, double_t Ek, long_t l, int_t eta, complex_t [:, :] hfk) noexcept
 
-    cdef void get_at_k1(self, double_t Ek, long_t l, long_t cb, bint conj,
-                              complex_t fct, int_t eta, complex_t [:] term) noexcept
+    cdef void get_at_k1(
+        self, double_t Ek, long_t l, long_t cb, bint conj, complex_t fct, int_t eta, complex_t [:] term
+    ) noexcept

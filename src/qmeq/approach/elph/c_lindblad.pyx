@@ -12,15 +12,12 @@
 # Python imports
 
 import numpy as np
-import itertools
 
 from ...wrappers.mytypes import doublenp
-from ...wrappers.mytypes import complexnp
 
 # Cython imports
 
 cimport numpy as np
-cimport cython
 
 from libc.math cimport sqrt
 
@@ -66,11 +63,10 @@ cdef class ApproachLindblad(ApproachElPh):
         cdef KernelHandler kh = self._kernel_handler.elph
         cdef long_t nbaths = kh.nbaths
 
-        cdef long_t b, bp, bcharge, l, i
+        cdef long_t b, bp, l, i
         cdef double_t Ebbp
 
-        func_pauli = FuncPauliElPh(self._tlst_ph, self._dlst_ph,
-                                   self.baths.bath_func, self.funcp.eps_elph)
+        func_pauli = FuncPauliElPh(self._tlst_ph, self._dlst_ph, self.baths.bath_func, self.funcp.eps_elph)
 
         cdef complex_t [:, :, :, :] tLbbp = self._tLbbp
 
@@ -86,19 +82,17 @@ cdef class ApproachLindblad(ApproachElPh):
             if b == bp:
                 # Diagonal elements
                 for l in range(nbaths):
-                    tLbbp[l, b, b, 0] = sqrt(0.5*func_pauli_at_zero[l])*Vbbp[l, b, b]
+                    tLbbp[l, b, b, 0] = sqrt(0.5 * func_pauli_at_zero[l]) * Vbbp[l, b, b]
                     tLbbp[l, b, b, 1] = tLbbp[l, b, b, 0].conjugate()
             else:
                 # Off-diagonal elements
-                Ebbp = E[b]-E[bp]
+                Ebbp = E[b] - E[bp]
                 for l in range(nbaths):
                     func_pauli.eval(Ebbp, l)
-                    tLbbp[l, b, bp, 0] = sqrt(0.5*func_pauli.val)*Vbbp[l, b, bp]
-                    tLbbp[l, b, bp, 1] = sqrt(0.5*func_pauli.val)*Vbbp[l, bp, b].conjugate()
+                    tLbbp[l, b, bp, 0] = sqrt(0.5 * func_pauli.val) * Vbbp[l, b, bp]
+                    tLbbp[l, b, bp, 1] = sqrt(0.5 * func_pauli.val) * Vbbp[l, bp, b].conjugate()
 
-    cdef void generate_coupling_terms(self,
-                long_t b, long_t bp, long_t bcharge,
-                KernelHandler kh) noexcept nogil:
+    cdef void generate_coupling_terms(self, long_t b, long_t bp, long_t bcharge, KernelHandler kh) noexcept nogil:
 
         ApproachLindbladBase.generate_coupling_terms(self, b, bp, bcharge, kh)
 
@@ -126,8 +120,8 @@ cdef class ApproachLindblad(ApproachElPh):
                 fct_aap = 0
                 for l in range(nbaths):
                     for q in range(2):
-                        fct_aap += tLbbp[l, b, a, q]*tLbbp[l, bp, a, q].conjugate()
-                kh.set_matrix_element(1j*fct_aap, b, bp, bcharge, a, ap, acharge)
+                        fct_aap += tLbbp[l, b, a, q] * tLbbp[l, bp, a, q].conjugate()
+                kh.set_matrix_element(1j * fct_aap, b, bp, bcharge, a, ap, acharge)
         # --------------------------------------------------
         for i in range(bcount):
             bpp = statesdm[bcharge, i]
@@ -137,8 +131,8 @@ cdef class ApproachLindblad(ApproachElPh):
                     a = statesdm[acharge, j]
                     for l in range(nbaths):
                         for q in range(2):
-                            fct_bppbp += -0.5*tLbbp[l, a, b, q].conjugate()*tLbbp[l, a, bpp, q]
-                kh.set_matrix_element(1j*fct_bppbp, b, bp, bcharge, bpp, bp, bcharge)
+                            fct_bppbp += -0.5 * tLbbp[l, a, b, q].conjugate() * tLbbp[l, a, bpp, q]
+                kh.set_matrix_element(1j * fct_bppbp, b, bp, bcharge, bpp, bp, bcharge)
             # --------------------------------------------------
             if kh.is_included(b, bpp, bcharge):
                 fct_bbpp = 0
@@ -146,8 +140,8 @@ cdef class ApproachLindblad(ApproachElPh):
                     a = statesdm[acharge, j]
                     for l in range(nbaths):
                         for q in range(2):
-                            fct_bbpp += -0.5*tLbbp[l, a, bpp, q].conjugate()*tLbbp[l, a, bp, q]
-                kh.set_matrix_element(1j*fct_bbpp, b, bp, bcharge, b, bpp, bcharge)
+                            fct_bbpp += -0.5 * tLbbp[l, a, bpp, q].conjugate() * tLbbp[l, a, bp, q]
+                kh.set_matrix_element(1j * fct_bbpp, b, bp, bcharge, b, bpp, bcharge)
         # --------------------------------------------------
 
     cpdef void generate_current(self) noexcept:

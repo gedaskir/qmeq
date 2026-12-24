@@ -54,9 +54,7 @@ cdef class Approach:
     cpdef void generate_current(self) noexcept
     cpdef generate_vec(self, phi0)
 
-    cdef void generate_coupling_terms(self,
-                long_t b, long_t bp, long_t bcharge,
-                KernelHandler kh) noexcept nogil
+    cdef void generate_coupling_terms(self, long_t b, long_t bp, long_t bcharge, KernelHandler kh) noexcept nogil
 
     cpdef void prepare_kern(self) noexcept
 

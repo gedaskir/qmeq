@@ -17,11 +17,9 @@ from ...approach.base.RTD import ApproachPyRTD as ApproachPyRTD
 from ...approach.aprclass import Approach as ApproachPy
 
 from ...wrappers.mytypes import doublenp
-from ...wrappers.mytypes import complexnp
 
 # Cython imports
 from cython.parallel cimport prange
-from cython.parallel cimport parallel
 from libc.math cimport fabs
 from ...specfunc.c_specfunc cimport phi
 from ...specfunc.c_specfunc cimport integralD
@@ -36,7 +34,6 @@ from ...specfunc.c_specfunc cimport diag_matrix_multiply
 
 cimport openmp
 cimport numpy as np
-cimport cython
 
 from ..c_aprclass cimport Approach
 from ..c_kernel_handler cimport KernelHandlerRTD
@@ -52,7 +49,7 @@ cdef class ApproachRTD(Approach):
     def __init__(self, *args):
         Approach.__init__(self, *args)
         self.BW_Ozaki_expansion = 0
-        self.Ozaki_poles_and_residues = np.zeros((2,2), doublenp)
+        self.Ozaki_poles_and_residues = np.zeros((2, 2), doublenp)
         self.ImGamma = False
         self.printed_warning_ImGamma = False
         self.nsingle_warning_printed = False
@@ -62,15 +59,12 @@ cdef class ApproachRTD(Approach):
     cpdef long_t get_kern_size(self) noexcept:
         return self._kernel_handler.npauli
 
-
     def prepare_kernel_handler(self):
         self.kernel_handler = KernelHandlerRTD(self.si, self.no_coherences)
         self._kernel_handler = self.kernel_handler
 
-
     def restart(self):
         ApproachPyRTD.restart(self)
-
 
     cdef void prepare_arrays(self) noexcept:
         ApproachPy.prepare_arrays(self)
@@ -129,7 +123,7 @@ cdef class ApproachRTD(Approach):
         self._Ea = self.qd.Ea
         self._Tba = self.leads.Tba
 
-        self._Wdd = self.Wdd2[0,...]
+        self._Wdd = self.Wdd2[0, ...]
         self._WE1 = self.WE1
         self._WE2 = self.WE2
         self._Wdd2 = self.Wdd2
@@ -138,7 +132,6 @@ cdef class ApproachRTD(Approach):
         kh.Wdd2 = self._Wdd2
         kh.WE1 = self._WE1
         kh.WE2 = self._WE2
-
 
     cdef void clean_arrays(self) noexcept:
         self.ImGamma = False
@@ -152,7 +145,7 @@ cdef class ApproachRTD(Approach):
         self._energy_current[::1] = 0.0
         self._heat_current[::1] = 0.0
 
-        self._paulifct[::1]  = 0.0
+        self._paulifct[::1] = 0.0
         self._WE1[::1] = 0.0
         self._WE2[::1] = 0.0
         self._Wdd2[::1] = 0.0
@@ -164,17 +157,16 @@ cdef class ApproachRTD(Approach):
             self._ImWdn[::1] = 0.0
             self._Lnn[::1] = 0.0
 
-
     cpdef void generate_kern(self) noexcept:
         cdef long_t bcharge, b, bp, bcount, i, j
         cdef KernelHandlerRTD kh = self.kernel_handler
         cdef long_t ncharge = kh.ncharge
         cdef long_t kern_size = self.get_kern_size()
-        cdef long_t[:,:] statesdm = kh.statesdm
+        cdef long_t[:, :] statesdm = kh.statesdm
         cdef double_t[:] tlst = self._tlst
         cdef bool_t off_diag_corrections = self.funcp.off_diag_corrections
 
-        if np.any(abs(self.leads.Tba.imag)>0):
+        if np.any(abs(self.leads.Tba.imag) > 0):
             self.set_Ozaki_params()
         else:
             for i in range(1, kh.nleads):
@@ -189,8 +181,7 @@ cdef class ApproachRTD(Approach):
             self.generate_matrix_element_2nd_order(b, bcharge, kh)
 
         for i in range(1, self.nbr_Wdd2_copies):
-            self._Wdd2[0,...] += self._Wdd2[i,...]
-
+            self._Wdd2[0, ...] += self._Wdd2[i, ...]
 
         # Loop over diagonal states and build kernels
         for i in prange(kern_size, nogil=True):
@@ -219,21 +210,19 @@ cdef class ApproachRTD(Approach):
                         self.generate_row_inverse_Liouvillian(b, bp, bcharge, kh)
             self.add_off_diag_corrections(kh)
 
-
     cdef void add_off_diag_corrections(self, KernelHandlerRTD kh) noexcept:
-        cdef double_t[:,:,:] Wcorr = np.zeros(self._Wdd.shape, dtype=doublenp)
+        cdef double_t[:, :, :] Wcorr = np.zeros(self._Wdd.shape, dtype=doublenp)
         cdef long_t l
 
         diag_matrix_multiply(kh.Lnn, kh.ImWnd)
         diag_matrix_multiply(kh.Lnn, kh.ReWnd)
         for l in range(kh.nleads):
-            Wcorr.base[l,:,:] = np.matmul(kh.ReWdn.base[l,:,:], kh.ImWnd)
-            Wcorr.base[l,:,:] = Wcorr.base[l,:,:] + np.matmul(kh.ImWdn.base[l,:,:], kh.ReWnd)
+            Wcorr.base[l, :, :] = np.matmul(kh.ReWdn.base[l, :, :], kh.ImWnd)
+            Wcorr.base[l, :, :] = Wcorr.base[l, :, :] + np.matmul(kh.ImWdn.base[l, :, :], kh.ReWnd)
 
         self._Wdd += Wcorr
         cdef long_t kern_size = self.get_kern_size()
         self.kern[:kern_size, :kern_size] += np.sum(Wcorr, 0)
-
 
     cdef void generate_LN(self) noexcept:
         cdef KernelHandlerRTD kh = self._kernel_handler
@@ -246,9 +235,8 @@ cdef class ApproachRTD(Approach):
 
         self.LN = charge_lst
 
-
     cpdef void generate_current(self) noexcept:
-        cdef long_t i,l, nleads
+        cdef long_t i, l, nleads
         cdef double_t[:] Ea, LE, mulst, current, energy_current, heat_current
         cdef KernelHandlerRTD kh = self._kernel_handler
 
@@ -274,26 +262,29 @@ cdef class ApproachRTD(Approach):
             self.energy_current.fill(np.nan)
             self.heat_current.fill(np.nan)
             if not self.printed_warning_ImGamma:
-                print('Warning! Complex matrix elements detected, which are not supported for the RTD approach ' +
-                      'when calculating the energy current.')
+                print(
+                    'Warning! Complex matrix elements detected, which are not supported for the RTD approach '
+                    'when calculating the energy current.'
+                )
                 self.printed_warning_ImGamma = True
 
-        if self.si.nsingle == 0:
-            if not self.nsingle_warning_printed:
-                print('Warning! No single particle tunneling amplitudes (tleads) detected. Corrections to the energy ' +
-                      'current in the RTD approach uses tleads. Please specify BuilderManyBody.tleads_array and ' +
-                      'BuilderManyBody.nsingle, if possible.\n\nThe correction terms can be neglected if no single' +
-                      ' particle state is connected to more than one lead.')
-                self.nsingle_warning_printed = True
+        if self.si.nsingle == 0 and not self.nsingle_warning_printed:
+            print(
+                'Warning! No single particle tunneling amplitudes (tleads) detected. Corrections to the energy '
+                'current in the RTD approach uses tleads. Please specify BuilderManyBody.tleads_array and '
+                'BuilderManyBody.nsingle, if possible.\n\nThe correction terms can be neglected if no single'
+                ' particle state is connected to more than one lead.'
+            )
+            self.nsingle_warning_printed = True
 
     cpdef void generate_fct(self) noexcept:
         cdef int_t itype
         cdef long_t c, b, bcharge, cb, l, nleads
         cdef double_t Ecb, xcb
         cdef double_t[:] E, mulst, tlst, rez
-        cdef double_t[:,:] dlst
-        cdef double_t [:,:,:] paulifct
-        cdef complex_t[:,:,:] Tba
+        cdef double_t[:, :] dlst
+        cdef double_t [:, :, :] paulifct
+        cdef complex_t[:, :, :] Tba
         cdef KernelHandlerRTD kh = self._kernel_handler
 
         E = self._Ea
@@ -311,27 +302,25 @@ cdef class ApproachRTD(Approach):
             b = kh.all_ba[i, 1]
             bcharge = kh.all_ba[i, 2]
             cb = kh.get_ind_dm1(c, b, bcharge)
-            Ecb = E[c]-E[b]
+            Ecb = E[c] - E[b]
             for l in range(nleads):
-                xcb = (Tba[l, b, c]*Tba[l, c, b]).real
+                xcb = (Tba[l, b, c] * Tba[l, c, b]).real
                 func_pauli(Ecb, mulst[l], tlst[l], dlst[l, 0], dlst[l, 1], itype, rez)
-                paulifct[l, cb, 0] = xcb*rez[0]
-                paulifct[l, cb, 1] = xcb*rez[1]
+                paulifct[l, cb, 0] = xcb * rez[0]
+                paulifct[l, cb, 1] = xcb * rez[1]
 
-
-    cdef void generate_row_1st_order_kernel(self,
-        long_t b, long_t bcharge, KernelHandlerRTD kh) noexcept nogil:
+    cdef void generate_row_1st_order_kernel(self, long_t b, long_t bcharge, KernelHandlerRTD kh) noexcept nogil:
         cdef long_t a, c, aa, bb, cc, ba, cb, i, l, acharge, ccharge, acount, ccount, nleads
         cdef double_t fctm, fctp
         cdef long_t [:, :] statesdm
-        cdef double_t[:,:,:] paulifct
+        cdef double_t[:, :, :] paulifct
 
         nleads = kh.nleads
         statesdm = kh.statesdm
         paulifct = self._paulifct
 
-        acharge = bcharge-1
-        ccharge = bcharge+1
+        acharge = bcharge - 1
+        ccharge = bcharge + 1
         acount = kh.statesdm_count[acharge] if acharge >= 0 else 0
         ccount = kh.statesdm_count[ccharge] if ccharge <= kh.ncharge else 0
 
@@ -355,16 +344,15 @@ cdef class ApproachRTD(Approach):
                 fctp = paulifct[l, cb, 1]
                 kh.set_matrix_element_dd(l, fctm, fctp, bb, cc, 0)
 
-
     cdef void generate_row_1st_energy_kernel(self, long_t b, long_t bcharge, KernelHandlerRTD kh) noexcept nogil:
         cdef long_t i, a, aa, l, lp, n1, c, cc, acount, ccount, acharge, ccharge, nleads, nsingle
         cdef long_t [:, :] statesdm
         cdef double_t mu, Tr, dE, temp, PI, maxTemp, t_cutoff
         cdef double_t [:] E, mulst, tlst
         cdef double_t [:, :] dlst
-        cdef complex_t gamma
-        cdef complex_t[:,:] tleads_array
-        cdef complex_t[:,:,:] Tba
+        cdef complex_t gamma, gamma_ab_ab, gamma_bc_bc
+        cdef complex_t[:, :] tleads_array
+        cdef complex_t[:, :, :] Tba
 
         E = self._Ea
         Tba = self._Tba
@@ -381,10 +369,10 @@ cdef class ApproachRTD(Approach):
         for i in range(nleads):
             if tlst[i] > maxTemp:
                 maxTemp = tlst[i]
-        t_cutoff = 1e-15*maxTemp*maxTemp
+        t_cutoff = 1e-15 * maxTemp * maxTemp
 
-        acharge = bcharge-1
-        ccharge = bcharge+1
+        acharge = bcharge - 1
+        ccharge = bcharge + 1
         acount = kh.statesdm_count[acharge] if acharge >= 0 else 0
         ccount = kh.statesdm_count[ccharge] if ccharge <= kh.ncharge else 0
 
@@ -396,28 +384,32 @@ cdef class ApproachRTD(Approach):
                 mu, Tr, gamma = mulst[l], tlst[l], 0.0 + 0.0j
                 dE = E[b] - E[a]
                 for lp in range(nleads):
-                    if lp == l: continue
+                    if lp == l:
+                        continue
+                    gamma_ab_ab = Tba[l, a, b] * Tba[lp, a, b].conjugate()
                     for n1 in range(nsingle):
-                        gamma += Tba[l, a, b] * Tba[lp, a, b].conjugate() * tleads_array[l, n1] * tleads_array[lp, n1].conjugate()
-                
+                        gamma += gamma_ab_ab * tleads_array[l, n1] * tleads_array[lp, n1].conjugate()
+
                 if fabs(gamma.imag) > t_cutoff:
                     self.ImGamma = True
 
                 temp = gamma.real * phi((dE - mu) / Tr, dlst[l, 0] / Tr, dlst[l, 1] / Tr)
-                temp += gamma.real * phi(-(dE - mu) / Tr, dlst[l, 0] / Tr, dlst[l, 1] / Tr)            
+                temp += gamma.real * phi(-(dE - mu) / Tr, dlst[l, 0] / Tr, dlst[l, 1] / Tr)
                 temp *= PI
                 kh.set_matrix_element_dd(l, temp, temp, bb, aa, 1)
 
         for i in range(ccount):
-            c =  statesdm[ccharge, i]
+            c = statesdm[ccharge, i]
             cc = kh.get_ind_dm0(c, c, ccharge)
             for l in range(nleads):
                 mu, Tr, gamma = mulst[l], tlst[l], 0.0 + 0.0j
                 dE = E[c] - E[b]
                 for lp in range(nleads):
-                    if lp == l: continue
+                    if lp == l:
+                        continue
+                    gamma_bc_bc = Tba[l, b, c] * Tba[lp, b, c].conjugate()
                     for n1 in range(nsingle):
-                        gamma += Tba[l, b, c] * Tba[lp, b, c].conjugate() * tleads_array[l, n1] * tleads_array[lp, n1].conjugate()
+                        gamma += gamma_bc_bc * tleads_array[l, n1] * tleads_array[lp, n1].conjugate()
 
                 if fabs(gamma.imag) > t_cutoff:
                     self.ImGamma = True
@@ -427,7 +419,6 @@ cdef class ApproachRTD(Approach):
                 temp *= PI
                 kh.set_matrix_element_dd(l, temp, temp, bb, cc, 1)
 
-
     cdef void generate_row_2nd_energy_kernel(self, long_t b, long_t bcharge, KernelHandlerRTD kh) noexcept nogil:
 
         cdef long_t i, a, aa, l, lp, n1, c, cc, acount, ccount, acharge, ccharge, nleads, nsingle
@@ -435,9 +426,9 @@ cdef class ApproachRTD(Approach):
         cdef double_t mu, Tr, dE, temp, PI, maxTemp, t_cutoff
         cdef double_t [:] E, mulst, tlst
         cdef double_t [:, :] dlst
-        cdef complex_t gamma
-        cdef complex_t[:,:] tleads_array
-        cdef complex_t[:,:,:] Tba
+        cdef complex_t gamma, gamma_ab_ab, gamma_bc_bc
+        cdef complex_t[:, :] tleads_array
+        cdef complex_t[:, :, :] Tba
 
         E = self._Ea
         Tba = self._Tba
@@ -454,10 +445,10 @@ cdef class ApproachRTD(Approach):
         for i in range(nleads):
             if tlst[i] > maxTemp:
                 maxTemp = tlst[i]
-        t_cutoff = 1e-15*maxTemp*maxTemp
+        t_cutoff = 1e-15 * maxTemp * maxTemp
 
-        acharge = bcharge-1
-        ccharge = bcharge+1
+        acharge = bcharge - 1
+        ccharge = bcharge + 1
         acount = kh.statesdm_count[acharge] if acharge >= 0 else 0
         ccount = kh.statesdm_count[ccharge] if ccharge <= kh.ncharge else 0
 
@@ -470,9 +461,10 @@ cdef class ApproachRTD(Approach):
                 for lp in range(nleads):
                     if lp != l:
                         mu, Tr, gamma = mulst[lp], tlst[lp], 0.0 + 0.0j
+                        gamma_ab_ab = Tba[l, a, b] * Tba[lp, a, b].conjugate()
                         for n1 in range(nsingle):
-                            gamma += Tba[l, a, b] * Tba[lp, a, b].conjugate() * tleads_array[l, n1] * tleads_array[lp, n1].conjugate()
-                        dE = E[b] - E[a]                        
+                            gamma += gamma_ab_ab * tleads_array[l, n1] * tleads_array[lp, n1].conjugate()
+                        dE = E[b] - E[a]
                         temp += gamma.real * phi((dE - mu) / Tr, dlst[lp, 0] / Tr, dlst[lp, 1] / Tr)
                         temp += gamma.real * phi(-(dE - mu) / Tr, dlst[lp, 0] / Tr, dlst[lp, 1] / Tr)
                         if fabs(gamma.imag) > t_cutoff:
@@ -488,8 +480,9 @@ cdef class ApproachRTD(Approach):
                 for lp in range(nleads):
                     if lp != l:
                         mu, Tr, gamma = mulst[lp], tlst[lp], 0.0 + 0.0j
+                        gamma_bc_bc = Tba[l, b, c] * Tba[lp, b, c].conjugate()
                         for n1 in range(nsingle):
-                            gamma += Tba[l, b, c] * Tba[lp, b, c].conjugate() * tleads_array[l, n1] * tleads_array[lp, n1].conjugate()
+                            gamma += gamma_bc_bc * tleads_array[l, n1] * tleads_array[lp, n1].conjugate()
                         dE = E[c] - E[b]
                         temp += gamma.real * phi((dE - mu) / Tr, dlst[lp, 0] / Tr, dlst[lp, 1] / Tr)
                         temp += gamma.real * phi(-(dE - mu) / Tr, dlst[lp, 0] / Tr, dlst[lp, 1] / Tr)
@@ -499,16 +492,15 @@ cdef class ApproachRTD(Approach):
                 temp *= PI
                 kh.set_matrix_element_dd(l, temp, temp, bb, cc, 2)
 
-
     cdef void generate_matrix_element_2nd_order(self, long_t a0, long_t charge, KernelHandlerRTD kh) noexcept nogil:
         cdef long_t nleads, acharge, bcharge, ccharge, dcharge, acount, bcount, ccount, dcount
         cdef long_t indx0, indx1, r0, r1, a1p, a2p, a2m, a3p, a3m, i, j, k, t_id
         cdef long_t [:, :] statesdm
-        cdef double_t T1, T2, mu1, mu2, D, temp, E1, E2, E3, t_cutoff1, t_cutoff2, t_cutoff3, maxTemp
+        cdef double_t T1, T2, mu1, mu2, D, E1, E2, E3, t_cutoff1, t_cutoff2, t_cutoff3, maxTemp
         cdef double_t[:] E, mulst, tlst
-        cdef double_t[:,:] b_and_R, dlst
+        cdef double_t[:, :] b_and_R, dlst
         cdef complex_t t, t1, t2D, t2X, tempD, tempX
-        cdef complex_t[:,:,:] Tba
+        cdef complex_t[:, :, :] Tba
         cdef bint ImGamma
 
         # For parallel
@@ -528,15 +520,15 @@ cdef class ApproachRTD(Approach):
                 maxTemp = tlst[i]
 
         t_cutoff1 = 0.0
-        t_cutoff2 = 1e-10*maxTemp
-        t_cutoff3 = 1e-20*maxTemp*maxTemp
+        t_cutoff2 = 1e-10 * maxTemp
+        t_cutoff3 = 1e-20 * maxTemp * maxTemp
 
         statesdm = kh.statesdm
 
-        acharge = charge-1
+        acharge = charge - 1
         bcharge = charge
-        ccharge = charge+1
-        dcharge = charge+2
+        ccharge = charge + 1
+        dcharge = charge + 2
         acount = kh.statesdm_count[acharge] if acharge >= 0 else 0
         bcount = kh.statesdm_count[bcharge]
         ccount = kh.statesdm_count[ccharge] if ccharge <= kh.ncharge else 0
@@ -557,15 +549,15 @@ cdef class ApproachRTD(Approach):
                         continue
                     indx1 = kh.get_ind_dm0(a1p, a1p, ccharge)
                     E1 = E[a1p] - E[a0]
-                    #eta1 = 1
-                    #p1 = 1
+                    # eta1 = 1
+                    # p1 = 1
                     for j in range(dcount):
                         a2p = statesdm[dcharge, j]
                         t1 = t * Tba[r1, a2p, a1p]
                         if cabs(t1) <= t_cutoff2:
                             continue
                         E2 = E[a2p] - E[a0]
-                        #p2 = 1
+                        # p2 = 1
                         for k in range(ccount):
                             a3p = statesdm[ccharge, k]
                             t2D = t1 * Tba[r1, a2p, a3p].conjugate() * Tba[r0, a3p, a0].conjugate()
@@ -579,7 +571,7 @@ cdef class ApproachRTD(Approach):
                                 ImGamma = fabs(t2X.imag) > t_cutoff3
                                 tempX = -t2X * integralX(1, 1, E1, E2, E3, T1, T2, mu1, mu2, D, b_and_R, ImGamma)
                                 kh.add_element_2nd_order(t_id, r1, tempX.real, indx0, indx1, a3p, ccharge, a0, bcharge)
-                        #p2 = -1
+                        # p2 = -1
                         for k in range(ccount):
                             a3m = statesdm[ccharge, k]
                             t2D = t1 * Tba[r1, a3m, a0].conjugate() * Tba[r0, a2p, a3m].conjugate()
@@ -593,14 +585,14 @@ cdef class ApproachRTD(Approach):
                                 ImGamma = fabs(t2X.imag) > t_cutoff3
                                 tempX = -t2X * integralX(1, 1, E1, E2, E3, T1, T2, mu1, mu2, D, b_and_R, ImGamma)
                                 kh.add_element_2nd_order(t_id, r1, tempX.real, indx0, indx1, a2p, dcharge, a3m, ccharge)
-                    #p1 = -1
+                    # p1 = -1
                     for j in range(acount):
                         a2m = statesdm[acharge, j]
                         t1 = t * Tba[r1, a0, a2m]
                         if cabs(t1) <= t_cutoff2:
                             continue
                         E2 = E[a1p] - E[a2m]
-                        #p2 = 1
+                        # p2 = 1
                         for k in range(bcount):
                             a3p = statesdm[bcharge, k]
                             t2D = t1 * Tba[r1, a1p, a3p].conjugate() * Tba[r0, a3p, a2m].conjugate()
@@ -614,7 +606,7 @@ cdef class ApproachRTD(Approach):
                                 ImGamma = fabs(t2X.imag) > t_cutoff3
                                 tempX = -t2X * integralX(-1, 1, E1, E2, E3, T1, T2, mu1, mu2, D, b_and_R, ImGamma)
                                 kh.add_element_2nd_order(t_id, r1, tempX.real, indx0, indx1, a3p, bcharge, a2m, acharge)
-                        #p2 = -1
+                        # p2 = -1
                         for k in range(bcount):
                             a3m = statesdm[bcharge, k]
                             t2D = t1 * Tba[r1, a3m, a2m].conjugate() * Tba[r0, a1p, a3m].conjugate()
@@ -628,14 +620,14 @@ cdef class ApproachRTD(Approach):
                                 ImGamma = fabs(t2X.imag) > t_cutoff3
                                 tempX = -t2X * integralX(-1, 1, E1, E2, E3, T1, T2, mu1, mu2, D, b_and_R, ImGamma)
                                 kh.add_element_2nd_order(t_id, r1, tempX.real, indx0, indx1, a1p, ccharge, a3m, bcharge)
-                    #eta1 = -1
+                    # eta1 = -1
                     for j in range(bcount):
                         a2p = statesdm[bcharge, j]
                         E2 = E[a2p] - E[a0]
                         t1 = t * Tba[r1, a1p, a2p].conjugate()
                         if cabs(t1) <= t_cutoff2:
                             continue
-                        #p2 = 1
+                        # p2 = 1
                         for k in range(ccount):
                             a3p = statesdm[ccharge, k]
                             t2D = t1 * Tba[r1, a3p, a2p] * Tba[r0, a3p, a0].conjugate()
@@ -652,7 +644,7 @@ cdef class ApproachRTD(Approach):
                                 ImGamma = fabs(t2X.imag) > t_cutoff3
                                 tempX = -t2X * integralX(1, -1, E1, E2, E3, T1, T2, mu1, mu2, D, b_and_R, ImGamma)
                                 kh.add_element_2nd_order(t_id, r1, tempX.real, indx0, indx1, a3p, acharge, a0, bcharge)
-                        #p2 = -1
+                        # p2 = -1
                         for k in range(acount):
                             a3m = statesdm[acharge, k]
                             t2D = t1 * Tba[r1, a0, a3m] * Tba[r0, a2p, a3m].conjugate()
@@ -669,17 +661,17 @@ cdef class ApproachRTD(Approach):
                                 ImGamma = fabs(t2X.imag) > t_cutoff3
                                 tempX = -t2X * integralX(1, -1, E1, E2, E3, T1, T2, mu1, mu2, D, b_and_R, ImGamma)
                                 kh.add_element_2nd_order(t_id, r1, tempX.real, indx0, indx1, a2p, bcharge, a3m, ccharge)
-                    #p1 = -1
+                    # p1 = -1
                     for j in range(ccount):
                         a2m = statesdm[ccharge, j]
                         E2 = E[a1p] - E[a2m]
                         t1 = t * Tba[r1, a2m, a0].conjugate()
                         if cabs(t1) <= t_cutoff2:
                             continue
-                        #p2 = 1
+                        # p2 = 1
                         for k in range(dcount):
                             a3p = statesdm[dcharge, k]
-                            t2D = t1 * Tba[r1, a3p , a1p] * Tba[r0, a3p, a2m].conjugate()
+                            t2D = t1 * Tba[r1, a3p, a1p] * Tba[r0, a3p, a2m].conjugate()
                             E3 = E[a3p] - E[a2m]
                             if cabs(t2D) > t_cutoff3:
                                 ImGamma = fabs(t2D.imag) > t_cutoff3
@@ -693,7 +685,7 @@ cdef class ApproachRTD(Approach):
                                 ImGamma = fabs(t2X.imag) > t_cutoff3
                                 tempX = -t2X * integralX(-1, -1, E1, E2, E3, T1, T2, mu1, mu2, D, b_and_R, ImGamma)
                                 kh.add_element_2nd_order(t_id, r1, tempX.real, indx0, indx1, a3p, bcharge, a2m, ccharge)
-                        #p2 = -1
+                        # p2 = -1
                         for k in range(bcount):
                             a3m = statesdm[bcharge, k]
                             t2D = t1 * Tba[r1, a2m, a3m] * Tba[r0, a1p, a3m].conjugate()
@@ -711,15 +703,17 @@ cdef class ApproachRTD(Approach):
                                 tempX = -t2X * integralX(-1, -1, E1, E2, E3, T1, T2, mu1, mu2, D, b_and_R, ImGamma)
                                 kh.add_element_2nd_order(t_id, r1, tempX.real, indx0, indx1, a1p, ccharge, a3m, dcharge)
 
-
-    cdef void generate_col_nondiag_kern_1st_order_dn(self, long_t a1, long_t b1, long_t charge, KernelHandlerRTD kh) noexcept nogil:
+    cdef void generate_col_nondiag_kern_1st_order_dn(
+        self, long_t a1, long_t b1, long_t charge, KernelHandlerRTD kh
+    ) noexcept nogil:
         cdef long_t a2, c, i, j, l, acharge, bcharge, ccharge, acount, bcount, ccount, nleads
-        cdef long_t[:,:] statesdm
+        cdef long_t[:, :] statesdm
         cdef double_t E1, E2, f, phi0, temp1, temp2, PI
+        cdef double_t x1, x2
         cdef double_t[:] E, mulst, tlst
-        cdef double_t[:,:] dlst
+        cdef double_t[:, :] dlst
         cdef complex_t t2
-        cdef complex_t[:,:,:] Tba
+        cdef complex_t[:, :, :] Tba
 
         E = self._Ea
         Tba = self._Tba
@@ -746,9 +740,9 @@ cdef class ApproachRTD(Approach):
                 E2 = E[a2] - E[b1]
                 for l in range(nleads):
                     t2 = Tba[l, a2, a1] * Tba[l, a2, b1].conjugate()
-                    f = fermi_func((E1 - mulst[l]) / tlst[l]) + fermi_func((E2 - mulst[l]) / tlst[l])
-                    phi0 = delta_phi((E1 - mulst[l]) / tlst[l], (E2 - mulst[l]) / tlst[l],
-                                     dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l])
+                    x1, x2 = (E1 - mulst[l]) / tlst[l], (E2 - mulst[l]) / tlst[l]
+                    f = fermi_func(x1) + fermi_func(x2)
+                    phi0 = delta_phi(x1, x2, dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l])
                     temp1 = PI * t2.real * f - t2.imag * phi0
                     temp2 = t2.real * phi0 + PI * t2.imag * f
                     kh.add_matrix_element(temp1, l, a2, a2, ccharge, a1, b1, bcharge, 3)
@@ -762,9 +756,9 @@ cdef class ApproachRTD(Approach):
                 E2 = E[a1] - E[a2]
                 for l in range(nleads):
                     t2 = Tba[l, b1, a2] * Tba[l, a1, a2].conjugate()
-                    f = fermi_func(-(E1 - mulst[l]) / tlst[l]) + fermi_func(-(E2 - mulst[l]) / tlst[l])
-                    phi0 = delta_phi((E1 - mulst[l]) / tlst[l], (E2 - mulst[l]) / tlst[l],
-                                     dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l], sign=-1)
+                    x1, x2 = (E1 - mulst[l]) / tlst[l], (E2 - mulst[l]) / tlst[l]
+                    f = fermi_func(-x1) + fermi_func(-x2)
+                    phi0 = delta_phi(x1, x2, dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l], sign=-1)
                     temp1 = PI * t2.real * f - t2.imag * phi0
                     temp2 = t2.real * phi0 + PI * t2.imag * f
                     kh.add_matrix_element(temp1, l, a2, a2, acharge, a1, b1, bcharge, 3)
@@ -780,9 +774,9 @@ cdef class ApproachRTD(Approach):
                         E1 = E[c] - E[a2]
                         for l in range(nleads):
                             t2 = Tba[l, c, a1] * Tba[l, c, a2].conjugate()
-                            f = fermi_func((E1 - mulst[l]) / tlst[l])
-                            phi0 = phi((E1 - mulst[l]) / tlst[l], dlst[l, 0] / tlst[l],
-                                       dlst[l, 1] / tlst[l], sign=1)
+                            x1 = (E1 - mulst[l]) / tlst[l]
+                            f = fermi_func(x1)
+                            phi0 = phi(x1, dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l], sign=1)
                             temp1 = -PI * t2.real * f - t2.imag * phi0
                             temp2 = -PI * t2.imag * f + t2.real * phi0
                             kh.add_matrix_element(temp1, l, a2, a2, bcharge, a1, b1, bcharge, 3)
@@ -791,9 +785,9 @@ cdef class ApproachRTD(Approach):
                         E1 = E[c] - E[a2]
                         for l in range(nleads):
                             t2 = Tba[l, c, a2] * Tba[l, c, b1].conjugate()
-                            f = fermi_func((E1 - mulst[l]) / tlst[l])
-                            phi0 = phi((E1 - mulst[l]) / tlst[l], dlst[l, 0] / tlst[l],
-                                       dlst[l, 1] / tlst[l], sign=1)
+                            x1 = (E1 - mulst[l]) / tlst[l]
+                            f = fermi_func(x1)
+                            phi0 = phi(x1, dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l], sign=1)
                             temp1 = - PI * t2.real * f + t2.imag * phi0
                             temp2 = - PI * t2.imag * f - t2.real * phi0
                             kh.add_matrix_element(temp1, l, a2, a2, bcharge, a1, b1, bcharge, 3)
@@ -806,9 +800,9 @@ cdef class ApproachRTD(Approach):
                         E1 = E[a2] - E[c]
                         for l in range(nleads):
                             t2 = Tba[l, a2, c] * Tba[l, a1, c].conjugate()
-                            f = fermi_func(-(E1 - mulst[l]) / tlst[l])
-                            phi0 = phi((E1 - mulst[l]) / tlst[l], dlst[l, 0] / tlst[l],
-                                       dlst[l, 1] / tlst[l], sign=-1)
+                            x1 = (E1 - mulst[l]) / tlst[l]
+                            f = fermi_func(-x1)
+                            phi0 = phi(x1, dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l], sign=-1)
                             temp1 = - PI * t2.real * f + t2.imag * phi0
                             temp2 = - PI * t2.imag * f - t2.real * phi0
                             kh.add_matrix_element(temp1, l, a2, a2, bcharge, a1, b1, bcharge, 3)
@@ -817,23 +811,25 @@ cdef class ApproachRTD(Approach):
                         E1 = E[a2] - E[c]
                         for l in range(nleads):
                             t2 = Tba[l, b1, c] * Tba[l, a2, c].conjugate()
-                            f = fermi_func(-(E1 - mulst[l]) / tlst[l])
-                            phi0 = phi((E1 - mulst[l]) / tlst[l], dlst[l, 0] / tlst[l],
-                                       dlst[l, 1] / tlst[l], sign=-1)
+                            x1 = (E1 - mulst[l]) / tlst[l]
+                            f = fermi_func(-x1)
+                            phi0 = phi(x1, dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l], sign=-1)
                             temp1 = - PI * t2.real * f - t2.imag * phi0
                             temp2 = - PI * t2.imag * f + t2.real * phi0
                             kh.add_matrix_element(temp1, l, a2, a2, bcharge, a1, b1, bcharge, 3)
                             kh.add_matrix_element(temp2, l, a2, a2, bcharge, a1, b1, bcharge, 4)
 
-
-    cdef void generate_col_nondiag_kern_1st_order_nd(self, long_t a1, long_t charge, KernelHandlerRTD kh) noexcept nogil:
+    cdef void generate_col_nondiag_kern_1st_order_nd(
+        self, long_t a1, long_t charge, KernelHandlerRTD kh
+    ) noexcept nogil:
         cdef long_t a2, b2, c, i, j, k, l, acharge, bcharge, ccharge, acount, bcount, ccount, nleads
-        cdef long_t[:,:] statesdm
+        cdef long_t[:, :] statesdm
         cdef double_t E1, E2, f, phi0, temp1, temp2, PI
+        cdef double_t x1, x2
         cdef double_t[:] E, mulst, tlst
-        cdef double_t[:,:] dlst
+        cdef double_t[:, :] dlst
         cdef complex_t t2
-        cdef complex_t[:,:,:] Tba
+        cdef complex_t[:, :, :] Tba
 
         E = self._Ea
         Tba = self._Tba
@@ -863,9 +859,9 @@ cdef class ApproachRTD(Approach):
                     E1 = E[b2] - E[a1]
                     for l in range(nleads):
                         t2 = Tba[l, a2, a1] * Tba[l, b2, a1].conjugate()
-                        f = fermi_func((E1 - mulst[l]) / tlst[l]) + fermi_func((E2 - mulst[l]) / tlst[l])
-                        phi0 = delta_phi((E1 - mulst[l]) / tlst[l], (E2 - mulst[l]) / tlst[l],
-                                         dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l])
+                        x1, x2 = (E1 - mulst[l]) / tlst[l], (E2 - mulst[l]) / tlst[l]
+                        f = fermi_func(x1) + fermi_func(x2)
+                        phi0 = delta_phi(x1, x2, dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l])
                         temp1 = PI * t2.real * f - t2.imag * phi0
                         temp2 = t2.real * phi0 + PI * t2.imag * f
                         kh.add_matrix_element(temp1, l, a2, b2, bcharge + 1, a1, a1, bcharge, 5)
@@ -882,9 +878,9 @@ cdef class ApproachRTD(Approach):
                     E2 = E[a1] - E[b2]
                     for l in range(nleads):
                         t2 = Tba[l, a1, b2] * Tba[l, a1, a2].conjugate()
-                        f = fermi_func(-(E1 - mulst[l]) / tlst[l]) + fermi_func(-(E2 - mulst[l]) / tlst[l])
-                        phi0 = delta_phi((E1 - mulst[l]) / tlst[l], (E2 - mulst[l]) / tlst[l],
-                                         dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l], sign=-1)
+                        x1, x2 = (E1 - mulst[l]) / tlst[l], (E2 - mulst[l]) / tlst[l]
+                        f = fermi_func(-x1) + fermi_func(-x2)
+                        phi0 = delta_phi(x1, x2, dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l], sign=-1)
                         temp1 = PI * t2.real * f - t2.imag * phi0
                         temp2 = t2.real * phi0 + PI * t2.imag * f
                         kh.add_matrix_element(temp1, l, a2, b2, acharge, a1, a1, bcharge, 5)
@@ -904,8 +900,9 @@ cdef class ApproachRTD(Approach):
                             E1 = E[c] - E[b2]
                             for l in range(nleads):
                                 t2 = Tba[l, c, a1] * Tba[l, c, a2].conjugate()
-                                f = fermi_func((E1 - mulst[l]) / tlst[l])
-                                phi0 = phi((E1 - mulst[l]) / tlst[l], dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l])
+                                x1 = (E1 - mulst[l]) / tlst[l]
+                                f = fermi_func(x1)
+                                phi0 = phi(x1, dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l])
                                 temp1 = - PI * t2.real * f - t2.imag * phi0
                                 temp2 = - PI * t2.imag * f + t2.real * phi0
                                 kh.add_matrix_element(temp1, l, a2, b2, bcharge, a1, a1, bcharge, 5)
@@ -914,8 +911,9 @@ cdef class ApproachRTD(Approach):
                             E1 = E[c] - E[a2]
                             for l in range(nleads):
                                 t2 = Tba[l, c, b2] * Tba[l, c, a1].conjugate()
-                                f = fermi_func((E1 - mulst[l]) / tlst[l])
-                                phi0 = phi((E1 - mulst[l]) / tlst[l], dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l])
+                                x1 = (E1 - mulst[l]) / tlst[l]
+                                f = fermi_func(x1)
+                                phi0 = phi(x1, dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l])
                                 temp1 = - PI * t2.real * f + t2.imag * phi0
                                 temp2 = - PI * t2.imag * f - t2.real * phi0
                                 kh.add_matrix_element(temp1, l, a2, b2, bcharge, a1, a1, bcharge, 5)
@@ -928,8 +926,9 @@ cdef class ApproachRTD(Approach):
                             E1 = E[b2] - E[c]
                             for l in range(nleads):
                                 t2 = Tba[l, a2, c] * Tba[l, a1, c].conjugate()
-                                f = fermi_func(-(E1 - mulst[l]) / tlst[l])
-                                phi0 = phi((E1 - mulst[l])/tlst[l], dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l], sign=-1)
+                                x1 = (E1 - mulst[l]) / tlst[l]
+                                f = fermi_func(-x1)
+                                phi0 = phi(x1, dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l], sign=-1)
                                 temp1 = - PI * t2.real * f + t2.imag * phi0
                                 temp2 = - PI * t2.imag * f - t2.real * phi0
                                 kh.add_matrix_element(temp1, l, a2, b2, bcharge, a1, a1, bcharge, 5)
@@ -938,15 +937,17 @@ cdef class ApproachRTD(Approach):
                             E1 = E[a2] - E[c]
                             for l in range(nleads):
                                 t2 = Tba[l, a1, c] * Tba[l, b2, c].conjugate()
-                                f = fermi_func(-(E1 - mulst[l]) / tlst[l])
-                                phi0 = phi((E1 - mulst[l])/tlst[l], dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l], sign=-1)
+                                x1 = (E1 - mulst[l]) / tlst[l]
+                                f = fermi_func(-x1)
+                                phi0 = phi(x1, dlst[l, 0] / tlst[l], dlst[l, 1] / tlst[l], sign=-1)
                                 temp1 = - PI * t2.real * f - t2.imag * phi0
                                 temp2 = - PI * t2.imag * f + t2.real * phi0
                                 kh.add_matrix_element(temp1, l, a2, b2, bcharge, a1, a1, bcharge, 5)
                                 kh.add_matrix_element(temp2, l, a2, b2, bcharge, a1, a1, bcharge, 6)
 
-
-    cdef void generate_row_inverse_Liouvillian(self, long_t a1, long_t b1, long_t charge, KernelHandlerRTD kh) noexcept nogil:
+    cdef void generate_row_inverse_Liouvillian(
+        self, long_t a1, long_t b1, long_t charge, KernelHandlerRTD kh
+    ) noexcept nogil:
         cdef double_t minE, E1
         cdef double_t [:] E = self._Ea
 
@@ -957,12 +958,9 @@ cdef class ApproachRTD(Approach):
         elif -minE < E1 <= 0:
             E1 = -minE
 
-        kh.add_matrix_element(1.0/E1, 0, a1, b1, charge, a1, b1, charge, 7)
-
+        kh.add_matrix_element(1.0 / E1, 0, a1, b1, charge, a1, b1, charge, 7)
 
     cdef void set_Ozaki_params(self) noexcept:
-        cdef double_t[:,:] Ozaki_poles_and_residues
-
         cdef double_t BW_T = (abs(self.leads.dlst[0][0]) + abs(self.leads.dlst[0][1])) / 2.0 / min(self.leads.tlst)
 
         if self.BW_Ozaki_expansion < BW_T:

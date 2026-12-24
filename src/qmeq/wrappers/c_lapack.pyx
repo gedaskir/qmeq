@@ -13,7 +13,6 @@ import numpy as np
 # Cython imports
 
 cimport numpy as np
-cimport cython
 
 from libc.stdlib cimport malloc, free
 
@@ -54,9 +53,9 @@ cdef class LapackSolver:
             self.a_double_copy[:] = self.a_double
 
 
-#------------------------------------------
+# ------------------------------------------
 # XGESV
-#------------------------------------------
+# ------------------------------------------
 cdef class LapackSolverXGESV(LapackSolver):
 
     def __init__(self, a, b):
@@ -83,19 +82,19 @@ cdef class LapackSolverDGESV(LapackSolverXGESV):
     cdef void solve(self) noexcept:
         self.make_copy_of_a_double()
         scipy.linalg.cython_lapack.dgesv(
-            &self.n,
-            &self.nrhs,
-             self.a_double_pointer,
-            &self.lda,
-             self.ipiv,
-             self.b_double_pointer,
-            &self.ldb,
-            &self.info)
+            & self.n,
+            & self.nrhs,
+            self.a_double_pointer,
+            & self.lda,
+            self.ipiv,
+            self.b_double_pointer,
+            & self.ldb,
+            & self.info)
 
 
-#------------------------------------------
+# ------------------------------------------
 # XGELSD
-#------------------------------------------
+# ------------------------------------------
 cdef class LapackSolverXGELSD(LapackSolver):
 
     def __init__(self, a, b):
@@ -143,37 +142,37 @@ cdef class LapackSolverDGELSD(LapackSolverXGELSD):
         cdef double lwork
 
         scipy.linalg.cython_lapack.dgelsd(
-            &self.m,
-            &self.n,
-            &self.nrhs,
-             self.a_double_pointer,
-            &self.lda,
-             self.b_double_pointer,
-            &self.ldb,
-             self.s,
-            &self.rcond,
-            &self.rank,
-            &lwork,
-            &self.lwork,
-            &self.liwork,
-            &self.info)
+            & self.m,
+            & self.n,
+            & self.nrhs,
+            self.a_double_pointer,
+            & self.lda,
+            self.b_double_pointer,
+            & self.ldb,
+            self.s,
+            & self.rcond,
+            & self.rank,
+            & lwork,
+            & self.lwork,
+            & self.liwork,
+            & self.info)
 
         self.lwork = int(lwork)
 
     cdef void solve(self) noexcept:
         self.make_copy_of_a_double()
         scipy.linalg.cython_lapack.dgelsd(
-            &self.m,
-            &self.n,
-            &self.nrhs,
-             self.a_double_pointer,
-            &self.lda,
-             self.b_double_pointer,
-            &self.ldb,
-             self.s,
-            &self.rcond,
-            &self.rank,
-             self.work,
-            &self.lwork,
-             self.iwork,
-            &self.info)
+            & self.m,
+            & self.n,
+            & self.nrhs,
+            self.a_double_pointer,
+            & self.lda,
+            self.b_double_pointer,
+            & self.ldb,
+            self.s,
+            & self.rcond,
+            & self.rank,
+            self.work,
+            & self.lwork,
+            self.iwork,
+            & self.info)

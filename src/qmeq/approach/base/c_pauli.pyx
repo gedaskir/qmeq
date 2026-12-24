@@ -12,15 +12,12 @@
 # Python imports
 
 import numpy as np
-import itertools
 
 from ...wrappers.mytypes import doublenp
-from ...wrappers.mytypes import complexnp
 
 # Cython imports
 
 cimport numpy as np
-cimport cython
 
 from ...specfunc.c_specfunc cimport func_pauli
 from ..c_aprclass cimport Approach
@@ -72,16 +69,14 @@ cdef class ApproachPauli(Approach):
             b = kh.all_ba[i, 1]
             bcharge = kh.all_ba[i, 2]
             cb = kh.get_ind_dm1(c, b, bcharge)
-            Ecb = E[c]-E[b]
+            Ecb = E[c] - E[b]
             for l in range(nleads):
-                xcb = (Tba[l, b, c]*Tba[l, c, b]).real
+                xcb = (Tba[l, b, c] * Tba[l, c, b]).real
                 func_pauli(Ecb, mulst[l], tlst[l], dlst[l, 0], dlst[l, 1], itype, rez)
-                paulifct[l, cb, 0] = xcb*rez[0]
-                paulifct[l, cb, 1] = xcb*rez[1]
+                paulifct[l, cb, 0] = xcb * rez[0]
+                paulifct[l, cb, 1] = xcb * rez[1]
 
-    cdef void generate_coupling_terms(self,
-            long_t b, long_t bp, long_t bcharge,
-            KernelHandler kh) noexcept nogil:
+    cdef void generate_coupling_terms(self, long_t b, long_t bp, long_t bcharge, KernelHandler kh) noexcept nogil:
 
         cdef long_t a, c, aa, bb, cc, ba, cb
         cdef double_t fctm, fctp
@@ -92,8 +87,8 @@ cdef class ApproachPauli(Approach):
 
         cdef double_t [:, :, :] paulifct = self._paulifct
 
-        cdef long_t acharge = bcharge-1
-        cdef long_t ccharge = bcharge+1
+        cdef long_t acharge = bcharge - 1
+        cdef long_t ccharge = bcharge + 1
 
         cdef long_t acount = kh.statesdm_count[acharge] if acharge >= 0 else 0
         cdef long_t ccount = kh.statesdm_count[ccharge] if ccharge <= kh.ncharge else 0
@@ -125,13 +120,12 @@ cdef class ApproachPauli(Approach):
         cdef double_t [:] E = self._Ea
         cdef double_t [:, :, :] paulifct = self._paulifct
 
-        cdef long_t i, j, l
-        cdef long_t bcharge, ccharge, bcount, ccount
+        cdef long_t i, l
+        cdef long_t bcharge, ccharge
         cdef long_t b, c, bb, cc, cb
         cdef double_t fct1, fct2
 
         cdef KernelHandler kh = self._kernel_handler
-        cdef long_t [:, :] statesdm = kh.statesdm
         cdef long_t nleads = kh.nleads
 
         cdef double_t [:] current = self._current
@@ -143,21 +137,18 @@ cdef class ApproachPauli(Approach):
             b = kh.all_ba[i, 1]
 
             bcharge = kh.all_ba[i, 2]
-            ccharge = bcharge+1
-
-            bcount = kh.statesdm_count[bcharge]
-            ccount = kh.statesdm_count[ccharge] if ccharge <= kh.ncharge else 0
+            ccharge = bcharge + 1
 
             bb = kh.get_ind_dm0(b, b, bcharge)
             cc = kh.get_ind_dm0(c, c, ccharge)
             cb = kh.get_ind_dm1(c, b, bcharge)
 
             for l in range(nleads):
-                fct1 = +phi0[bb]*paulifct[l, cb, 0]
-                fct2 = -phi0[cc]*paulifct[l, cb, 1]
+                fct1 = +phi0[bb] * paulifct[l, cb, 0]
+                fct2 = -phi0[cc] * paulifct[l, cb, 1]
                 current[l] = current[l] + fct1 + fct2
-                energy_current[l] = energy_current[l] - (E[b]-E[c])*(fct1 + fct2)
+                energy_current[l] = energy_current[l] - (E[b] - E[c]) * (fct1 + fct2)
 
         for l in range(nleads):
-            heat_current[l] = energy_current[l] - current[l]*self._mulst[l]
+            heat_current[l] = energy_current[l] - current[l] * self._mulst[l]
 # ---------------------------------------------------------------------------------------------------
