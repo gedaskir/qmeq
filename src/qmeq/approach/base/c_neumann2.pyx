@@ -250,6 +250,7 @@ cdef class TermsCalculator2vN:
 
         cdef double_t fp = fk[l, ind]
         cdef double_t fm = 1.-fp
+        cdef complex_t fct
 
         for i in range(kh.ndm1):
             c = kh.all_ba[i, 0]
@@ -276,8 +277,8 @@ cdef class TermsCalculator2vN:
                     b1 = statesdm[bcharge, j2]
                     for l1 in range(nleads):
                         # print('1')
-                        self.get_at_k1(+(Ek-E[b1]+E[b]), l1, ba1, True,
-                                       -fp*Tba[l1, c, b1]*Tba[l, b1, a1], -1, term)
+                        fct = -fp*Tba[l1, c, b1]*Tba[l, b1, a1]
+                        self.get_at_k1(+(Ek-E[b1]+E[b]), l1, ba1, True, fct, -1, term)
             # 2nd and 5th terms
             for j1 in range(bcount):
                 for j2 in range(ccount):
@@ -287,11 +288,11 @@ cdef class TermsCalculator2vN:
                     c1b1 = kh.get_ind_dm1(c1, b1, bcharge)
                     for l1 in range(nleads):
                         # 2nd term
-                        self.get_at_k1(+(Ek-E[b1]+E[b]), l1, c1b1, True,
-                                       -fm*Tba[l1, c, b1]*Tba[l, c1, b], -1, term)
+                        fct = -fm*Tba[l1, c, b1]*Tba[l, c1, b]
+                        self.get_at_k1(+(Ek-E[b1]+E[b]), l1, c1b1, True, fct, -1, term)
                         # 5th term
-                        self.get_at_k1(+(Ek-E[c]+E[c1]), l1, c1b1, True,
-                                       -fp*Tba[l, c, b1]*Tba[l1, c1, b], -1, term)
+                        fct = -fp*Tba[l, c, b1]*Tba[l1, c1, b]
+                        self.get_at_k1(+(Ek-E[c]+E[c1]), l1, c1b1, True, fct, -1, term)
             # 3rd term
             for j1 in range(ccount):
                 c1 = statesdm[ccharge, j1]
@@ -300,8 +301,8 @@ cdef class TermsCalculator2vN:
                     d1 = statesdm[dcharge, j2]
                     for l1 in range(nleads):
                         # print('3')
-                        self.get_at_k1(-(Ek-E[d1]+E[b]), l1, c1b, False,
-                                       +fp*Tba[l1, c, d1]*Tba[l, d1, c1], +1, term)
+                        fct = +fp*Tba[l1, c, d1]*Tba[l, d1, c1]
+                        self.get_at_k1(-(Ek-E[d1]+E[b]), l1, c1b, False, fct, +1, term)
             # 4th term
             for j1 in range(dcount):
                 for j2 in range(ccount):
@@ -310,8 +311,8 @@ cdef class TermsCalculator2vN:
                     # print('4')
                     d1c1 = kh.get_ind_dm1(d1, c1, ccharge)
                     for l1 in range(nleads):
-                        self.get_at_k1(-(Ek-E[d1]+E[b]), l1, d1c1, False,
-                                       +fm*Tba[l1, c, d1]*Tba[l, c1, b], +1, term)
+                        fct = +fm*Tba[l1, c, d1]*Tba[l, c1, b]
+                        self.get_at_k1(-(Ek-E[d1]+E[b]), l1, d1c1, False, fct, +1, term)
             # 6th term
             for j1 in range(dcount):
                 d1 = statesdm[dcharge, j1]
@@ -320,8 +321,8 @@ cdef class TermsCalculator2vN:
                     c1 = statesdm[ccharge, j2]
                     for l1 in range(nleads):
                         # print('6')
-                        self.get_at_k1(+(Ek-E[c]+E[c1]), l1, d1c, True,
-                                       -fm*Tba[l, d1, c1]*Tba[l1, c1, b], -1, term)
+                        fct = -fm*Tba[l, d1, c1]*Tba[l1, c1, b]
+                        self.get_at_k1(+(Ek-E[c]+E[c1]), l1, d1c, True, fct, -1, term)
             # 7th term
             for j1 in range(bcount):
                 for j2 in range(acount):
@@ -330,8 +331,8 @@ cdef class TermsCalculator2vN:
                     # print('7')
                     b1a1 = kh.get_ind_dm1(b1, a1, acharge)
                     for l1 in range(nleads):
-                        self.get_at_k1(-(Ek-E[c]+E[a1]), l1, b1a1, False,
-                                       +fp*Tba[l, c, b1]*Tba[l1, a1, b], +1, term)
+                        fct = +fp*Tba[l, c, b1]*Tba[l1, a1, b]
+                        self.get_at_k1(-(Ek-E[c]+E[a1]), l1, b1a1, False, fct, +1, term)
             # 8th term
             for j1 in range(bcount):
                 b1 = statesdm[bcharge, j1]
@@ -340,8 +341,8 @@ cdef class TermsCalculator2vN:
                     a1 = statesdm[acharge, j2]
                     for l1 in range(nleads):
                         # print('8')
-                        self.get_at_k1(-(Ek-E[c]+E[a1]), l1, cb1, False,
-                                       +fm*Tba[l, b1, a1]*Tba[l1, a1, b], +1, term)
+                        fct = +fm*Tba[l, b1, a1]*Tba[l1, a1, b]
+                        self.get_at_k1(-(Ek-E[c]+E[a1]), l1, cb1, False, fct, +1, term)
 
             for bbp in range(ndm0):
                 kern0[cb, bbp] = term[bbp]
