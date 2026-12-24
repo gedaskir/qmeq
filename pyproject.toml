@@ -54,9 +54,13 @@ namespaces = false
 [tool.setuptools.exclude-package-data]
 "*" = ["*.c"]
 
-# The checks in .github/workflows/lint.yml. To run them locally:
-# pip install --group lint (pip 25.1 or newer), then for example actionlint
+# Dependencies for development (PEP 735). pip 25.1 and newer installs a group
+# with pip install --group, for example pip install --group test
 [dependency-groups]
+test = ["pytest"]
+docs = ["sphinx", "sphinx-rtd-theme"]
+# The checks in .github/workflows/lint.yml. To run them locally:
+# pip install --group lint, then for example actionlint
 lint = [
     "actionlint-py==1.7.12.25",
     # actionlint runs shellcheck on the shell scripts in the workflows
