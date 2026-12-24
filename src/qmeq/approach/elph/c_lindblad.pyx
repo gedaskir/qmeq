@@ -66,8 +66,7 @@ cdef class ApproachLindblad(ApproachElPh):
         cdef long_t b, bp, l, i
         cdef double_t Ebbp
 
-        func_pauli = FuncPauliElPh(self._tlst_ph, self._dlst_ph,
-                                   self.baths.bath_func, self.funcp.eps_elph)
+        func_pauli = FuncPauliElPh(self._tlst_ph, self._dlst_ph, self.baths.bath_func, self.funcp.eps_elph)
 
         cdef complex_t [:, :, :, :] tLbbp = self._tLbbp
 
@@ -93,9 +92,7 @@ cdef class ApproachLindblad(ApproachElPh):
                     tLbbp[l, b, bp, 0] = sqrt(0.5*func_pauli.val)*Vbbp[l, b, bp]
                     tLbbp[l, b, bp, 1] = sqrt(0.5*func_pauli.val)*Vbbp[l, bp, b].conjugate()
 
-    cdef void generate_coupling_terms(self,
-                long_t b, long_t bp, long_t bcharge,
-                KernelHandler kh) noexcept nogil:
+    cdef void generate_coupling_terms(self, long_t b, long_t bp, long_t bcharge, KernelHandler kh) noexcept nogil:
 
         ApproachLindbladBase.generate_coupling_terms(self, b, bp, bcharge, kh)
 

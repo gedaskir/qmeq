@@ -81,9 +81,7 @@ cdef class Approach1vN(Approach):
                 phi1fct_energy[l, cb, 0] = rez[2]
                 phi1fct_energy[l, cb, 1] = rez[3]
 
-    cdef void generate_coupling_terms(self,
-                long_t b, long_t bp, long_t bcharge,
-                KernelHandler kh) noexcept nogil:
+    cdef void generate_coupling_terms(self, long_t b, long_t bp, long_t bcharge, KernelHandler kh) noexcept nogil:
 
         cdef long_t a, ap, bpp, c, cp, \
                     ba, bap, bpa, cb, cbp, cpb

@@ -74,9 +74,7 @@ cdef class ApproachLindblad(Approach):
                 tLba[l, b, a] = sqrt(rez[0])*Tba[l, b, a]
                 tLba[l, a, b] = sqrt(rez[1])*Tba[l, a, b]
 
-    cdef void generate_coupling_terms(self,
-                long_t b, long_t bp, long_t bcharge,
-                KernelHandler kh) noexcept nogil:
+    cdef void generate_coupling_terms(self, long_t b, long_t bp, long_t bcharge, KernelHandler kh) noexcept nogil:
 
         cdef long_t bpp, a, ap, c, cp
         cdef complex_t fct_aap, fct_bppbp, fct_bbpp, fct_ccp

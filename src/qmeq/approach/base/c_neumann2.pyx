@@ -351,11 +351,7 @@ cdef class TermsCalculator2vN:
         kern0 = np.dot(kern1_inv, kern0)
         self.phi1k_delta[k, l, :] = kern0
 
-    cdef complex_t func_2vN(self,
-                            double_t Ek,
-                            long_t l,
-                            int_t eta,
-                            complex_t [:, :] hfk) noexcept:
+    cdef complex_t func_2vN(self, double_t Ek, long_t l, int_t eta, complex_t [:, :] hfk) noexcept:
 
         cdef long_t b_idx, a_idx
         cdef double_t a, b
@@ -377,14 +373,9 @@ cdef class TermsCalculator2vN:
 
         return pi*rez if eta+1 else pi*rez.conjugate()
 
-    cdef void get_at_k1(self,
-                        double_t Ek,
-                        long_t l,
-                        long_t cb,
-                        bint conj,
-                        complex_t fct,
-                        int_t eta,
-                        complex_t [:] term) noexcept:
+    cdef void get_at_k1(
+        self, double_t Ek, long_t l, long_t cb, bint conj, complex_t fct, int_t eta, complex_t [:] term
+    ) noexcept:
 
         cdef long_t b_idx, a_idx, bbp
         cdef double_t a, b

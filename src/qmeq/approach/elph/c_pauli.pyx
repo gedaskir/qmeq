@@ -63,8 +63,7 @@ cdef class ApproachPauli(ApproachElPh):
         cdef long_t b, bp, bbp, bcharge, l, i
         cdef double_t Ebbp, xbbp
 
-        func_pauli = FuncPauliElPh(self._tlst_ph, self._dlst_ph,
-                                   self.baths.bath_func, self.funcp.eps_elph)
+        func_pauli = FuncPauliElPh(self._tlst_ph, self._dlst_ph, self.baths.bath_func, self.funcp.eps_elph)
 
         cdef double_t [:, :] paulifct = self._paulifct_elph
 
@@ -85,9 +84,7 @@ cdef class ApproachPauli(ApproachElPh):
                 func_pauli.eval(Ebbp, l)
                 paulifct[l, bbp] = xbbp*func_pauli.val
 
-    cdef void generate_coupling_terms(self,
-                long_t b, long_t bp, long_t bcharge,
-                KernelHandler kh) noexcept nogil:
+    cdef void generate_coupling_terms(self, long_t b, long_t bp, long_t bcharge, KernelHandler kh) noexcept nogil:
 
         ApproachPauliBase.generate_coupling_terms(self, b, bp, bcharge, kh)
 

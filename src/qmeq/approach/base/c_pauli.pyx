@@ -76,9 +76,7 @@ cdef class ApproachPauli(Approach):
                 paulifct[l, cb, 0] = xcb*rez[0]
                 paulifct[l, cb, 1] = xcb*rez[1]
 
-    cdef void generate_coupling_terms(self,
-            long_t b, long_t bp, long_t bcharge,
-            KernelHandler kh) noexcept nogil:
+    cdef void generate_coupling_terms(self, long_t b, long_t bp, long_t bcharge, KernelHandler kh) noexcept nogil:
 
         cdef long_t a, c, aa, bb, cc, ba, cb
         cdef double_t fctm, fctp

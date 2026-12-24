@@ -25,10 +25,7 @@ cdef class FuncBose:
 @cython.boundscheck(False)
 cdef class FuncPauliElPh:
 
-    def __init__(self, double_t [:] tlst,
-                       double_t [:, :] dlst,
-                       bath_func,
-                       double_t eps):
+    def __init__(self, double_t [:] tlst, double_t [:, :] dlst, bath_func, double_t eps):
         self.tlst, self.dlst = tlst, dlst
         self.bath_func = bath_func
         self.bath_func_q = bath_func is not None
@@ -60,12 +57,7 @@ cdef class FuncPauliElPh:
 @cython.boundscheck(False)
 cdef class Func1vNElPh:
 
-    def __init__(self, double_t [:] tlst,
-                       double_t [:, :] dlst,
-                       int_t itype,
-                       long_t limit,
-                       bath_func,
-                       double_t eps):
+    def __init__(self, double_t [:] tlst, double_t [:, :] dlst, int_t itype, long_t limit, bath_func, double_t eps):
         self.tlst, self.dlst = tlst, dlst
         self.itype, self.limit = itype, limit
         self.bath_func = bath_func
@@ -92,13 +84,13 @@ cdef class Func1vNElPh:
         if self.bath_func_q:
             self.dos = self.bath_func[l]
         if self.itype is 0:
-            self.val0, err = quad(self.iplus, Rm, Rp,
-                                  weight='cauchy', wvar=alpha,
-                                  epsabs=1.0e-6, epsrel=1.0e-6, limit=self.limit)
+            self.val0, err = quad(
+                self.iplus, Rm, Rp, weight='cauchy', wvar=alpha, epsabs=1.0e-6, epsrel=1.0e-6, limit=self.limit
+            )
             self.val0 = self.val0 + (-1.0j*pi*self.iplus(alpha) if Rm < alpha < Rp else 0)
-            self.val1, err = quad(self.iminus, Rm, Rp,
-                                  weight='cauchy', wvar=alpha,
-                                  epsabs=1.0e-6, epsrel=1.0e-6, limit=self.limit)
+            self.val1, err = quad(
+                self.iminus, Rm, Rp, weight='cauchy', wvar=alpha, epsabs=1.0e-6, epsrel=1.0e-6, limit=self.limit
+            )
             self.val1 = self.val1 + (-1.0j*pi*self.iminus(alpha) if Rm < alpha < Rp else 0)
         elif self.itype is 2:
             self.val0 = -1.0j*pi*self.iplus(alpha) if Rm < alpha < Rp else 0

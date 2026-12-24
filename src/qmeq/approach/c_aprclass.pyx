@@ -193,9 +193,7 @@ cdef class Approach:
             kh.set_energy(E[b]-E[bp], b, bp, bcharge)
             self.generate_coupling_terms(b, bp, bcharge, kh)
 
-    cdef void generate_coupling_terms(self,
-            long_t b, long_t bp, long_t bcharge,
-            KernelHandler kh) noexcept nogil:
+    cdef void generate_coupling_terms(self, long_t b, long_t bp, long_t bcharge, KernelHandler kh) noexcept nogil:
         pass
 
     cpdef void generate_current(self) noexcept:

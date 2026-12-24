@@ -43,5 +43,6 @@ cdef class TermsCalculator2vN:
 
     cdef complex_t func_2vN(self, double_t Ek, long_t l, int_t eta, complex_t [:, :] hfk) noexcept
 
-    cdef void get_at_k1(self, double_t Ek, long_t l, long_t cb, bint conj,
-                              complex_t fct, int_t eta, complex_t [:] term) noexcept
+    cdef void get_at_k1(
+        self, double_t Ek, long_t l, long_t cb, bint conj, complex_t fct, int_t eta, complex_t [:] term
+    ) noexcept

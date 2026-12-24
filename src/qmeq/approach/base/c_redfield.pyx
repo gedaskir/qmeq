@@ -32,9 +32,7 @@ cdef class ApproachRedfield(Approach):
     cpdef void generate_fct(self) noexcept:
         Approach1vN.generate_fct(self)
 
-    cdef void generate_coupling_terms(self,
-                long_t b, long_t bp, long_t bcharge,
-                KernelHandler kh) noexcept nogil:
+    cdef void generate_coupling_terms(self, long_t b, long_t bp, long_t bcharge, KernelHandler kh) noexcept nogil:
 
         cdef long_t a, ap, bpp, c, cp, \
                     ba, bpap, bppa, cb, cpbp, cbpp

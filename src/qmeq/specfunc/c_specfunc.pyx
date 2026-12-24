@@ -145,9 +145,9 @@ cdef double_t delta_phi(double_t x1, double_t x2, double_t Dp, double_t Dm, doub
 
 @cython.boundscheck(False)
 @cython.cdivision(True)
-cdef int_t func_pauli(double_t Ecb, double_t mu, double_t T,
-                      double_t Dm, double_t Dp, int_t itype,
-                      double_t [:] rez) noexcept:
+cdef int_t func_pauli(
+    double_t Ecb, double_t mu, double_t T, double_t Dm, double_t Dp, int_t itype, double_t [:] rez
+) noexcept:
     cdef double_t alpha, Rm, Rp, cur0, cur1
     alpha = (Ecb-mu)/T
     Rm, Rp = (Dm-mu)/T, (Dp-mu)/T
@@ -163,18 +163,15 @@ cdef int_t func_pauli(double_t Ecb, double_t mu, double_t T,
 
 @cython.boundscheck(False)
 @cython.cdivision(True)
-cdef int_t func_1vN(double_t Ecb, double_t mu, double_t T,
-                    double_t Dm, double_t Dp,
-                    int_t itype, int_t limit,
-                    complex_t [:] rez) noexcept:
+cdef int_t func_1vN(
+    double_t Ecb, double_t mu, double_t T, double_t Dm, double_t Dp, int_t itype, int_t limit, complex_t [:] rez
+) noexcept:
     cdef double_t alpha, Rm, Rp, _err
     cdef complex_t cur0, cur1, en0, en1, const0, const1
     # -------------------------
     if itype == 0:
         alpha, Rm, Rp = (Ecb-mu)/T, (Dm-mu)/T, (Dp-mu)/T
-        cur0, _err = quad(fermi_func, Rm, Rp,
-                         weight='cauchy', wvar=alpha,
-                         epsabs=1.0e-6, epsrel=1.0e-6, limit=limit)
+        cur0, _err = quad(fermi_func, Rm, Rp, weight='cauchy', wvar=alpha, epsabs=1.0e-6, epsrel=1.0e-6, limit=limit)
         cur0 = cur0 + (-1.0j*pi*fermi_func(alpha) if Rm < alpha < Rp else 0.0j)
         cur1 = cur0 + log(abs((Rm-alpha)/(Rp-alpha)))
         cur1 = cur1 + (1.0j*pi if Rm < alpha < Rp else 0.0j)
@@ -315,8 +312,20 @@ cdef complex_t polygamma( complex_t U, long_t K ) noexcept nogil:
 
 
 @cython.cdivision(True)
-cdef complex_t integralD(double_t p1, double_t eta1, double_t E1, double_t E2, double_t E3, double_t T1,
-            double_t T2, double_t mu1, double_t mu2, double_t D, double_t[:,:] b_and_R, bint ImGamma) noexcept nogil:
+cdef complex_t integralD(
+    double_t p1,
+    double_t eta1,
+    double_t E1,
+    double_t E2,
+    double_t E3,
+    double_t T1,
+    double_t T2,
+    double_t mu1,
+    double_t mu2,
+    double_t D,
+    double_t[:,:] b_and_R,
+    bint ImGamma,
+) noexcept nogil:
     cdef complex_t ret
     cdef double_t lambda1, lambda2, lambda3
     if fabs(T2-T1) < TMIN and not ImGamma:
@@ -332,8 +341,20 @@ cdef complex_t integralD(double_t p1, double_t eta1, double_t E1, double_t E2, d
 
 @cython.cdivision(True)
 @cython.boundscheck(False)
-cdef complex_t integralX(double_t p1, double_t eta1, double_t E1, double_t E2, double_t E3, double_t T1,
-            double_t T2, double_t mu1, double_t mu2, double_t D, double_t[:,:] b_and_R, bint ImGamma) noexcept nogil:
+cdef complex_t integralX(
+    double_t p1,
+    double_t eta1,
+    double_t E1,
+    double_t E2,
+    double_t E3,
+    double_t T1,
+    double_t T2,
+    double_t mu1,
+    double_t mu2,
+    double_t D,
+    double_t[:,:] b_and_R,
+    bint ImGamma,
+) noexcept nogil:
     cdef complex_t ret
     cdef double_t lambda1, lambda2, lambda3
     if fabs(T2-T1) < TMIN and not ImGamma:
@@ -348,8 +369,9 @@ cdef complex_t integralX(double_t p1, double_t eta1, double_t E1, double_t E2, d
 
 
 @cython.cdivision(True)
-cdef double_t D_integral_equal_T(double_t p1, double_t p2, double_t E1, double_t deltaE, double_t E2,
-                                                                      double_t Dp, double_t Dm) noexcept nogil:
+cdef double_t D_integral_equal_T(
+    double_t p1, double_t p2, double_t E1, double_t deltaE, double_t E2, double_t Dp, double_t Dm
+) noexcept nogil:
     cdef double_t E_MIN = 1e-10
     cdef double_t  ret = 0.0
 
@@ -374,8 +396,9 @@ cdef double_t D_integral_equal_T(double_t p1, double_t p2, double_t E1, double_t
 
 
 @cython.cdivision(True)
-cdef double_t X_integral_equal_T(double_t p1, double_t p2, double_t E1, double_t deltaE, double_t E2,
-                                                                     double_t Dp, double_t Dm) noexcept nogil:
+cdef double_t X_integral_equal_T(
+    double_t p1, double_t p2, double_t E1, double_t deltaE, double_t E2, double_t Dp, double_t Dm
+) noexcept nogil:
     cdef double_t E_MIN = 1e-10
     cdef double_t ret = 0.0
 
@@ -398,8 +421,20 @@ cdef double_t X_integral_equal_T(double_t p1, double_t p2, double_t E1, double_t
 
 @cython.cdivision(True)
 @cython.boundscheck(False)
-cdef complex_t D_integral(double_t p1, double_t p2, double_t z1, double_t z2, double_t z3, double_t T1, double_t T2,
-                    double_t mu1, double_t mu2, double_t Dp, double_t Dm, double_t[:,:] b_and_R) noexcept nogil:
+cdef complex_t D_integral(
+    double_t p1,
+    double_t p2,
+    double_t z1,
+    double_t z2,
+    double_t z3,
+    double_t T1,
+    double_t T2,
+    double_t mu1,
+    double_t mu2,
+    double_t Dp,
+    double_t Dm,
+    double_t[:,:] b_and_R,
+) noexcept nogil:
     cdef double_t BW, BWT, val, pi2T, x
     cdef complex_t temp_f1, temp_f2, ret, A, B, C
     cdef long_t i
@@ -434,8 +469,20 @@ cdef complex_t D_integral(double_t p1, double_t p2, double_t z1, double_t z2, do
 
 @cython.cdivision(True)
 @cython.boundscheck(False)
-cdef complex_t X_integral(double_t p1, double_t p2, double_t z1, double_t z2, double_t z3, double_t T1, double_t T2,
-                    double_t mu1, double_t mu2, double_t Dp, double_t Dm, double_t[:,:] b_and_R) noexcept nogil:
+cdef complex_t X_integral(
+    double_t p1,
+    double_t p2,
+    double_t z1,
+    double_t z2,
+    double_t z3,
+    double_t T1,
+    double_t T2,
+    double_t mu1,
+    double_t mu2,
+    double_t Dp,
+    double_t Dm,
+    double_t[:,:] b_and_R,
+) noexcept nogil:
     cdef double_t pi2T, x, val
     cdef complex_t ret, A, B, C, D
     cdef long_t i
@@ -518,16 +565,13 @@ def c_fermi_func(double_t x):
     return fermi_func(x)
 
 
-def c_func_pauli(double_t Ecb, double_t mu, double_t T,
-                 double_t Dm, double_t Dp, int_t itype):
+def c_func_pauli(double_t Ecb, double_t mu, double_t T, double_t Dm, double_t Dp, int_t itype):
     rez = np.zeros(2, dtype=doublenp)
     func_pauli(Ecb, mu, T, Dm, Dp, itype, rez)
     return rez
 
 
-def c_func_1vN(double_t Ecb, double_t mu, double_t T,
-               double_t Dm, double_t Dp,
-               int_t itype, int_t limit):
+def c_func_1vN(double_t Ecb, double_t mu, double_t T, double_t Dm, double_t Dp, int_t itype, int_t limit):
     rez = np.zeros(4, dtype=complexnp)
     func_1vN(Ecb, mu, T, Dm, Dp, itype, limit, rez)
     return rez
@@ -564,13 +608,37 @@ def c_digamma(complex_t z):
     return digamma(z)
 
 
-def c_integralD(double p1, double eta1, double z1, double z2, double z3, double T1, double T2,
-                    double mu1, double mu2, double D, double_t[:,:] b_and_R, bint ImGamma):
+def c_integralD(
+    double p1,
+    double eta1,
+    double z1,
+    double z2,
+    double z3,
+    double T1,
+    double T2,
+    double mu1,
+    double mu2,
+    double D,
+    double_t[:,:] b_and_R,
+    bint ImGamma,
+):
     return integralD(p1, eta1, z1, z2, z3, T1, T2, mu1, mu2, D, b_and_R, ImGamma)
 
 
-def c_integralX(double p1, double eta1, double z1, double z2, double z3, double T1, double T2,
-                    double mu1, double mu2, double D, double_t[:,:] b_and_R, bint ImGamma):
+def c_integralX(
+    double p1,
+    double eta1,
+    double z1,
+    double z2,
+    double z3,
+    double T1,
+    double T2,
+    double mu1,
+    double mu2,
+    double D,
+    double_t[:,:] b_and_R,
+    bint ImGamma,
+):
     return integralX(p1, eta1, z1, z2, z3, T1, T2, mu1, mu2, D, b_and_R, ImGamma)
 
 
@@ -586,16 +654,13 @@ def c_fermi_func(double_t x):
     return fermi_func(x)
 
 
-def c_func_pauli(double_t Ecb, double_t mu, double_t T,
-                 double_t Dm, double_t Dp, int_t itype):
+def c_func_pauli(double_t Ecb, double_t mu, double_t T, double_t Dm, double_t Dp, int_t itype):
     rez = np.zeros(2, dtype=doublenp)
     func_pauli(Ecb, mu, T, Dm, Dp, itype, rez)
     return rez
 
 
-def c_func_1vN(double_t Ecb, double_t mu, double_t T,
-               double_t Dm, double_t Dp,
-               int_t itype, int_t limit):
+def c_func_1vN(double_t Ecb, double_t mu, double_t T, double_t Dm, double_t Dp, int_t itype, int_t limit):
     rez = np.zeros(4, dtype=complexnp)
     func_1vN(Ecb, mu, T, Dm, Dp, itype, limit, rez)
     return rez

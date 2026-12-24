@@ -61,10 +61,14 @@ cdef class Approach1vN(ApproachElPh):
         cdef long_t b, bp, bbp, bcharge, l, i
         cdef double_t Ebbp
 
-        func_1vN_elph = Func1vNElPh(self._tlst_ph, self._dlst_ph,
-                                    self.funcp.itype_ph, self.funcp.dqawc_limit,
-                                    self.baths.bath_func,
-                                    self.funcp.eps_elph)
+        func_1vN_elph = Func1vNElPh(
+            self._tlst_ph,
+            self._dlst_ph,
+            self.funcp.itype_ph,
+            self.funcp.dqawc_limit,
+            self.baths.bath_func,
+            self.funcp.eps_elph,
+        )
 
         cdef complex_t [:, :, :] w1fct = self._w1fct
 
@@ -91,9 +95,7 @@ cdef class Approach1vN(ApproachElPh):
                     w1fct[l, bbp, 0] = func_1vN_elph.val0
                     w1fct[l, bbp, 1] = func_1vN_elph.val1
 
-    cdef void generate_coupling_terms(self,
-                long_t b, long_t bp, long_t bcharge,
-                KernelHandler kh) noexcept nogil:
+    cdef void generate_coupling_terms(self, long_t b, long_t bp, long_t bcharge, KernelHandler kh) noexcept nogil:
 
         Approach1vNBase.generate_coupling_terms(self, b, bp, bcharge, kh)
 
