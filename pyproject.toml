@@ -65,6 +65,7 @@ lint = [
     # Within required-version in [tool.ruff]
     "ruff==0.17.8",
     "cython-lint==0.22.1",
+    "codespell==2.4.3",
 ]
 
 [tool.ruff]
@@ -104,3 +105,7 @@ max-line-length = 120
 ignore = [
     "E741",  # l is the usual index of the leads
 ]
+
+[tool.codespell]
+# Names of variables, and the journal abbreviation Commun.
+ignore-words-list = "acount,commun,exept,indx,nd"

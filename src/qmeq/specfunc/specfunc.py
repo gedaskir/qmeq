@@ -849,7 +849,7 @@ def Ozaki(N):
 
 
 def BW_Ozaki(D):
-    """Caluclates the poles and residues for the Ozaki expansion of tanh(z) along the
+    """Calculates the poles and residues for the Ozaki expansion of tanh(z) along the
     imaginary axis up to Im(z) = D. The number of poles is chosen such that
     the largest pole is roughly equal to D. For increased accuracy choose a larger D.
 
