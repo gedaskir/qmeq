@@ -412,7 +412,7 @@ def print_all_states(self, filename, eps=0.0, separator='', mode='w'):
         String added at the beginning of the output.
     mode : string
         Mode in which the file will be treated. For example, to append use 'a' or
-        to write into clea file use 'w'.
+        to write into clean file use 'w'.
     """
     with open(filename, mode) as f:
         f.close()

@@ -343,9 +343,9 @@ class KernelHandlerRTD(KernelHandler):
         fct : float
             value to be added
         indx0 : int
-            index for inital state
+            index for initial state
         indx1 : int
-            index for intermidiate state 1
+            index for intermediate state 1
         a3 : int
             intermediate state 3 is given by :math:`|a3><a3|`
         charge3 : int

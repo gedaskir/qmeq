@@ -284,7 +284,7 @@ class ApproachPyRTD(Approach):
             charge of state b
 
         self.Wdd : ndarray
-            (Modifies) The kernel connecting diagional density-matrix elements. This Kernel
+            (Modifies) The kernel connecting diagonal density-matrix elements. This Kernel
             has npauli * npauli entries.
         """
         paulifct = self.paulifct

@@ -174,7 +174,7 @@ cdef class ApproachRTD(Approach):
                     self.set_Ozaki_params()
                     break
 
-        # Calcualte Wdd^2 first to be able to resuse memory (Wdd1 & Wdd1 write to the same memory).
+        # Calculate Wdd^2 first to be able to reuse memory (Wdd1 & Wdd2 write to the same memory).
         for i in prange(kern_size, nogil=True):
             b = kh.all_bbp[i, 0]
             bcharge = kh.all_bbp[i, 2]

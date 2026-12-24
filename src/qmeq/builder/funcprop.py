@@ -53,7 +53,7 @@ class FunctionProperties:
     suppress_err : bool
         Determines whether to print the warning when the inversion of the kernel failed.
     off_diag_corrections: bool
-        Determines wether to include first oder off-diagonal corrections to the kernel in the
+        Determines whether to include first order off-diagonal corrections to the kernel in the
         RTD approach.
     """
 
