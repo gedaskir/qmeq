@@ -358,7 +358,7 @@ cdef class ApproachRTD(Approach):
         cdef double_t mu, Tr, dE, temp, PI, maxTemp, t_cutoff
         cdef double_t [:] E, mulst, tlst
         cdef double_t [:, :] dlst
-        cdef complex_t gamma
+        cdef complex_t gamma, gamma_ab_ab, gamma_bc_bc
         cdef complex_t[:,:] tleads_array
         cdef complex_t[:,:,:] Tba
 
@@ -393,8 +393,9 @@ cdef class ApproachRTD(Approach):
                 dE = E[b] - E[a]
                 for lp in range(nleads):
                     if lp == l: continue
+                    gamma_ab_ab = Tba[l, a, b] * Tba[lp, a, b].conjugate()
                     for n1 in range(nsingle):
-                        gamma += Tba[l, a, b] * Tba[lp, a, b].conjugate() * tleads_array[l, n1] * tleads_array[lp, n1].conjugate()
+                        gamma += gamma_ab_ab * tleads_array[l, n1] * tleads_array[lp, n1].conjugate()
                 
                 if fabs(gamma.imag) > t_cutoff:
                     self.ImGamma = True
@@ -412,8 +413,9 @@ cdef class ApproachRTD(Approach):
                 dE = E[c] - E[b]
                 for lp in range(nleads):
                     if lp == l: continue
+                    gamma_bc_bc = Tba[l, b, c] * Tba[lp, b, c].conjugate()
                     for n1 in range(nsingle):
-                        gamma += Tba[l, b, c] * Tba[lp, b, c].conjugate() * tleads_array[l, n1] * tleads_array[lp, n1].conjugate()
+                        gamma += gamma_bc_bc * tleads_array[l, n1] * tleads_array[lp, n1].conjugate()
 
                 if fabs(gamma.imag) > t_cutoff:
                     self.ImGamma = True
@@ -431,7 +433,7 @@ cdef class ApproachRTD(Approach):
         cdef double_t mu, Tr, dE, temp, PI, maxTemp, t_cutoff
         cdef double_t [:] E, mulst, tlst
         cdef double_t [:, :] dlst
-        cdef complex_t gamma
+        cdef complex_t gamma, gamma_ab_ab, gamma_bc_bc
         cdef complex_t[:,:] tleads_array
         cdef complex_t[:,:,:] Tba
 
@@ -466,8 +468,9 @@ cdef class ApproachRTD(Approach):
                 for lp in range(nleads):
                     if lp != l:
                         mu, Tr, gamma = mulst[lp], tlst[lp], 0.0 + 0.0j
+                        gamma_ab_ab = Tba[l, a, b] * Tba[lp, a, b].conjugate()
                         for n1 in range(nsingle):
-                            gamma += Tba[l, a, b] * Tba[lp, a, b].conjugate() * tleads_array[l, n1] * tleads_array[lp, n1].conjugate()
+                            gamma += gamma_ab_ab * tleads_array[l, n1] * tleads_array[lp, n1].conjugate()
                         dE = E[b] - E[a]                        
                         temp += gamma.real * phi((dE - mu) / Tr, dlst[lp, 0] / Tr, dlst[lp, 1] / Tr)
                         temp += gamma.real * phi(-(dE - mu) / Tr, dlst[lp, 0] / Tr, dlst[lp, 1] / Tr)
@@ -484,8 +487,9 @@ cdef class ApproachRTD(Approach):
                 for lp in range(nleads):
                     if lp != l:
                         mu, Tr, gamma = mulst[lp], tlst[lp], 0.0 + 0.0j
+                        gamma_bc_bc = Tba[l, b, c] * Tba[lp, b, c].conjugate()
                         for n1 in range(nsingle):
-                            gamma += Tba[l, b, c] * Tba[lp, b, c].conjugate() * tleads_array[l, n1] * tleads_array[lp, n1].conjugate()
+                            gamma += gamma_bc_bc * tleads_array[l, n1] * tleads_array[lp, n1].conjugate()
                         dE = E[c] - E[b]
                         temp += gamma.real * phi((dE - mu) / Tr, dlst[lp, 0] / Tr, dlst[lp, 1] / Tr)
                         temp += gamma.real * phi(-(dE - mu) / Tr, dlst[lp, 0] / Tr, dlst[lp, 1] / Tr)
