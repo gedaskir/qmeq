@@ -1,0 +1,307 @@
+"""
+Tests of the many-body states and matrices, which don't depend on how they are calculated.
+
+The matrices are compared with the ones from the Jordan-Wigner transformation, and changed systems with new systems.
+"""
+
+import copy
+import itertools
+
+import numpy as np
+import pytest
+
+from qmeq import Builder
+from qmeq import BuilderElPh
+from qmeq import StateIndexing
+from qmeq import StateIndexingDM
+from qmeq import StateIndexingDMc
+from qmeq import StateIndexingPauli
+from qmeq.indexing import szrange
+from qmeq.leadstun import construct_full_pmtr
+from qmeq.qdot import operator_sm
+from qmeq.qdot import operator_sp
+from qmeq.qdot import operator_ssquare
+
+EPS = 1e-13
+INDEXINGS = ['Lin', 'charge', 'sz', 'ssq']
+
+
+def make_annihilation_operators(nsingle):
+    """Matrices of the annihilation operators from the Jordan-Wigner transformation, ordered by the Lin index."""
+    operators = []
+    for i in range(nsingle):
+        op = np.ones((1, 1))
+        for j in range(nsingle):
+            op = np.kron(op, np.diag([1, -1]) if j < i else [[0, 1], [0, 0]] if j == i else np.eye(2))
+        operators.append(op)
+    return operators
+
+
+def make_parameters(nsingle=4, seed=0):
+    """Random parameters of a system without any symmetry."""
+    rng = np.random.default_rng(seed)
+    hsingle = {(i, j): complex(*rng.normal(size=2)) for i in range(nsingle) for j in range(i + 1, nsingle)}
+    hsingle.update({(i, i): rng.normal() for i in range(nsingle)})
+    coulomb = {(i, j, j, i): rng.uniform(1, 3) for i in range(nsingle) for j in range(i + 1, nsingle)}
+    coulomb.update({(0, 1, 3, 2): 0.3 + 0.2j, (0, 2, 3, 1): 0.1})
+    tleads = {(lead, i): 0.1 * complex(*rng.normal(size=2)) for lead in range(2) for i in range(nsingle)}
+    return dict(
+        nsingle=nsingle, hsingle=hsingle, coulomb=coulomb, nleads=2, tleads=tleads,
+        mulst={0: 0.3, 1: -0.3}, tlst={0: 0.5, 1: 0.7}, dband=50.0, herm_c=True,
+    )  # fmt: skip
+
+
+def make_spinful_parameters():
+    """Parameters of a double dot with spin."""
+    hsingle = {(0, 0): -1.0, (1, 1): -0.5, (0, 1): 0.4, (2, 2): -1.0, (3, 3): -0.5, (2, 3): 0.4}
+    coulomb = {(0, 2, 2, 0): 4.0, (1, 3, 3, 1): 4.0}
+    coulomb.update({(0, 1, 1, 0): 1.0, (0, 3, 3, 0): 1.0, (1, 2, 2, 1): 1.0, (2, 3, 3, 2): 1.0})
+    return dict(
+        nsingle=4, hsingle=hsingle, coulomb=coulomb, nleads=4,
+        tleads={(0, 0): 0.1, (1, 1): 0.2, (2, 2): 0.1, (3, 3): 0.2},
+        mulst={0: 0.3, 1: -0.3, 2: 0.3, 3: -0.3}, tlst=dict.fromkeys(range(4), 0.5), dband=50.0,
+    )  # fmt: skip
+
+
+def make_phonon_parameters():
+    """Parameters of the coupling between the levels and the phonons, for four single-particle states."""
+    velph = {(0, i, i): 0.1 * i for i in range(4)} | {(0, 0, 1): 0.2 + 0.1j, (0, 2, 3): 0.3}
+    return dict(nbaths=1, velph=velph, tlst_ph={0: 0.4}, dband_ph={0: 60.0})
+
+
+def check_like_new(system, **parameters):
+    """Checks that the results are the same as for a new system with the same parameters."""
+    new = Builder(**parameters)
+    new.solve()
+    assert np.allclose(system.Ea, new.Ea, atol=EPS, rtol=0)
+    assert np.allclose(system.current, new.current, atol=EPS, rtol=0)
+    assert np.allclose(system.energy_current, new.energy_current, atol=EPS, rtol=0)
+
+
+@pytest.mark.parametrize('indexing', ['Lin', 'charge'])
+def test_matrices_from_jordan_wigner_transformation(indexing):
+    parameters = make_parameters() | make_phonon_parameters()
+    system = BuilderElPh(**parameters, indexing=indexing)
+    d = make_annihilation_operators(4)
+    lin = system.si.i
+
+    ham = np.zeros((16, 16), dtype=complex)
+    for (i, j), amp in parameters['hsingle'].items():
+        # The amplitude (i, j) is for the electron going from the state i to the state j
+        term = amp * d[j].T @ d[i]
+        ham += term if i == j else term + term.conj().T
+    for (m, n, k, l), amp in parameters['coulomb'].items():
+        term = amp * d[m].T @ d[n].T @ d[k] @ d[l]
+        ham += term if (m, n) == (l, k) else term + term.conj().T
+    for charge, ham_charge in enumerate(system.qd.hamlst):
+        states = [lin[state] for state in system.si.chargelst[charge]]
+        assert np.allclose(ham_charge, ham[np.ix_(states, states)], atol=EPS, rtol=0)
+
+    for lead in range(2):
+        tunneling = sum(parameters['tleads'][lead, i] * d[i].T for i in range(4))
+        tunneling = tunneling + tunneling.conj().T
+        assert np.allclose(system.leads.Tba0[lead], tunneling[np.ix_(lin, lin)], atol=EPS, rtol=0)
+
+    # The amplitude (0, i, j) is for the electron going from the state j to the state i
+    coupling = sum(amp * d[i].T @ d[j] for (_, i, j), amp in system.baths.velph.items())
+    assert np.allclose(system.baths.Vbbp0[0], coupling[np.ix_(lin, lin)], atol=EPS, rtol=0)
+
+
+def test_spin_operators_from_jordan_wigner_transformation():
+    si = StateIndexing(6, indexing='sz')
+    d = make_annihilation_operators(6)
+    # These operators act on sz, which is two times the spin projection
+    sm = sum(2 * d[i + 3].T @ d[i] for i in range(3))
+    ssquare = (sm @ sm.T + sm.T @ sm) / 2 + sum(d[i].T @ d[i] - d[i + 3].T @ d[i + 3] for i in range(3)) ** 2
+    for charge in range(7):
+        states = {sz: [si.i[state] for state in si.get_lst(charge, sz)] for sz in szrange(charge, 6)}
+        for sz, columns in states.items():
+            assert np.allclose(operator_ssquare(charge, sz, si), ssquare[np.ix_(columns, columns)])
+            for operator, matrix, sz_new in ((operator_sm, sm, sz - 2), (operator_sp, sm.T, sz + 2)):
+                expected = matrix[np.ix_(states[sz_new], columns)] if sz_new in states else 0
+                assert np.array_equal(operator(charge, sz, si), expected)
+
+
+def number_elements(si, diagonal, conjugates):
+    """Numbers the density matrix elements one by one. It is slow, but follows the definition."""
+    numbers, used, pairs = {}, {}, {}
+
+    def add_element(num, b, bp, is_used):
+        numbers[b, bp], used[b, bp] = num, is_used
+        if is_used:
+            pairs[num] = (b, bp)
+
+    def get_multiplet(b):
+        """The states, which have the same energy as the state b, because only their sz is different."""
+        if si.indexing != 'ssq':
+            return [b]
+        charge, sz, ssq, alpha = si.ind_qn[b]
+        return [si.qn_ind[charge, szp, ssq, alpha] for szp in range(-ssq, ssq + 1, 2)] if sz == -ssq else []
+
+    for states in si.statesdm:
+        for b in states:
+            for k, b1 in enumerate(get_multiplet(b)):
+                # The other states of the multiplet have the same number as the first one
+                add_element(len(pairs) - bool(k), b1, b1, k == 0)
+    npauli = len(pairs)
+    for states in [] if diagonal else si.statesdm:
+        for b, bp in itertools.combinations(states, 2) if conjugates else itertools.permutations(states, 2):
+            # The states have to be equal in all quantum numbers except the last one
+            if si.ind_qn[b][:-1] != si.ind_qn[bp][:-1]:
+                continue
+            for k, (b1, b1p) in enumerate(zip(get_multiplet(b), get_multiplet(bp))):
+                num = len(pairs) - bool(k)
+                if conjugates:
+                    add_element(num, b1p, b1, False)
+                add_element(num, b1, b1p, k == 0)
+    return numbers, used, pairs, npauli
+
+
+@pytest.mark.parametrize('indexing', INDEXINGS)
+@pytest.mark.parametrize('class_name', [StateIndexingPauli, StateIndexingDM, StateIndexingDMc])
+@pytest.mark.parametrize('states', ['all', 'low charge', 'without Fock states'])
+def test_numbers_of_density_matrix_elements(indexing, class_name, states):
+    si = class_name(4, indexing=indexing)
+    if states == 'low charge':
+        si.set_statesdm([*(list(states) for states in si.chargelst[:3]), [], []])
+    elif states == 'without Fock states':
+        si.remove_fock_states([3, 7, 9])
+    diagonal, conjugates = class_name is StateIndexingPauli, class_name is StateIndexingDM
+    numbers, used, pairs, npauli = number_elements(si, diagonal, conjugates)
+    assert si.npauli == npauli
+    if not diagonal:
+        assert si.ndm0 == len(pairs)
+        assert si.ndm0r == 2 * len(pairs) - npauli
+        assert si.inddm0 == pairs
+    for charge, charge_states in enumerate(si.statesdm[:-1]):
+        for b, bp in itertools.product(charge_states, repeat=2):
+            if diagonal and b != bp:
+                continue
+            assert si.get_ind_dm0(b, bp, charge, 1) == numbers.get((b, bp), -1)
+            assert si.get_ind_dm0(b, bp, charge, 2) == used.get((b, bp), False)
+            if conjugates:
+                # The element is the complex conjugate of the one with the same number, if bp is before b
+                is_first = charge_states.index(b) <= charge_states.index(bp)
+                assert si.get_ind_dm0(b, bp, charge, 3) == ((b, bp) in numbers and is_first)
+
+
+@pytest.mark.parametrize('indexing', INDEXINGS)
+def test_rotated_matrices(indexing):
+    velph = {(0, 0, 1): 0.2 + 0.1j, (0, 2, 3): 0.2 + 0.1j, (0, 1, 1): 0.3, (0, 3, 3): 0.3}
+    parameters = make_spinful_parameters() | make_phonon_parameters() | {'velph': velph}
+    parameters['tleads'][0, 1] = 0.05 + 0.02j
+    system = BuilderElPh(**parameters, indexing=indexing, kerntype='Pauli')
+    system.solve(masterq=False)
+    vecs = construct_full_pmtr(system.qd.vecslst, system.si, complex)
+    assert np.allclose(system.Tba, vecs.conj().T @ system.leads.Tba0 @ vecs, atol=EPS, rtol=0)
+    assert np.allclose(system.baths.Vbbp, vecs.conj().T @ system.baths.Vbbp0 @ vecs, atol=EPS, rtol=0)
+
+
+@pytest.mark.parametrize('indexing', ['Lin', 'charge'])
+def test_changed_system_is_like_new(indexing):
+    parameters = make_parameters() | {'indexing': indexing, 'kerntype': '1vN'}
+    system = Builder(**parameters)
+    # Changes before the first solution
+    system.add(hsingle={(0, 0): 0.1}, tleads={(0, 0): 0.1})
+    system.change(hsingle={(1, 2): 0.7}, coulomb={(0, 1, 1, 0): 3.0}, tleads={(1, 2): 0.3})
+    parameters['hsingle'][0, 0] += 0.1
+    parameters['hsingle'][1, 2] = 0.7
+    parameters['coulomb'][0, 1, 1, 0] = 3.0
+    parameters['tleads'][0, 0] += 0.1
+    parameters['tleads'][1, 2] = 0.3
+    system.solve()
+    check_like_new(system, **parameters)
+    # Changes of only the leads
+    parameters['mulst'] = {0: 0.7, 1: -0.1}
+    parameters['tleads'][0, 1] = 0.25
+    system.change(mulst=parameters['mulst'], tleads={(0, 1): 0.25})
+    system.solve()
+    check_like_new(system, **parameters)
+    # A gate voltage, which shifts all levels
+    for gate in (0.1, 0.5, -3.7):
+        hsingle = dict(parameters['hsingle'])
+        hsingle.update({(i, i): hsingle[i, i] + gate for i in range(4)})
+        system.change(hsingle=hsingle)
+        system.solve()
+        check_like_new(system, **parameters | {'hsingle': hsingle})
+    # Changes of the hopping and of the interaction
+    parameters['hsingle'] = hsingle | {(0, 1): 0.123}
+    parameters['coulomb'][0, 1, 1, 0] += 0.2
+    system.change(hsingle={(0, 1): 0.123})
+    system.add(coulomb={(0, 1, 1, 0): 0.2})
+    system.solve()
+    check_like_new(system, **parameters)
+
+
+@pytest.mark.parametrize('indexing', INDEXINGS)
+def test_changed_system_with_spin_is_like_new(indexing):
+    parameters = make_spinful_parameters() | {'indexing': indexing}
+    system = Builder(**parameters)
+    system.solve()
+    for i in range(4):
+        parameters['hsingle'][i, i] += 0.3
+    system.change(hsingle={(i, i): parameters['hsingle'][i, i] for i in range(4)}, mulst={0: 0.1})
+    system.solve()
+    parameters['mulst'][0] = 0.1
+    check_like_new(system, **parameters)
+
+    for state in ((0, 1), (2, 3)):
+        parameters['hsingle'][state] = 0.6
+    system.change(hsingle={(0, 1): 0.6, (2, 3): 0.6})
+    system.solve()
+    check_like_new(system, **parameters)
+
+
+@pytest.mark.parametrize('kerntype', ['Pauli', '1vN'])
+def test_changed_system_with_phonons_is_like_new(kerntype):
+    parameters = make_parameters() | make_phonon_parameters() | {'kerntype': kerntype}
+    system = BuilderElPh(**parameters)
+    system.solve()
+    system.change(velph={(0, 0, 1): 0.4}, hsingle={(0, 1): 0.2})
+    system.solve()
+    parameters['velph'][0, 0, 1] = 0.4
+    parameters['hsingle'][0, 1] = 0.2
+    new = BuilderElPh(**parameters)
+    new.solve()
+    assert np.allclose(system.current, new.current, atol=EPS, rtol=0)
+    # The phases of the eigenstates are arbitrary
+    assert np.allclose(abs(system.baths.Vbbp), abs(new.baths.Vbbp), atol=EPS, rtol=0)
+
+
+def test_arrays_changed_by_user():
+    system = Builder(**make_parameters())
+    system.solve()
+    current, Ea, Tba = system.current.copy(), system.Ea.copy(), system.Tba.copy()
+
+    # The results are overwritten by the next solution
+    system.Ea[:] = 1.0
+    system.Tba[:] = 0.0
+    for vals, vecs in zip(system.qd.valslst, system.qd.vecslst):
+        vals[:] = 2.0
+        vecs[:] = 3.0
+    system.solve()
+    assert np.allclose(system.Ea, Ea, atol=EPS, rtol=0)
+    assert np.allclose(system.Tba, Tba, atol=EPS, rtol=0)
+    assert np.allclose(system.current, current, atol=EPS, rtol=0)
+
+    # The Hamiltonian and the tunneling amplitudes in Fock basis are used by the next solution
+    system.qd.hamlst[1][0, 0] += 0.5
+    system.leads.Tba0[:] *= 2.0
+    system.solve()
+    assert np.allclose(system.qd.valslst[1], np.linalg.eigvalsh(system.qd.hamlst[1]), atol=EPS, rtol=0)
+    vecs = construct_full_pmtr(system.qd.vecslst, system.si, complex)
+    assert np.allclose(system.Tba, vecs.conj().T @ system.leads.Tba0 @ vecs, atol=EPS, rtol=0)
+
+
+def test_copies_and_use_Tba0():
+    system = Builder(**make_parameters())
+    qd, si = copy.deepcopy(system.qd), copy.deepcopy(system.si)
+    system.solve()
+    qd.diagonalise()
+    assert np.allclose(qd.Ea, system.Ea, atol=EPS, rtol=0)
+    assert si.chargelst == system.si.chargelst
+
+    system.leads.use_Tba0()
+    assert np.array_equal(system.Tba, system.leads.Tba0)
+    system.leads.rotate(system.qd.vecslst)
+    assert not np.allclose(system.Tba, system.leads.Tba0)
