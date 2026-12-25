@@ -5,6 +5,18 @@
 ### Changed
 
 - The source code moved to the `src` folder (src layout)
+- The many-body states and matrices are made faster. For example, a new system
+  with 8 single-particle states and `kerntype='Pauli'` is solved about 8 times
+  faster. The sums over the many-body states moved to the new module
+  `c_manybody.py`, which Cython compiles
+- The many-body Hamiltonian and tunneling amplitudes are made when they are used
+  for the first time, and not by `Builder`. So an error in `hsingle`, `coulomb`,
+  or `tleads` is now raised by `solve()`. For a hopping between different spins
+  with `indexing='sz'` or `'ssq'` the message explains the error
+- `solve()` uses the eigenstates of the last solution if the Hamiltonian is not
+  changed, or if a gate voltage shifts all levels by the same energy. The signs or
+  phases of the eigenstates can then differ from QmeQ 1.1.1, which changes the
+  coherences in `phi0`, but not the currents
 
 ### Removed
 
