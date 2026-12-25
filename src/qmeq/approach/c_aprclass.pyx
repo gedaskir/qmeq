@@ -10,6 +10,7 @@
 
 from .aprclass import Approach as ApproachPy
 from .aprclass import ApproachElPh as ApproachElPhPy
+from .points import get_charges
 
 from ..wrappers.mytypes import doublenp
 
@@ -17,6 +18,7 @@ from ..wrappers.mytypes import doublenp
 
 cimport openmp
 
+from cpython.exc cimport PyErr_CheckSignals
 from cython.parallel cimport prange
 from ..wrappers.c_lapack cimport LapackSolverDGESV
 from ..wrappers.c_lapack cimport LapackSolverDGELSD
@@ -278,14 +280,51 @@ cdef class Approach:
                 self.rotate()
         if masterq:
             self.prepare_kern()
-            self.generate_fct()
-            if not self._mfreeq:
-                self.generate_kern()
-                self.solve_kern()
-            else:
-                self.solve_matrix_free()
-            if currentq:
-                self.generate_current()
+            self.solve_master_equation(currentq)
+
+    cdef solve_master_equation(self, bint currentq):
+        self.generate_fct()
+        if not self._mfreeq:
+            self.generate_kern()
+            self.solve_kern()
+        else:
+            self.solve_matrix_free()
+        if currentq:
+            self.generate_current()
+
+    def solve_points(self, mulst=None, tlst=None, gate=None, qdq=True, rotateq=True):
+        """The same as solve_points() of the Python class."""
+        return ApproachPy.solve_points(self, mulst, tlst, gate, qdq, rotateq)
+
+    def solve_each_point(self, points, results):
+        """The same as solve_each_point() of the Python class."""
+        cdef double_t [:, ::1] mulst = points.mulst
+        cdef double_t [:, ::1] tlst = points.tlst
+        cdef double_t [::1] gate = points.gate
+
+        cdef double_t [::1] energies = self.qd.Ea.copy()
+        cdef double_t [::1] charges = get_charges(self.si)
+
+        cdef double_t [:, ::1] current, energy_current, heat_current
+        cdef unsigned char [::1] success
+        current, energy_current, heat_current, success = results.get_flat()
+
+        cdef long_t i, l, b
+        for i in range(gate.shape[0]):
+            # Allows to stop a long calculation with Ctrl-C
+            PyErr_CheckSignals()
+            for l in range(mulst.shape[1]):
+                self._mulst[l] = mulst[i, l]
+                self._tlst[l] = tlst[i, l]
+            for b in range(energies.shape[0]):
+                self._Ea[b] = energies[b] + gate[i] * charges[b]
+            self.clean_arrays()
+            self.solve_master_equation(True)
+            for l in range(current.shape[0]):
+                current[l, i] = self._current[l]
+                energy_current[l, i] = self._energy_current[l]
+                heat_current[l, i] = self._heat_current[l]
+            success[i] = self._success
 
     # endregion Solution
 

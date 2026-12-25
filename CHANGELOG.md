@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Added
+
+- `system.solve_points(mulst, tlst, gate)` solves the master equation for many
+  chemical potentials, temperatures, and gate voltages in one call. The quantum dot
+  is diagonalised once. It works for all approaches except 2vN
+
 ### Changed
 
 - The source code moved to the `src` folder (src layout)

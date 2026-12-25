@@ -10,6 +10,10 @@ from ..wrappers.mytypes import complexnp
 
 from .kernel_handler import KernelHandler
 from .kernel_handler import KernelHandlerMatrixFree
+from .points import Points
+from .points import PointResults
+from .points import get_charges
+from .points import use_own_arrays
 
 
 class Approach:
@@ -393,14 +397,56 @@ class Approach:
         #
         if masterq:
             self.prepare_kern()
-            self.generate_fct()
-            if not self.funcp.mfreeq:
-                self.generate_kern()
-                self.solve_kern()
-            else:
-                self.solve_matrix_free()
-            if currentq:
-                self.generate_current()
+            self.solve_master_equation(currentq)
+
+    def solve_master_equation(self, currentq=True):
+        """Solves the master equation after prepare_kern() and calculates the currents."""
+        self.generate_fct()
+        if not self.funcp.mfreeq:
+            self.generate_kern()
+            self.solve_kern()
+        else:
+            self.solve_matrix_free()
+        if currentq:
+            self.generate_current()
+
+    def solve_points(self, mulst=None, tlst=None, gate=None, qdq=True, rotateq=True):
+        """Solves the master equation for many points in one call, see BuilderBase.solve_points()."""
+        points = Points(self.leads, mulst, tlst, gate)
+        if qdq:
+            self.qd.diagonalise()
+            if rotateq:
+                self.rotate()
+        results = PointResults(points.shape, self.si.nleads)
+        with use_own_arrays(self):
+            self.prepare_kern()
+            self.solve_each_point(points, results)
+        return results
+
+    def solve_each_point(self, points, results):
+        """
+        Solves the master equation for all points.
+
+        Parameters
+        ----------
+        points : Points
+            Parameters of the points.
+        results : PointResults
+            (Modifies) Currents for all points.
+        """
+        qd, leads = self.qd, self.leads
+        energies, charges = qd.Ea.copy(), get_charges(self.si)
+        current, energy_current, heat_current, success = results.get_flat()
+        for i in range(points.size):
+            leads.mulst[:] = points.mulst[i]
+            leads.tlst[:] = points.tlst[i]
+            qd.Ea[:] = energies + points.gate[i] * charges
+            self.clean_arrays()
+            self.solve_master_equation()
+            current[:, i] = self.current
+            energy_current[:, i] = self.energy_current
+            heat_current[:, i] = self.heat_current
+            success[i] = self.success
 
     # endregion Solution
 
@@ -618,3 +664,6 @@ class ApproachBase2vN(Approach):
                 self.iteration()
                 if func_iter is not None:
                     func_iter(self)
+
+    def solve_points(self, *args, **kwargs):
+        raise NotImplementedError('The 2vN approach needs iterations for each point, use change() and solve()')

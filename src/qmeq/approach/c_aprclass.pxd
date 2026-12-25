@@ -64,6 +64,8 @@ cdef class Approach:
 
     cpdef void solve_kern(self) noexcept
 
+    cdef solve_master_equation(self, bint currentq)
+
 
 cdef class ApproachElPh(Approach):
 
