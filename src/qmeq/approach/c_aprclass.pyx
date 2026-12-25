@@ -15,9 +15,15 @@ from ..wrappers.mytypes import doublenp
 
 # Cython imports
 
+cimport openmp
+
 from cython.parallel cimport prange
 from ..wrappers.c_lapack cimport LapackSolverDGESV
 from ..wrappers.c_lapack cimport LapackSolverDGELSD
+
+# The kernel is made by one thread up to this number of unknowns, because it takes longer to start more threads.
+# Examples with more unknowns: Pauli with 128 many-body states, or 1vN with 4 single-particle states
+cdef long_t MAX_SIZE_ONE_THREAD = 64
 
 
 cdef class Approach:
@@ -192,8 +198,10 @@ cdef class Approach:
         cdef KernelHandler kh = self._kernel_handler
 
         cdef long_t i, b, bp, bcharge
+        cdef bool_t is_small = self._phi0.shape[0] <= MAX_SIZE_ONE_THREAD
+        cdef int num_threads = 1 if is_small else openmp.omp_get_max_threads()
 
-        for i in prange(kh.nelements, nogil=True):
+        for i in prange(kh.nelements, nogil=True, num_threads=num_threads):
             b = kh.all_bbp[i, 0]
             bp = kh.all_bbp[i, 1]
             bcharge = kh.all_bbp[i, 2]

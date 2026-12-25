@@ -5,6 +5,8 @@
 ### Changed
 
 - The source code moved to the `src` folder (src layout)
+- The first-order approaches use only one thread for small systems, where several
+  threads are slower
 
 ### Removed
 
