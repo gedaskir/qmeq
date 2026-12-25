@@ -10,7 +10,7 @@ from .indexing import ssqrange
 from .indexing import sz_to_ind
 from .indexing import ssq_to_ind
 
-from .manybody import add_operator
+from .c_manybody import add_operator
 
 from .wrappers.mytypes import doublenp
 

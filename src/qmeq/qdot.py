@@ -9,7 +9,7 @@ from .indexing import ssqrange
 from .indexing import sz_to_ind
 from .indexing import ssq_to_ind
 
-from .manybody import add_operator
+from .c_manybody import add_operator
 
 
 def construct_ham_coulomb(qd, coulomb, statelst, ham_=None):

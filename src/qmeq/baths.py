@@ -8,7 +8,7 @@ from .indexing import sz_to_ind
 from .leadstun import construct_full_pmtr
 from .leadstun import make_array
 from .leadstun import make_array_dlst
-from .manybody import add_operator
+from .c_manybody import add_operator
 
 
 def elph_construct_Vbbp(baths, velph, Vbbp_=None):

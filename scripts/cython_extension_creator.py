@@ -28,8 +28,10 @@ class CythonExtensionCreator:
     3. If the option '--cython' is specified, Cython 3 or newer is required.
     """
 
-    # The *.c files, which Cython generates from the *.pyx files
+    # The *.c files, which Cython generates from the *.pyx files, or from the
+    # *.py files, if they are written in the Python syntax of Cython 3
     file_list = (
+        'src/qmeq/c_manybody.c',
         'src/qmeq/approach/c_aprclass.c',
         'src/qmeq/approach/c_kernel_handler.c',
         # base
@@ -74,7 +76,7 @@ class CythonExtensionCreator:
             sys.exit('error: Cython 3 or newer is needed to generate the C files of QmeQ')
         from Cython.Build import cythonize
 
-        return cythonize(self.create_ext('.pyx'))
+        return cythonize(self.create_ext())
 
     def check_and_remove_cython_option(self):
         """Check if the option '--cython' is specified and remove it."""
@@ -83,11 +85,20 @@ class CythonExtensionCreator:
             return True
         return False
 
-    def create_ext(self, file_ext):
-        """Create the extensions from the source files ending with file_ext."""
+    def create_ext(self, file_ext=None):
+        """
+        Create the extensions from the source files ending with file_ext.
+
+        By default the source is the *.pyx file, or the *.py file if there is no
+        *.pyx file.
+        """
         ext = []
-        for file_no_ext in self.file_list:
-            file_base = file_no_ext[:-2]
+        for c_file in self.file_list:
+            file_base = c_file[:-2]
+            if file_ext is None:
+                source = file_base + ('.pyx' if os.path.isfile(file_base + '.pyx') else '.py')
+            else:
+                source = file_base + file_ext
             module_name = file_base[len('src/') :].replace('/', '.')
-            ext.append(Extension(module_name, [file_base + file_ext], define_macros=NUMPY_MACROS))
+            ext.append(Extension(module_name, [source], define_macros=NUMPY_MACROS))
         return ext

@@ -18,7 +18,7 @@ from qmeq import StateIndexingDMc
 from qmeq import StateIndexingPauli
 from qmeq.indexing import szrange
 from qmeq.leadstun import construct_full_pmtr
-from qmeq.manybody import add_operator
+from qmeq.c_manybody import add_operator
 from qmeq.qdot import operator_sm
 from qmeq.qdot import operator_sp
 from qmeq.qdot import operator_ssquare

@@ -113,8 +113,9 @@ $ uv run pytest --pyargs qmeq
 
 and the Python files checked by calling `uv run ruff check`. When a `*.pyx` or
 `*.pxd` file changes, uv rebuilds the Cython extensions on the next `uv run`,
-which takes a few minutes. The packages for the documentation are installed
-with `uv sync --group docs`.
+which takes a few minutes. The same is true for `src/qmeq/c_manybody.py`, which
+is written in the Python syntax of Cython 3 and is also compiled. The packages
+for the documentation are installed with `uv sync --group docs`.
 
 Documentation
 -------------
