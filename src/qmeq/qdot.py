@@ -9,6 +9,8 @@ from .indexing import ssqrange
 from .indexing import sz_to_ind
 from .indexing import ssq_to_ind
 
+from .operators import add_operator
+
 
 def construct_ham_coulomb(qd, coulomb, statelst, ham_=None):
     """
@@ -41,33 +43,14 @@ def construct_ham_coulomb(qd, coulomb, statelst, ham_=None):
         ham_coulomb = ham_
     else:
         ham_coulomb = np.zeros((nstates, nstates), dtype=mtype)
-    # Iterate over many-body states
-    for j1 in range(nstates):
-        state = si.get_state(statelst[j1])
-        # Iterate over Coulomb matrix elements
-        for j2 in coulomb:
-            # The suggested convention is: k>l, n>m
-            (m, n, k, l), U = j2, coulomb[j2]
-            if state[k] == 1 and state[l] == 1 and k != l:
-                # Calculate fermion sign due to two removed electrons in a given state
-                # Note that if k is larger than l additional sign appears for flipping k with l
-                fsign = np.power(-1, sum(state[0:k]) + sum(state[0:l])) * (-1 if k > l else +1)
-                statep = list(state)
-                statep[k] = 0
-                statep[l] = 0
-                if statep[m] == 0 and statep[n] == 0 and m != n:
-                    # Calculate fermion sign due to two added electrons in a given state
-                    # Note that if n is smaller than m additional sign appears for flipping m with n
-                    fsign = fsign * np.power(-1, sum(statep[0:n]) + sum(statep[0:m])) * (+1 if n > m else -1)
-                    statep[m] = 1
-                    statep[n] = 1
-                    state_index = si.get_ind(statep)
-                    if state_index is None:
-                        continue
-                    ind = statelst.index(state_index)
-                    ham_coulomb[ind, j1] += U * fsign
-                    if herm_c and (m != l or n != k) and not (m_less_n and l > k):
-                        ham_coulomb[j1, ind] += U.conjugate() * fsign
+    terms = []
+    # Iterate over Coulomb matrix elements
+    for (m, n, k, l), U in coulomb.items():
+        # The suggested convention is: k>l, n>m
+        terms.append(((l, k), (n, m), U))
+        if herm_c and (m != l or n != k) and not (m_less_n and l > k):
+            terms.append(((m, n), (k, l), U.conjugate()))
+    add_operator(ham_coulomb, terms, statelst, statelst, si)
     return ham_coulomb
 
 
@@ -100,30 +83,14 @@ def construct_ham_hopping(qd, hsingle, statelst, ham_=None):
         ham_hopping = ham_
     else:
         ham_hopping = np.zeros((nstates, nstates), dtype=mtype)
-    # Iterate over many-body states
-    for j1 in range(nstates):
-        state = si.get_state(statelst[j1])
-        # Iterate over single particle Hamiltonian
-        for j0 in hsingle:
-            (j2, j3), hop = j0, hsingle[j0]
-            if j2 == j3:
-                if state[j2] == 1:
-                    ham_hopping[j1, j1] += hop
-            # Remove particle from j2 single particle state, add particle in j3 single particle state
-            elif state[j2] == 1 and state[j3] == 0:
-                # Calculate fermion sign for added/removed electrons in a given state
-                # Note that if j3 is larger than j2 additional sign appears for flipping j3 with j2
-                fsign = np.power(-1, sum(state[0:j2]) + sum(state[0:j3])) * (+1 if j2 > j3 else -1)
-                statep = list(state)
-                statep[j2] = 0
-                statep[j3] = 1
-                state_index = si.get_ind(statep)
-                if state_index is None:
-                    continue
-                ind = statelst.index(state_index)
-                ham_hopping[ind, j1] += hop * fsign
-                if herm_hs:
-                    ham_hopping[j1, ind] += hop.conjugate() * fsign
+    terms = []
+    # Iterate over single particle Hamiltonian
+    for (j2, j3), hop in hsingle.items():
+        # Remove particle from j2 single particle state, add particle in j3 single particle state
+        terms.append(((j2,), (j3,), hop))
+        if herm_hs and j2 != j3:
+            terms.append(((j3,), (j2,), hop.conjugate()))
+    add_operator(ham_hopping, terms, statelst, statelst, si)
     return ham_hopping
 
 
