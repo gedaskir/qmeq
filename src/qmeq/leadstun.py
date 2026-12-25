@@ -2,6 +2,7 @@
 
 import itertools
 import numbers
+from functools import cached_property
 
 import numpy as np
 
@@ -427,8 +428,17 @@ class LeadsTunneling:
         self._init_coupling()
 
     def _init_coupling(self):
-        self.Tba0 = construct_Tba(self, self.tleads)
-        self.Tba = np.array(self.Tba0)
+        # The many-body matrices are made again when they are used
+        self.__dict__.pop('Tba0', None)
+        self.__dict__.pop('Tba', None)
+
+    @cached_property
+    def Tba0(self):
+        return construct_Tba(self, self.tleads)
+
+    @cached_property
+    def Tba(self):
+        return np.array(self.Tba0)
 
     def add(self, tleads=None, mulst=None, tlst=None, dlst=None, updateq=True, lstq=True):
         """
@@ -462,7 +472,9 @@ class LeadsTunneling:
                     else:
                         self.tleads.update({j0: tleads[j0]})
                 self.tleads_array = make_tleads_array(self.tleads, self.si)
-            self.Tba0 = construct_Tba(self, tleads, self.Tba0)
+            # Without the many-body matrix the new values are included when it is made
+            if not updateq or 'Tba0' in self.__dict__:
+                self.Tba0 = construct_Tba(self, tleads, self.Tba0)
 
     def change(self, tleads=None, mulst=None, tlst=None, dlst=None):
         """
@@ -498,7 +510,8 @@ class LeadsTunneling:
                         tleads_add.update({j0: tleads_diff})
                         self.tleads.update({j0: tleads_diff})
             # Add the differences
-            self.add(tleads_add, updateq=False, lstq=False)
+            if 'Tba0' in self.__dict__:
+                self.add(tleads_add, updateq=False, lstq=False)
 
     def rotate(self, vecslst, indexing=None):
         """

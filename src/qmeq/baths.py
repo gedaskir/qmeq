@@ -2,6 +2,7 @@
 
 import numpy as np
 import itertools
+from functools import cached_property
 
 from .indexing import szrange
 from .indexing import sz_to_ind
@@ -205,8 +206,17 @@ class PhononBaths:
         self._init_coupling()
 
     def _init_coupling(self):
-        self.Vbbp0 = elph_construct_Vbbp(self, self.velph)
-        self.Vbbp = np.array(self.Vbbp0)
+        # The many-body matrices are made again when they are used
+        self.__dict__.pop('Vbbp0', None)
+        self.__dict__.pop('Vbbp', None)
+
+    @cached_property
+    def Vbbp0(self):
+        return elph_construct_Vbbp(self, self.velph)
+
+    @cached_property
+    def Vbbp(self):
+        return np.array(self.Vbbp0)
 
     def add(self, velph=None, tlst_ph=None, dlst_ph=None, updateq=True, lstq=True):
         """
@@ -241,7 +251,9 @@ class PhononBaths:
                         self.velph[j0] += velph[j0]
                     else:
                         self.velph.update({j0: velph[j0]})
-            self.Vbbp0 = elph_construct_Vbbp(self, velph, self.Vbbp0)
+            # Without the many-body matrix the new values are included when it is made
+            if not updateq or 'Vbbp0' in self.__dict__:
+                self.Vbbp0 = elph_construct_Vbbp(self, velph, self.Vbbp0)
 
     def change(self, velph=None, tlst_ph=None, dlst_ph=None):
         """
@@ -279,7 +291,8 @@ class PhononBaths:
                         velph_add.update({j0: velph_diff})
                         self.velph.update({j0: velph_diff})
             # Add the differences
-            self.add(velph_add, updateq=False, lstq=False)
+            if 'Vbbp0' in self.__dict__:
+                self.add(velph_add, updateq=False, lstq=False)
 
     def rotate(self, vecslst, indexing=None):
         """

@@ -1,5 +1,7 @@
 """Module for constructing many-body quantum dot Hamiltonian and diagonalising it."""
 
+from functools import cached_property
+
 import numpy as np
 
 from .indexing import empty_szlst
@@ -699,18 +701,51 @@ class QuantumDot:
         if si.indexing == 'sz':
             self.valslst = empty_szlst(si.nsingle, True)
             self.vecslst = empty_szlst(si.nsingle, True)
-            self.hamlst = empty_szlst(si.nsingle, True)
         elif si.indexing == 'ssq':
             self.valslst = empty_ssqlst(si.nsingle, True)
             self.vecslst = empty_ssqlst(si.nsingle, True)
-            self.hamlst = empty_szlst(si.nsingle, True)
         else:
             self.valslst = [None] * si.ncharge
             self.vecslst = [None] * si.ncharge
-            self.hamlst = [None] * si.ncharge
-        self.add(self.hsingle, self.coulomb, False)
-        self.Ea = np.zeros(si.nmany, dtype=float)
+        # The many-body Hamiltonian and its energies are made again when they are used
+        self.__dict__.pop('hamlst', None)
+        self.__dict__.pop('Ea', None)
         self.Ea_ext = None
+
+    @cached_property
+    def hamlst(self):
+        si = self.si
+        hamlst = empty_szlst(si.nsingle, True) if si.indexing in {'sz', 'ssq'} else [None] * si.ncharge
+        self._add_to_hamlst(hamlst, self.hsingle, self.coulomb)
+        return hamlst
+
+    @cached_property
+    def Ea(self):
+        return np.zeros(self.si.nmany, dtype=float)
+
+    def _add_to_hamlst(self, hamlst, hsingle, coulomb):
+        """Adds the values in hsingle and coulomb to the many-body Hamiltonian hamlst."""
+        if self.si.indexing == 'sz':
+            for charge in range(self.si.ncharge):
+                for sz in szrange(charge, self.si.nsingle):
+                    szlst = self.si.get_lst(charge, sz)
+                    szind = sz_to_ind(sz, charge, self.si.nsingle)
+                    hamlst[charge][szind] = construct_ham_coulomb(self, coulomb, szlst, hamlst[charge][szind])
+                    hamlst[charge][szind] = construct_ham_hopping(self, hsingle, szlst, hamlst[charge][szind])
+        elif self.si.indexing == 'ssq':
+            for charge in range(self.si.ncharge):
+                szlow = -(charge % 2)
+                szrng = szrange(charge, self.si.nsingle) if self.ham_ssq_q else [szlow]
+                for sz in szrng:
+                    szlst = self.si.get_lst(charge, sz)
+                    szind = sz_to_ind(sz, charge, self.si.nsingle)
+                    hamlst[charge][szind] = construct_ham_coulomb(self, coulomb, szlst, hamlst[charge][szind])
+                    hamlst[charge][szind] = construct_ham_hopping(self, hsingle, szlst, hamlst[charge][szind])
+        else:
+            for charge in range(self.si.ncharge):
+                chargelst = self.si.get_lst(charge)
+                hamlst[charge] = construct_ham_coulomb(self, coulomb, chargelst, hamlst[charge])
+                hamlst[charge] = construct_ham_hopping(self, hsingle, chargelst, hamlst[charge])
 
     def add(self, hsingle=None, coulomb=None, updateq=True):
         """
@@ -743,28 +778,9 @@ class QuantumDot:
                     self.coulomb[j0] += coulomb[j0]
                 else:
                     self.coulomb.update({j0: coulomb[j0]})
-        #
-        if self.si.indexing == 'sz':
-            for charge in range(self.si.ncharge):
-                for sz in szrange(charge, self.si.nsingle):
-                    szlst = self.si.get_lst(charge, sz)
-                    szind = sz_to_ind(sz, charge, self.si.nsingle)
-                    self.hamlst[charge][szind] = construct_ham_coulomb(self, coulomb, szlst, self.hamlst[charge][szind])
-                    self.hamlst[charge][szind] = construct_ham_hopping(self, hsingle, szlst, self.hamlst[charge][szind])
-        elif self.si.indexing == 'ssq':
-            for charge in range(self.si.ncharge):
-                szlow = -(charge % 2)
-                szrng = szrange(charge, self.si.nsingle) if self.ham_ssq_q else [szlow]
-                for sz in szrng:
-                    szlst = self.si.get_lst(charge, sz)
-                    szind = sz_to_ind(sz, charge, self.si.nsingle)
-                    self.hamlst[charge][szind] = construct_ham_coulomb(self, coulomb, szlst, self.hamlst[charge][szind])
-                    self.hamlst[charge][szind] = construct_ham_hopping(self, hsingle, szlst, self.hamlst[charge][szind])
-        else:
-            for charge in range(self.si.ncharge):
-                chargelst = self.si.get_lst(charge)
-                self.hamlst[charge] = construct_ham_coulomb(self, coulomb, chargelst, self.hamlst[charge])
-                self.hamlst[charge] = construct_ham_hopping(self, hsingle, chargelst, self.hamlst[charge])
+        # Without the many-body Hamiltonian the new values are included when it is made
+        if not updateq or 'hamlst' in self.__dict__:
+            self._add_to_hamlst(self.hamlst, hsingle, coulomb)
 
     def change(self, hsingle=None, coulomb=None, updateq=True):
         """
@@ -818,7 +834,8 @@ class QuantumDot:
                     if updateq:
                         self.coulomb.update({j0: coulomb_diff})
         # Then add the differences
-        self.add(hsingle_add, coulomb_add, False)
+        if not updateq or 'hamlst' in self.__dict__:
+            self.add(hsingle_add, coulomb_add, False)
 
     def get_spin_operator(self, function, charge, sz):
         """

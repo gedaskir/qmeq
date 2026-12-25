@@ -12,6 +12,8 @@ import pytest
 
 from qmeq import Builder
 from qmeq import BuilderElPh
+from qmeq import LeadsTunneling
+from qmeq import QuantumDot
 from qmeq import StateIndexing
 from qmeq import StateIndexingDM
 from qmeq import StateIndexingDMc
@@ -309,6 +311,42 @@ def test_changed_system_with_phonons_is_like_new(kerntype):
     assert np.allclose(system.current, new.current, atol=EPS, rtol=0)
     # The phases of the eigenstates are arbitrary
     assert np.allclose(abs(system.baths.Vbbp), abs(new.baths.Vbbp), atol=EPS, rtol=0)
+
+
+def test_matrices_are_made_when_used():
+    # There are 2**40 states, so there is no memory for a matrix or a list of them
+    si = StateIndexing(40)
+    qd = QuantumDot({(0, 0): 1.0}, {}, si)
+    leads = LeadsTunneling(1, {(0, 0): 0.1}, si, [0.0], [1.0], [60.0])
+    qd.add(hsingle={(0, 0): 0.5})
+    qd.change(hsingle={(0, 39): 0.3}, coulomb={(0, 1, 1, 0): 2.0})
+    leads.add(tleads={(0, 0): 0.1})
+    leads.change(tleads={(0, 39): 0.4})
+    assert qd.hsingle == {(0, 0): 1.5, (0, 39): 0.3}
+    assert qd.coulomb == {(0, 1, 1, 0): 2.0}
+    assert leads.tleads == {(0, 0): 0.2, (0, 39): 0.4}
+
+
+@pytest.mark.parametrize('indexing', INDEXINGS)
+def test_changes_before_matrices_are_made(indexing):
+    systems = [BuilderElPh(**make_spinful_parameters() | make_phonon_parameters(), indexing=indexing) for _ in range(2)]
+    # The second system has the matrices before the changes
+    assert len(systems[1].qd.hamlst) == 5
+    assert systems[1].leads.Tba0.shape == (4, 16, 16) and systems[1].baths.Vbbp0.shape == (1, 16, 16)
+    for system in systems:
+        system.add(hsingle={(0, 0): 0.1, (2, 2): 0.1}, coulomb={(0, 2, 2, 0): 0.5}, tleads={(0, 0): 0.1})
+        system.change(hsingle={(0, 1): 0.7, (2, 3): 0.7}, coulomb={(0, 1, 1, 0): 3.0}, tleads={(1, 1): 0.3})
+        system.add(velph={(0, 0, 0): 0.2})
+        system.change(velph={(0, 1, 1): 0.3})
+        # These values are only in the matrices, and not in the dictionaries
+        system.qd.add(hsingle={(1, 1): 0.2}, coulomb={}, updateq=False)
+        system.qd.change(hsingle={(0, 0): 0.6}, updateq=False)
+        system.leads.add(tleads={(0, 0): 0.2}, updateq=False)
+        system.qd.diagonalise()
+    assert systems[0].hsingle == systems[1].hsingle and systems[0].tleads == systems[1].tleads
+    assert np.allclose(systems[0].Ea, systems[1].Ea, atol=EPS, rtol=0)
+    assert np.allclose(systems[0].leads.Tba0, systems[1].leads.Tba0, atol=EPS, rtol=0)
+    assert np.allclose(systems[0].baths.Vbbp0, systems[1].baths.Vbbp0, atol=EPS, rtol=0)
 
 
 def test_changes_with_wrong_input():
