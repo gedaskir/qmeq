@@ -20,6 +20,8 @@
   `phi0`. The currents are the same, except for `'Pauli'` with degenerate states of
   the same charge, where they depend on this choice also in QmeQ 1.1.1. There use
   `indexing='sz'` or `'ssq'` for a system with spin, or an approach with coherences
+- The first-order approaches use only one thread for small systems, where several
+  threads are slower
 
 ### Removed
 
