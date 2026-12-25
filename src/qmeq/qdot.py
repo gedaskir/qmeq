@@ -455,8 +455,7 @@ def construct_manybody_eigenstates_ssq_all(qd, charge, hsingle, coulomb, ham_=No
         ham_coulomb = construct_ham_coulomb(qd, coulomb, statelst)
         ham_hopping = construct_ham_hopping(qd, hsingle, statelst)
         ham = ham_coulomb + ham_hopping
-    # NOTE: Can be an argument of the function instead
-    ssq_eigvec = ssquare_eigenstates(charge, szlow, si)
+    ssq_eigvec = qd.get_spin_operator(ssquare_eigenstates, charge, szlow)
     #
     # Find eigenstates corresponding to sz=1 or 0
     szind = sz_to_ind(szlow, charge, nsingle)
@@ -472,10 +471,10 @@ def construct_manybody_eigenstates_ssq_all(qd, charge, hsingle, coulomb, ham_=No
     for sz in range(szlow, szmax - 1, 2):
         szind = sz_to_ind(sz, charge, nsingle)
         szind2 = sz_to_ind(sz + 2, charge, nsingle)
+        sp = qd.get_spin_operator(operator_sp, charge, sz)
         for ssq in ssqrange(charge, sz + 2, nsingle):
             ssqind = ssq_to_ind(ssq, sz)
             ssqind2 = ssq_to_ind(ssq, sz + 2)
-            sp = operator_sp(charge, sz, si)
             fct = np.sqrt(ssq * (ssq + 2) - sz * (sz + 2))
             vecslst[szind2][ssqind2] = np.dot(sp, vecslst[szind][ssqind]) / fct
             valslst[szind2][ssqind2] = valslst[szind][ssqind]
@@ -483,10 +482,10 @@ def construct_manybody_eigenstates_ssq_all(qd, charge, hsingle, coulomb, ham_=No
     for sz in range(szlow, -szmax + 1, -2):
         szind = sz_to_ind(sz, charge, nsingle)
         szind2 = sz_to_ind(sz - 2, charge, nsingle)
+        sm = qd.get_spin_operator(operator_sm, charge, sz)
         for ssq in ssqrange(charge, sz - 2, nsingle):
             ssqind = ssq_to_ind(ssq, sz)
             ssqind2 = ssq_to_ind(ssq, sz - 2)
-            sm = operator_sm(charge, sz, si)
             fct = np.sqrt(ssq * (ssq + 2) - sz * (sz - 2))
             vecslst[szind2][ssqind2] = np.dot(sm, vecslst[szind][ssqind]) / fct
             valslst[szind2][ssqind2] = valslst[szind][ssqind]
@@ -692,6 +691,7 @@ class QuantumDot:
         self.m_less_n = m_less_n
         self.hsingle = make_hsingle_dict(self, hsingle)
         self.coulomb = make_coulomb_dict(self, coulomb)
+        self._spin_operators = {}
         self._init_hamiltonian()
 
     def _init_hamiltonian(self):
@@ -819,6 +819,24 @@ class QuantumDot:
                         self.coulomb.update({j0: coulomb_diff})
         # Then add the differences
         self.add(hsingle_add, coulomb_add, False)
+
+    def get_spin_operator(self, function, charge, sz):
+        """
+        Gives function(charge, sz, si). It is calculated only once, because it doesn't depend on the Hamiltonian.
+
+        Parameters
+        ----------
+        function : function
+            operator_sm, operator_sp, or ssquare_eigenstates.
+        charge : int
+            Charge of the states.
+        sz : int
+            Spin projection of the states.
+        """
+        key = (function, charge, sz)
+        if key not in self._spin_operators:
+            self._spin_operators[key] = function(charge, sz, self.si)
+        return self._spin_operators[key]
 
     def diagonalise_charge(self, charge=None, sz=None, ssq=None):
         """Diagonalises Hamiltonian for given charge.
