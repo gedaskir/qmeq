@@ -31,6 +31,9 @@
   single-particle states. It can also change the choice of degenerate states
 - The first-order approaches use only one thread for small systems, where several
   threads are slower
+- The master equation of small systems is solved faster. With two single-particle
+  states and `'Pauli'` `solve(qdq=False)` takes 1.5 us instead of 7 us. Up to 16
+  unknowns LAPACK is not used, so the results can have other rounding errors
 - `QuantumDot`, `LeadsTunneling`, `PhononBaths`, and the `StateIndexing` classes are
   compiled by Cython, and use their arrays again in each solution. For small
   systems a solution after `change()` is several times faster. The attributes and

@@ -10,6 +10,7 @@
 
 import numpy as np
 
+from ..wrappers.mytypes import boolnp
 from ..wrappers.mytypes import longnp
 
 from ..indexing import StateIndexingDMc
@@ -47,6 +48,8 @@ cdef class KernelHandler:
         self.statesdm_count = None
         self.all_bbp = None
         self.all_ba = None
+        self.ind_ba = None
+        self.unique_ba = None
 
         self.no_coherences = no_coherences
         self.no_conjugates = not isinstance(si, StateIndexingDMc)
@@ -95,6 +98,8 @@ cdef class KernelHandler:
 
     cdef void set_all_ba(self) noexcept:
         self.all_ba = np.zeros((self.ndm1, 3), dtype=longnp)
+        self.ind_ba = np.zeros((self.ndm1, 3), dtype=longnp)
+        self.unique_ba = np.zeros((self.ndm1, 2), dtype=boolnp)
         cdef long_t bcharge, acharge, i, j, b, a, ind
 
         ind = 0
@@ -107,6 +112,11 @@ cdef class KernelHandler:
                     self.all_ba[ind, 0] = b
                     self.all_ba[ind, 1] = a
                     self.all_ba[ind, 2] = acharge
+                    self.ind_ba[ind, 0] = self.get_ind_dm0(b, b, bcharge)
+                    self.ind_ba[ind, 1] = self.get_ind_dm0(a, a, acharge)
+                    self.ind_ba[ind, 2] = self.get_ind_dm1(b, a, acharge)
+                    self.unique_ba[ind, 0] = self.is_unique(b, b, bcharge)
+                    self.unique_ba[ind, 1] = self.is_unique(a, a, acharge)
                     ind += 1
 
     cpdef void set_kern(self, kern) noexcept:

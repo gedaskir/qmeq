@@ -43,6 +43,11 @@ cdef class KernelHandler:
     cdef long_t [:, :] all_bbp
     cdef long_t [:, :] all_ba
 
+    # For each pair in all_ba: the indices of b and a in phi0, and of the pair in phi1
+    cdef long_t [:, :] ind_ba
+    # For each pair in all_ba: whether b and a have an equation of their own, see is_unique()
+    cdef bool_t [:, :] unique_ba
+
     cdef KernelHandler elph
 
     cpdef void set_kern(self, kern) noexcept
