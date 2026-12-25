@@ -21,6 +21,7 @@ from qmeq import StateIndexingPauli
 from qmeq.indexing import szrange
 from qmeq.leadstun import construct_full_pmtr
 from qmeq.c_manybody import add_operator
+from qmeq.qdot import LastEigenstates
 from qmeq.qdot import operator_sm
 from qmeq.qdot import operator_sp
 from qmeq.qdot import operator_ssquare
@@ -70,6 +71,20 @@ def make_phonon_parameters():
     """Parameters of the coupling between the levels and the phonons, for four single-particle states."""
     velph = {(0, i, i): 0.1 * i for i in range(4)} | {(0, 0, 1): 0.2 + 0.1j, (0, 2, 3): 0.3}
     return dict(nbaths=1, velph=velph, tlst_ph={0: 0.4}, dband_ph={0: 60.0})
+
+
+@pytest.fixture
+def eigh_sizes(monkeypatch):
+    """Gives a list with the sizes of the matrices, which are diagonalised."""
+    sizes = []
+    eigh = np.linalg.eigh
+
+    def counted_eigh(matrix):
+        sizes.append(len(matrix))
+        return eigh(matrix)
+
+    monkeypatch.setattr(np.linalg, 'eigh', counted_eigh)
+    return sizes
 
 
 def check_like_new(system, **parameters):
@@ -361,6 +376,54 @@ def test_changes_with_wrong_input():
     ):
         with pytest.raises(IndexError):
             system.change(**wrong)
+
+
+def test_last_eigenstates(eigh_sizes):
+    ham = np.array([[1.0, 0.2, 0.0], [0.2, 2.0, 0.3], [0.0, 0.3, 4.0]])
+    expected = np.linalg.eigh(ham)
+    last = LastEigenstates()
+    del eigh_sizes[:]
+    for _ in range(3):
+        vals, vecs = last.eigh('a', ham)
+        assert np.array_equal(vals, expected[0]) and np.array_equal(vecs, expected[1])
+        # The next result doesn't depend on what is done with this one
+        vals[:], vecs[:] = 0.0, 0.0
+    assert eigh_sizes == [3]
+    last.eigh('b', ham)
+    assert eigh_sizes == [3, 3]
+    # Changed in place
+    ham[0, 2] = ham[2, 0] = 1e-15
+    last.eigh('a', ham)
+    last.eigh('a', ham[:2, :2])
+    assert eigh_sizes == [3, 3, 3, 2]
+    # Only the eigenstates made from the second and third state
+    for _ in range(2):
+        vals, vecs = last.eigh('c', ham, np.eye(3)[:, 1:])
+        assert vecs.shape == (3, 2)
+        assert np.allclose(vecs.T @ ham @ vecs, np.diag(vals), atol=EPS, rtol=0)
+    assert eigh_sizes == [3, 3, 3, 2, 2]
+
+
+@pytest.mark.parametrize('indexing', INDEXINGS)
+def test_eigenstates_are_used_again(eigh_sizes, indexing):
+    parameters = make_spinful_parameters() | {'indexing': indexing, 'kerntype': '1vN'}
+    system = Builder(**parameters)
+    system.solve()
+    # The leads and the tunneling don't change the eigenstates
+    del eigh_sizes[:]
+    parameters['mulst'][0] = 0.1
+    parameters['tleads'][1, 1] = 0.25
+    system.change(mulst={0: 0.1}, tleads={(1, 1): 0.25})
+    system.solve()
+    assert eigh_sizes == []
+    check_like_new(system, **parameters)
+
+    parameters['hsingle'].update({(0, 1): 0.6, (2, 3): 0.6})
+    system.change(hsingle={(0, 1): 0.6, (2, 3): 0.6})
+    del eigh_sizes[:]
+    system.solve()
+    assert len(eigh_sizes) > 0
+    check_like_new(system, **parameters)
 
 
 def test_arrays_changed_by_user():

@@ -127,7 +127,7 @@ def construct_manybody_eigenstates(qd, hsingle, coulomb, statelst, ham_=None):
         ham_coulomb = construct_ham_coulomb(qd, coulomb, statelst)
         ham_hopping = construct_ham_hopping(qd, hsingle, statelst)
         ham = ham_coulomb + ham_hopping
-    ham_vals, ham_vecs = np.linalg.eigh(ham)
+    ham_vals, ham_vecs = qd.last_eigenstates.eigh(tuple(statelst), ham)
     return ham_vals, ham_vecs
 
 
@@ -463,9 +463,7 @@ def construct_manybody_eigenstates_ssq_all(qd, charge, hsingle, coulomb, ham_=No
     szind = sz_to_ind(szlow, charge, nsingle)
     for ssq in ssqrange(charge, szlow, nsingle):
         ssqind = ssq_to_ind(ssq, szlow)
-        hamp = np.dot(ssq_eigvec[ssqind].T, np.dot(ham, ssq_eigvec[ssqind]))
-        eigvalp, eigvecp = np.linalg.eigh(hamp)
-        eigvecssq = np.dot(ssq_eigvec[ssqind], eigvecp)
+        eigvalp, eigvecssq = qd.last_eigenstates.eigh((charge, 'ssq', ssq), ham, ssq_eigvec[ssqind])
         valslst[szind][ssqind] = eigvalp
         vecslst[szind][ssqind] = eigvecssq
     # Construct the eigenstates with larger (positive) sz by acting with S^{+}
@@ -635,6 +633,44 @@ def make_coulomb_dict(qd, coulomb):
 # ---------------------------------------------------------------------------------------------------
 
 
+class LastEigenstates:
+    """Diagonalises matrices, and uses the last eigenstates if a matrix is not changed."""
+
+    def __init__(self):
+        self._last = {}
+
+    def eigh(self, key, ham, basis=None):
+        """
+        Gives the same as np.linalg.eigh(ham), or finds only the eigenstates made from the given basis states.
+
+        Parameters
+        ----------
+        key : tuple
+            Name of the matrix. The matrix is compared with the last one, which has the same name.
+        ham : ndarray
+            Hermitian matrix.
+        basis : None or ndarray
+            Real matrix with the basis states as columns. It has to be always the same for the same key.
+
+        Returns
+        -------
+        vals, vecs : ndarray
+            Eigenvalues and eigenvectors.
+        """
+        if key in self._last:
+            ham_last, vals, vecs = self._last[key]
+            if np.array_equal(ham, ham_last):
+                return vals.copy(), vecs.copy()
+        if basis is None:
+            vals, vecs = np.linalg.eigh(ham)
+        else:
+            vals, vecs = np.linalg.eigh(np.dot(basis.T, np.dot(ham, basis)))
+            vecs = np.dot(basis, vecs)
+        # The user can change all these arrays, so copies are kept
+        self._last[key] = ham.copy(), vals.copy(), vecs.copy()
+        return vals, vecs
+
+
 class QuantumDot:
     """
     Class for constructing and diagonalising many-body Hamiltonian describing
@@ -681,6 +717,8 @@ class QuantumDot:
         Hamiltonian for definite charge.
     Ea : ndarray
         nmany by 1 array containing many-body Hamiltonian eigenvalues.
+    last_eigenstates : LastEigenstates
+        Diagonalises the Hamiltonians, which are changed after the last diagonalisation.
     """
 
     def __init__(self, hsingle, coulomb, si, herm_hs=True, herm_c=False, m_less_n=True, mtype=float, ham_ssq_q=False):
@@ -711,6 +749,7 @@ class QuantumDot:
         self.__dict__.pop('hamlst', None)
         self.__dict__.pop('Ea', None)
         self.Ea_ext = None
+        self.last_eigenstates = LastEigenstates()
 
     @cached_property
     def hamlst(self):
