@@ -5,6 +5,10 @@
 ### Changed
 
 - The source code moved to the `src` folder (src layout)
+- The many-body states and matrices are made faster. For example, a new system
+  with 8 single-particle states and `kerntype='Pauli'` is solved about 8 times
+  faster. The sums over the many-body states moved to the new module
+  `operators.py`, which Cython compiles
 - The first-order approaches use only one thread for small systems, where several
   threads are slower
 

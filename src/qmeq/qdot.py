@@ -214,17 +214,9 @@ def operator_sm(charge, sz, si):
     # States up to index dind have spin up
     # and the states from dind to nsingle have spin down
     dind = int(si.nsingle / 2)
-    for j1 in range(len(states)):
-        state = si.get_state(states[j1])
-        for j2 in range(int(si.nsingle / 2)):
-            if state[j2] == 1 and state[dind + j2] == 0:
-                fsign = np.power(-1, sum(state[0:j2]) + sum(state[0 : dind + j2]) + 1)
-                state2 = list(state)
-                # Flip the spin in single particle state from up to down
-                state2[j2] = 0
-                state2[dind + j2] = 1
-                ind = statesm.index(si.get_ind(state2))
-                sm[ind, j1] = 2 * fsign
+    # Flip the spin in single particle state from up to down
+    terms = [((j2,), (dind + j2,), 2) for j2 in range(dind)]
+    add_operator(sm, terms, statesm, states, si)
     return sm
 
 
@@ -259,17 +251,9 @@ def operator_sp(charge, sz, si):
     # States up to index dind have spin up
     # and the states from dind to nsingle have spin down
     dind = int(si.nsingle / 2)
-    for j1 in range(len(states)):
-        state = si.get_state(states[j1])
-        for j2 in range(int(si.nsingle / 2)):
-            if state[j2] == 0 and state[dind + j2] == 1:
-                fsign = np.power(-1, sum(state[0:j2]) + sum(state[0 : dind + j2]))
-                state2 = list(state)
-                # Flip the spin in single particle state from down to up
-                state2[j2] = 1
-                state2[dind + j2] = 0
-                ind = statesp.index(si.get_ind(state2))
-                sp[ind, j1] = 2 * fsign
+    # Flip the spin in single particle state from down to up
+    terms = [((dind + j2,), (j2,), 2) for j2 in range(dind)]
+    add_operator(sp, terms, statesp, states, si)
     return sp
 
 
