@@ -664,9 +664,6 @@ def find_shift(ham, ham_last):
 class LastEigenstates:
     """Diagonalises matrices, and uses the last eigenstates if a matrix is not changed or only shifted."""
 
-    # It takes longer to compare matrices up to this size than to diagonalise them
-    small_size = 8
-
     def __init__(self):
         self._last = {}
 
@@ -692,7 +689,7 @@ class LastEigenstates:
             ham_last, vals, vecs = self._last[key]
             if np.array_equal(ham, ham_last):
                 return vals.copy(), vecs.copy()
-            shift = find_shift(ham, ham_last) if len(ham) > self.small_size else None
+            shift = find_shift(ham, ham_last)
             if shift is not None:
                 return vals + shift, vecs.copy()
         if basis is None:

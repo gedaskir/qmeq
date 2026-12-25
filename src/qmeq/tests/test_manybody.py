@@ -420,18 +420,18 @@ def test_last_eigenstates(eigh_sizes):
         assert vecs.shape == (3, 2)
         assert np.allclose(vecs.T @ ham @ vecs, np.diag(vals), atol=EPS, rtol=0)
     assert eigh_sizes == [3, 3, 3, 2, 2]
-    # Shifts are used only for larger matrices
-    ham = np.diag(np.arange(10.0)) + 0.1
-    for shift in (0.0, 0.3, 0.7):
-        vals, vecs = last.eigh('d', ham + shift * np.eye(10))
-        assert np.allclose(vecs @ np.diag(vals) @ vecs.T, ham + shift * np.eye(10), atol=EPS, rtol=0)
-    assert eigh_sizes == [3, 3, 3, 2, 2, 10]
+    # Shifted matrices have the same eigenvectors
+    for size in (1, 10):
+        del eigh_sizes[:]
+        ham = np.diag(np.arange(size, dtype=float)) + 0.1
+        for shift in (0.0, 0.3, 0.7):
+            vals, vecs = last.eigh('d', ham + shift * np.eye(size))
+            assert np.allclose(vecs @ np.diag(vals) @ vecs.T, ham + shift * np.eye(size), atol=EPS, rtol=0)
+        assert eigh_sizes == [size]
 
 
 @pytest.mark.parametrize('indexing', INDEXINGS)
-def test_eigenstates_are_used_again(eigh_sizes, indexing, monkeypatch):
-    # Look for shifts also in the small matrices of this system
-    monkeypatch.setattr(LastEigenstates, 'small_size', 0)
+def test_eigenstates_are_used_again(eigh_sizes, indexing):
     parameters = make_spinful_parameters() | {'indexing': indexing, 'kerntype': '1vN'}
     system = Builder(**parameters)
     system.solve()
@@ -463,9 +463,7 @@ def test_eigenstates_are_used_again(eigh_sizes, indexing, monkeypatch):
 
 
 @pytest.mark.parametrize('indexing', INDEXINGS)
-def test_rotated_matrices_are_used_again(indexing, monkeypatch):
-    # Look for shifts also in the small Hamiltonians of this system
-    monkeypatch.setattr(LastEigenstates, 'small_size', 0)
+def test_rotated_matrices_are_used_again(indexing):
     parameters = make_spinful_parameters() | make_phonon_parameters() | {'indexing': indexing}
     parameters['velph'] = {(0, 0, 1): 0.2, (0, 2, 3): 0.2}
     system = BuilderElPh(**parameters)

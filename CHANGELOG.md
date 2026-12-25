@@ -15,8 +15,11 @@
   with `indexing='sz'` or `'ssq'` the message explains the error
 - `solve()` uses the eigenstates and the tunneling amplitudes of the last solution
   if the Hamiltonian is not changed, or if a gate voltage shifts all levels by the
-  same energy. The signs or phases of the eigenstates can then differ from QmeQ
-  1.1.1, which changes the coherences in `phi0`, but not the currents
+  same energy. The eigenstates can then differ from QmeQ 1.1.1 by a sign or phase,
+  or are another choice for degenerate states. This changes the coherences in
+  `phi0`. The currents are the same, except for `'Pauli'` with degenerate states of
+  the same charge, where they depend on this choice also in QmeQ 1.1.1. There use
+  `indexing='sz'` or `'ssq'` for a system with spin, or an approach with coherences
 
 ### Removed
 
