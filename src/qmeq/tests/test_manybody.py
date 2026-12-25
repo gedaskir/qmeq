@@ -303,6 +303,20 @@ def test_changed_system_with_phonons_is_like_new(kerntype):
     assert np.allclose(abs(system.baths.Vbbp), abs(new.baths.Vbbp), atol=EPS, rtol=0)
 
 
+def test_changes_with_wrong_input():
+    system = BuilderElPh(**make_parameters(), **make_phonon_parameters())
+    system.solve()
+    for wrong in (
+        {'hsingle': {(0, 4): 0.1}},
+        {'tleads': {(2, 0): 0.1}},
+        {'tleads': {(0, 4): 0.1}},
+        {'velph': {(1, 0, 0): 0.1}},
+        {'velph': {(0, 0, 4): 0.1}},
+    ):
+        with pytest.raises(IndexError):
+            system.change(**wrong)
+
+
 def test_arrays_changed_by_user():
     system = Builder(**make_parameters())
     system.solve()
