@@ -36,6 +36,10 @@ cdef class LapackSolverDGESV(LapackSolverXGESV):
     pass
 
 
+cdef class SmallSolverDGESV(LapackSolverDGESV):
+    pass
+
+
 cdef class LapackSolverXGELSD(LapackSolver):
 
     cdef int m
