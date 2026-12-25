@@ -692,6 +692,8 @@ class LastEigenstates:
     """Diagonalises matrices, and uses the last eigenstates if a matrix is not changed or only shifted."""
 
     def __init__(self):
+        # The diagonalised matrices with their eigenstates, and the last matrices with their shifts from them
+        self._diagonalised = {}
         self._last = {}
 
     def eigh(self, key, ham, basis=None):
@@ -712,16 +714,20 @@ class LastEigenstates:
         vals, vecs : ndarray
             Eigenvalues and eigenvectors.
         """
+        # The user can change all these arrays, so copies are kept
         if key in self._last:
-            ham_last, vals, vecs = self._last[key]
-            if np.array_equal(ham, ham_last):
-                return vals.copy(), vecs.copy()
-            shift = find_shift(ham, ham_last)
+            ham_diagonalised, vals, vecs = self._diagonalised[key]
+            ham_last, shift = self._last[key]
+            if not np.array_equal(ham, ham_last):
+                # The rounding errors would add up if the shift was found from the last matrix
+                shift = find_shift(ham, ham_diagonalised)
+                self._last[key] = ham.copy(), shift
             if shift is not None:
                 return vals + shift, vecs.copy()
         vals, vecs = find_eigenstates(ham, basis)
-        # The user can change all these arrays, so copies are kept
-        self._last[key] = ham.copy(), vals.copy(), vecs.copy()
+        ham_diagonalised = ham.copy()
+        self._diagonalised[key] = ham_diagonalised, vals.copy(), vecs.copy()
+        self._last[key] = ham_diagonalised, 0.0
         return vals, vecs
 
 

@@ -24,6 +24,7 @@ from qmeq.leadstun import LastRotation
 from qmeq.leadstun import construct_full_pmtr
 from qmeq.leadstun import rotate_Tba
 from qmeq.c_manybody import add_operator
+from qmeq import qdot
 from qmeq.qdot import LastEigenstates
 from qmeq.qdot import find_eigenstates
 from qmeq.qdot import find_shift
@@ -441,6 +442,20 @@ def test_real_and_complex_parameters():
         assert any(np.any(ham.imag != 0) for ham in system.qd.hamlst) == (len(currents) > 0)
         currents.append(system.current)
     assert np.allclose(*currents, atol=EPS, rtol=0)
+
+
+def test_shift_is_found_once(monkeypatch):
+    # An unchanged matrix is only compared with the last one, also if the last one was shifted
+    shifts = []
+    monkeypatch.setattr(qdot, 'find_shift', lambda *args: shifts.append(find_shift(*args)) or shifts[-1])
+    last = LastEigenstates()
+    ham = np.array([[1.0, 0.2], [0.2, 2.0]])
+    expected = np.linalg.eigvalsh(ham)
+    for shift, number in ((0.0, 0), (0.3, 1), (0.3, 1), (0.3, 1), (0.0, 2), (0.0, 2)):
+        for _ in range(2):
+            vals, _ = last.eigh('a', ham + shift * np.eye(2))
+            assert np.allclose(vals, expected + shift, atol=EPS, rtol=0)
+            assert len(shifts) == number
 
 
 def test_last_eigenstates(eigh_sizes):
