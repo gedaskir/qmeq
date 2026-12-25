@@ -1,6 +1,7 @@
 """Module for indexing many-body states using Lin tables."""
 
 import itertools
+from functools import cached_property
 
 import numpy as np
 
@@ -605,6 +606,82 @@ class StateIndexing:
             print("WARNING: No indexing by 'sz' or 'ssq'. Returning charge list.")
             return self.chargelst[charge]
 
+    def make_multiplets(self):
+        """
+        Finds the states, which have the same energy, because they differ only by sz.
+
+        Returns
+        -------
+        multiplets : ndarray
+            multiplets[k, b] is the state, which has sz larger by 2k than the state b. It is -1 if there is
+            no such state, or if b doesn't have the smallest sz. Without 'ssq' indexing multiplets[0, b]=b.
+        labels : ndarray
+            For the same charge, the coherences are included only between the states with the same labels[b].
+        """
+        labels = np.zeros(self.nmany, dtype=longnp)
+        if self.indexing == 'ssq':
+            multiplets = np.full((self.nsingle // 2 + 1, self.nmany), -1, dtype=longnp)
+            for charge in range(self.ncharge):
+                for ssq in ssqrange(charge, charge % 2, self.nsingle):
+                    lowest = self.get_lst(charge, -ssq, ssq)
+                    labels[lowest] = ssq
+                    for k, sz in enumerate(range(-ssq, ssq + 1, 2)):
+                        multiplets[k, lowest] = self.get_lst(charge, sz, ssq)
+            return multiplets, labels
+        if self.indexing == 'sz':
+            for charge in range(self.ncharge):
+                for szind, states in enumerate(self.szlst[charge]):
+                    labels[states] = szind
+        return np.arange(self.nmany, dtype=longnp)[np.newaxis], labels
+
+    def set_elements(self, size, coherences=True, conjugates=False):
+        """
+        Numbers the zeroth order density matrix elements, which are different from each other.
+        Makes mapdm0, booldm0, conjdm0, ndm0, and npauli.
+
+        Parameters
+        ----------
+        size : int
+            Number of all matrix elements.
+        coherences : bool
+            If the off-diagonal elements are included.
+        conjugates : bool
+            If the elements (b, bp) and (bp, b) have the same number.
+        """
+        multiplets, labels = self.make_multiplets()
+        states = np.array(flatten(self.statesdm), dtype=longnp)
+        charges = np.repeat(np.arange(len(self.statesdm)), [len(lst) for lst in self.statesdm])
+        # The other states of a multiplet have the same matrix elements as the state with the smallest sz
+        is_lowest = multiplets[0, states] >= 0
+        b, charges = states[is_lowest], charges[is_lowest]
+        bp = b
+        self.npauli = len(b)
+        if coherences:
+            allowed = (charges[:, np.newaxis] == charges) & (labels[b][:, np.newaxis] == labels[b])
+            np.fill_diagonal(allowed, False)
+            ind, indp = np.nonzero(np.triu(allowed) if conjugates else allowed)
+            b, bp, charges = np.append(b, b[ind]), np.append(b, b[indp]), np.append(charges, charges[ind])
+        self.ndm0 = len(b)
+        self._pairs = b, bp
+        self.__dict__.pop('inddm0', None)
+
+        self.mapdm0 = np.full(size, -1, dtype=longnp)
+        self.booldm0 = np.zeros(size, dtype=boolnp)
+        self.conjdm0 = np.zeros(size, dtype=boolnp)
+        for k, multiplet in enumerate(multiplets):
+            numbers = np.nonzero(multiplet[b] >= 0)[0]
+            b1, b1p, charge = multiplet[b[numbers]], multiplet[bp[numbers]], charges[numbers]
+            if conjugates:
+                self.mapdm0[self.get_ind_dm0(b1p, b1, charge, maptype=0)] = numbers
+            bbp = self.get_ind_dm0(b1, b1p, charge, maptype=0)
+            self.mapdm0[bbp], self.booldm0[bbp], self.conjdm0[bbp] = numbers, k == 0, True
+
+    @cached_property
+    def inddm0(self):
+        """Dictionary between index of density matrix element and pair of many-body states."""
+        b, bp = self._pairs
+        return dict(enumerate(zip(b.tolist(), bp.tolist())))
+
     def remove_fock_states(self, lin_state_indices):
         """
         Remove Fock states.
@@ -740,35 +817,7 @@ class StateIndexingPauli(StateIndexing):
         """
         Reduce the number of diagonal matrix elements by using symmetries.
         """
-
-        # noinspection PyShadowingNames
-        def add_elem(counter, b, bp, charge, dictq=True):
-            bbp = self.get_ind_dm0(b, bp, charge, maptype=0)
-            self.mapdm0[bbp] = counter
-            self.booldm0[bbp] = dictq
-            # if dictq:
-            #     self.inddm0.update({counter:(b, bp)})
-            return counter + 1
-
-        #
-        self.mapdm0 = np.ones(self.npauli_, dtype=longnp) * (-1)
-        self.booldm0 = np.zeros(self.npauli_, dtype=boolnp)
-        # self.inddm0 = {}
-        counter = 0
-        # Diagonal density matrix elements
-        for charge in range(self.ncharge):
-            for b in self.statesdm[charge]:
-                if self.indexing == 'ssq':
-                    (b_ch, b_sz, b_ssq, b_alpha) = self.ind_qn[b]
-                    if b_ssq == -b_sz:
-                        add_elem(counter, b, b, charge)
-                        for sz in range(b_sz + 2, b_ssq + 1, 2):
-                            b1 = self.qn_ind[(b_ch, sz, b_ssq, b_alpha)]
-                            add_elem(counter, b1, b1, charge, dictq=False)
-                        counter = counter + 1
-                else:
-                    counter = add_elem(counter, b, b, charge)
-        self.npauli = counter
+        self.set_elements(self.npauli_, coherences=False)
 
     def get_ind_dm0(self, b, bp, charge, maptype=1):
         """
@@ -922,60 +971,7 @@ class StateIndexingDM(StateIndexing):
         """
         Reduce the number of diagonal matrix elements by using symmetries.
         """
-
-        # noinspection PyShadowingNames
-        def add_elem(counter, b, bp, charge, dictq=True, conjq=True):
-            bbp = self.get_ind_dm0(b, bp, charge, maptype=0)
-            self.mapdm0[bbp] = counter
-            self.booldm0[bbp] = dictq
-            self.conjdm0[bbp] = conjq
-            if dictq:
-                self.inddm0.update({counter: (b, bp)})
-            return counter + 1
-
-        #
-        self.mapdm0 = np.ones(self.ndm0_, dtype=longnp) * (-1)
-        self.booldm0 = np.zeros(self.ndm0_, dtype=boolnp)
-        self.conjdm0 = np.zeros(self.ndm0_, dtype=boolnp)
-        self.inddm0 = {}
-        counter = 0
-        # Diagonal density matrix elements
-        for charge in range(self.ncharge):
-            for b in self.statesdm[charge]:
-                if self.indexing == 'ssq':
-                    (b_ch, b_sz, b_ssq, b_alpha) = self.ind_qn[b]
-                    if b_ssq == -b_sz:
-                        add_elem(counter, b, b, charge)
-                        for sz in range(b_sz + 2, b_ssq + 1, 2):
-                            b1 = self.qn_ind[(b_ch, sz, b_ssq, b_alpha)]
-                            add_elem(counter, b1, b1, charge, dictq=False)
-                        counter = counter + 1
-                else:
-                    counter = add_elem(counter, b, b, charge)
-        self.npauli = counter
-        # Off-diagonal density matrix elements
-        for charge in range(self.ncharge):
-            for b, bp in itertools.combinations(self.statesdm[charge], 2):
-                if self.indexing == 'sz':
-                    if self.ind_qn[b][1] == self.ind_qn[bp][1]:
-                        add_elem(counter, bp, b, charge, dictq=False, conjq=False)
-                        counter = add_elem(counter, b, bp, charge)
-                elif self.indexing == 'ssq':
-                    (b_ch, b_sz, b_ssq, b_alpha) = self.ind_qn[b]
-                    (bp_ch, bp_sz, bp_ssq, bp_alpha) = self.ind_qn[bp]
-                    if (b_sz, b_ssq) == (bp_sz, bp_ssq) and b_ssq == -b_sz:
-                        add_elem(counter, bp, b, charge, dictq=False, conjq=False)
-                        add_elem(counter, b, bp, charge)
-                        for sz in range(b_sz + 2, b_ssq + 1, 2):
-                            b1 = self.qn_ind[(b_ch, sz, b_ssq, b_alpha)]
-                            b1p = self.qn_ind[(bp_ch, sz, bp_ssq, bp_alpha)]
-                            add_elem(counter, b1p, b1, charge, dictq=False, conjq=False)
-                            add_elem(counter, b1, b1p, charge, dictq=False)
-                        counter = counter + 1
-                else:
-                    add_elem(counter, bp, b, charge, dictq=False, conjq=False)
-                    counter = add_elem(counter, b, bp, charge)
-        self.ndm0 = counter
+        self.set_elements(self.ndm0_, conjugates=True)
         self.ndm0r = self.npauli + 2 * (self.ndm0 - self.npauli)
         self.ndm1 = self.ndm1_
 
@@ -1119,57 +1115,8 @@ class StateIndexingDMc(StateIndexing):
         """
         Reduce the number of diagonal matrix elements by using symmetries.
         """
-
-        # noinspection PyShadowingNames
-        def add_elem(counter, b, bp, charge, dictq=True):
-            bbp = self.get_ind_dm0(b, bp, charge, maptype=0)
-            self.mapdm0[bbp] = counter
-            self.booldm0[bbp] = dictq
-            if dictq:
-                self.inddm0.update({counter: (b, bp)})
-            return counter + 1
-
-        #
-        self.mapdm0 = np.ones(self.ndm0_, dtype=longnp) * (-1)
-        self.booldm0 = np.zeros(self.ndm0_, dtype=boolnp)
+        self.set_elements(self.ndm0_)
         self.conjdm0 = None
-        self.inddm0 = {}
-        counter = 0
-        # Diagonal density matrix elements
-        for charge in range(self.ncharge):
-            for b in self.statesdm[charge]:
-                if self.indexing == 'ssq':
-                    (b_ch, b_sz, b_ssq, b_alpha) = self.ind_qn[b]
-                    if b_ssq == -b_sz:
-                        add_elem(counter, b, b, charge)
-                        for sz in range(b_sz + 2, b_ssq + 1, 2):
-                            b1 = self.qn_ind[(b_ch, sz, b_ssq, b_alpha)]
-                            add_elem(counter, b1, b1, charge, dictq=False)
-                        counter = counter + 1
-                else:
-                    counter = add_elem(counter, b, b, charge)
-        self.npauli = counter
-        # self.npauli = 0
-        # Off-diagonal density matrix elements
-        for charge in range(self.ncharge):
-            # for b, bp in itertools.product(self.statesdm[charge], self.statesdm[charge]):
-            for b, bp in itertools.permutations(self.statesdm[charge], 2):
-                if self.indexing == 'sz':
-                    if self.ind_qn[b][1] == self.ind_qn[bp][1]:
-                        counter = add_elem(counter, b, bp, charge)
-                elif self.indexing == 'ssq':
-                    (b_ch, b_sz, b_ssq, b_alpha) = self.ind_qn[b]
-                    (bp_ch, bp_sz, bp_ssq, bp_alpha) = self.ind_qn[bp]
-                    if (b_sz, b_ssq) == (bp_sz, bp_ssq) and b_ssq == -b_sz:
-                        add_elem(counter, b, bp, charge)
-                        for sz in range(b_sz + 2, b_ssq + 1, 2):
-                            b1 = self.qn_ind[(b_ch, sz, b_ssq, b_alpha)]
-                            b1p = self.qn_ind[(bp_ch, sz, bp_ssq, bp_alpha)]
-                            add_elem(counter, b1, b1p, charge, dictq=False)
-                        counter = counter + 1
-                else:
-                    counter = add_elem(counter, b, bp, charge)
-        self.ndm0 = counter
         self.ndm0r = self.npauli + 2 * (self.ndm0 - self.npauli)
         self.ndm1 = self.ndm1_
 
