@@ -490,43 +490,67 @@ class StateIndexing:
         self.nleads_sym = nleads // 2 if symmetry == 'spin' else nleads
         self.nbaths = nbaths
         #
-        self.szlst_lin = None
-        self.szlst = None
-        self.ssqlst = None
-        if indexing == 'charge':
-            self.chargelst_lin = construct_chargelst(nsingle)
-            self.chargelst = enum_chargelst(self.chargelst_lin)
-            self.i = flatten(self.chargelst_lin)
-        elif (indexing == 'sz' or indexing == 'ssq') and self.nsingle % 2 == 0:
-            self.chargelst_lin = construct_chargelst(nsingle)
-            self.chargelst = enum_chargelst(self.chargelst_lin)
-            self.szlst_lin = construct_szlst(self.nsingle)
-            self.szlst = enum_szlst(self.szlst_lin)
-            self.i = flatten(flatten(self.szlst_lin))
-            if indexing == 'ssq':
-                self.ssqlst = construct_ssqlst(self.szlst, nsingle)
-        elif (indexing == 'sz' or indexing == 'ssq') and self.nsingle % 2 != 0:
+        if indexing in {'sz', 'ssq'} and nsingle % 2 != 0:
             print("WARNING: For 'sz' or 'ssq' indexing, nsingle has to be even. Using 'Lin' indexing.")
             self.indexing = 'Lin'
-            self.chargelst = construct_chargelst(nsingle)
-            self.i = list(range(self.nmany))
-        elif indexing == 'Lin':
-            self.chargelst = construct_chargelst(nsingle)
-            self.i = list(range(self.nmany))
-        else:
+        elif indexing not in {'Lin', 'charge', 'sz', 'ssq'}:
             print("WARNING: The indexing has to be 'Lin', 'charge', 'sz', or 'ssq'. Using 'Lin' indexing.")
             self.indexing = 'Lin'
-            self.chargelst = construct_chargelst(nsingle)
-            self.i = list(range(self.nmany))
-        self.j = make_inverse_map(self.i)
-        # Note that these quantum numbers to state and state to quantum numbers dictionaries
-        # are necessary only for ssq indexing
-        self.qn_ind, self.ind_qn = make_quantum_numbers(self)
-        self.states_order = list(range(self.nmany))
         self.removed_fock_states = None
+        # The number of states before some of them are removed
         self.nmany_ = self.nmany
 
         self.states_changed = True
+
+    # region Lists of the states, which are made when they are used for the first time
+
+    @cached_property
+    def chargelst_lin(self):
+        return construct_chargelst(self.nsingle)
+
+    @cached_property
+    def chargelst(self):
+        if self.indexing == 'Lin':
+            return construct_chargelst(self.nsingle)
+        return enum_chargelst(self.chargelst_lin)
+
+    @cached_property
+    def szlst_lin(self):
+        return construct_szlst(self.nsingle) if self.indexing in {'sz', 'ssq'} else None
+
+    @cached_property
+    def szlst(self):
+        return enum_szlst(self.szlst_lin) if self.indexing in {'sz', 'ssq'} else None
+
+    @cached_property
+    def ssqlst(self):
+        return construct_ssqlst(self.szlst, self.nsingle) if self.indexing == 'ssq' else None
+
+    @cached_property
+    def i(self):
+        if self.indexing == 'Lin':
+            return list(range(self.nmany_))
+        if self.indexing == 'charge':
+            return flatten(self.chargelst_lin)
+        return flatten(flatten(self.szlst_lin))
+
+    @cached_property
+    def j(self):
+        return make_inverse_map(self.i)
+
+    @cached_property
+    def qn_ind(self):
+        return make_quantum_numbers(self)[0]
+
+    @cached_property
+    def ind_qn(self):
+        return make_quantum_numbers(self)[1]
+
+    @cached_property
+    def states_order(self):
+        return list(range(self.nmany_))
+
+    # endregion
 
     def get_state(self, ind, linq=False, strq=False):
         """
@@ -702,6 +726,8 @@ class StateIndexing:
             self.removed_fock_states[ind] = True
         self.nmany = self.nmany_ - sum(self.removed_fock_states)
 
+        # The map j has to be made from the lists, which have all states
+        j = self.j
         chargelst_lin = self.chargelst if self.indexing == 'Lin' else self.chargelst_lin
         ncharge = self.ncharge
         for charge in range(ncharge):
@@ -710,7 +736,7 @@ class StateIndexing:
                 if not self.removed_fock_states[j1]:
                     charge_states.append(j1)
                 else:
-                    self.j[j1] = None
+                    j[j1] = None
             chargelst_lin[charge] = charge_states
 
         if self.indexing == 'charge' or self.indexing == 'Lin':
@@ -727,7 +753,7 @@ class StateIndexing:
                         if not self.removed_fock_states[j1]:
                             sz_states.append(j1)
                         else:
-                            self.j[j1] = None
+                            j[j1] = None
                     charge_states.append(sz_states)
                 self.szlst_lin[charge] = charge_states
 
@@ -736,7 +762,7 @@ class StateIndexing:
             self.i = flatten(flatten(self.szlst_lin))
 
         for j1 in range(len(self.i)):
-            self.j[self.i[j1]] = j1
+            j[self.i[j1]] = j1
 
         self.qn_ind, self.ind_qn = make_quantum_numbers(self)
 

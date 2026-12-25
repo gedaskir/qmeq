@@ -157,6 +157,14 @@ def test_spin_operators_from_jordan_wigner_transformation():
                 assert np.array_equal(operator(charge, sz, si), expected)
 
 
+def test_lists_of_states_are_made_when_used():
+    # There are 2**40 states, so there is no memory for a list of them
+    for indexing in INDEXINGS:
+        si = StateIndexing(40, indexing=indexing)
+        assert si.nmany == 2**40
+        assert si.get_state(5, linq=True)[-3:] == [1, 0, 1]
+
+
 def number_elements(si, diagonal, conjugates):
     """Numbers the density matrix elements one by one. It is slow, but follows the definition."""
     numbers, used, pairs = {}, {}, {}
