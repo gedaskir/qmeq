@@ -16,10 +16,9 @@ from ..wrappers.mytypes import doublenp
 
 # Cython imports
 
-cimport openmp
-
 from cpython.exc cimport PyErr_CheckSignals
 from cython.parallel cimport prange
+from libc.string cimport memset
 from ..wrappers.c_lapack cimport LapackSolverDGESV
 from ..wrappers.c_lapack cimport SmallSolverDGESV
 from ..wrappers.c_lapack cimport LapackSolverDGELSD
@@ -131,13 +130,14 @@ cdef class Approach:
     cdef void clean_arrays(self) noexcept:
 
         if not self._mfreeq:
-            self._kern[::1] = 0.0
-            self._bvec[::1] = 0.0
+            # The array from prepare_arrays() is contiguous
+            memset(&self._kern[0, 0], 0, self._kern.shape[0] * self._kern.shape[1] * sizeof(double_t))
+            self._bvec[:] = 0.0
 
-        self._phi0[::1] = 0.0
-        self._current[::1] = 0.0
-        self._energy_current[::1] = 0.0
-        self._heat_current[::1] = 0.0
+        self._phi0[:] = 0.0
+        self._current[:] = 0.0
+        self._energy_current[:] = 0.0
+        self._heat_current[:] = 0.0
 
     cdef void prepare_arrays(self) noexcept:
         ApproachPy.prepare_arrays(self)
@@ -201,19 +201,23 @@ cdef class Approach:
         pass
 
     cpdef void generate_kern(self) noexcept:
-        cdef double_t [:] E = self._Ea
         cdef KernelHandler kh = self._kernel_handler
+        cdef long_t i
 
-        cdef long_t i, b, bp, bcharge
-        cdef bool_t is_small = self._phi0.shape[0] <= MAX_SIZE_ONE_THREAD
-        cdef int num_threads = 1 if is_small else openmp.omp_get_max_threads()
+        if self._phi0.shape[0] <= MAX_SIZE_ONE_THREAD:
+            for i in range(kh.nelements):
+                self.generate_element(i, kh)
+        else:
+            for i in prange(kh.nelements, nogil=True):
+                self.generate_element(i, kh)
 
-        for i in prange(kh.nelements, nogil=True, num_threads=num_threads):
-            b = kh.all_bbp[i, 0]
-            bp = kh.all_bbp[i, 1]
-            bcharge = kh.all_bbp[i, 2]
-            kh.set_energy(E[b] - E[bp], b, bp, bcharge)
-            self.generate_coupling_terms(b, bp, bcharge, kh)
+    cdef void generate_element(self, long_t i, KernelHandler kh) noexcept nogil:
+        """Generates the row of the kernel for the element i of the density matrix."""
+        cdef long_t b = kh.all_bbp[i, 0]
+        cdef long_t bp = kh.all_bbp[i, 1]
+        cdef long_t bcharge = kh.all_bbp[i, 2]
+        kh.set_energy(self._Ea[b] - self._Ea[bp], b, bp, bcharge)
+        self.generate_coupling_terms(b, bp, bcharge, kh)
 
     cdef void generate_coupling_terms(self, long_t b, long_t bp, long_t bcharge, KernelHandler kh) noexcept nogil:
         pass
@@ -245,12 +249,11 @@ cdef class Approach:
         """Finds the stationary state using least squares or using LU decomposition."""
 
         # Replace one equation by the normalisation condition
-        cdef double_t [:, :] kern = self._kern
-        cdef double_t [:] bvec = self._bvec
-
-        cdef long_t norm_row = self._norm_row if self._symq else kern.shape[0] - 1
-        kern[norm_row, :] = self._norm_vec
-        bvec[norm_row] = 1
+        cdef long_t i
+        cdef long_t norm_row = self._norm_row if self._symq else self._kern.shape[0] - 1
+        for i in range(self._kern.shape[1]):
+            self._kern[norm_row, i] = self._norm_vec[i]
+        self._bvec[norm_row] = 1
 
         # Try to solve the master equation
         # Solver modifies the arrays kern and bvec
@@ -258,8 +261,8 @@ cdef class Approach:
         self._solver.solve()
 
         # Copy over the solution
-        cdef long_t phi0_size = self._phi0.shape[0]
-        self._phi0[:] = self._bvec[0:phi0_size]
+        for i in range(self._phi0.shape[0]):
+            self._phi0[i] = self._bvec[i]
 
         if self._solver.info == 0:
             self._success = True
