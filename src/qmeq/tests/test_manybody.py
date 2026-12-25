@@ -22,6 +22,7 @@ from qmeq.indexing import szrange
 from qmeq.leadstun import construct_full_pmtr
 from qmeq.c_manybody import add_operator
 from qmeq.qdot import LastEigenstates
+from qmeq.qdot import find_shift
 from qmeq.qdot import operator_sm
 from qmeq.qdot import operator_sp
 from qmeq.qdot import operator_ssquare
@@ -378,6 +379,20 @@ def test_changes_with_wrong_input():
             system.change(**wrong)
 
 
+@pytest.mark.parametrize('dtype', [np.float64, np.complex128])
+def test_find_shift(dtype):
+    ham = np.array([[1.0, 0.2, 0.0], [0.2, 2.0, 0.3], [0.0, 0.3, 4.0]], dtype=dtype)
+    assert find_shift(ham, ham) == 0.0
+    assert find_shift(ham + 0.7 * np.eye(3), ham) == pytest.approx(0.7, abs=1e-15)
+    assert find_shift(ham[:2, :2], ham) is None
+    assert find_shift(ham * np.nan, ham) is None
+    # The off-diagonal elements have to be exactly the same, and the diagonal ones up to rounding errors
+    for i, j, change in ((0, 0, 1e-12), (1, 1, 1e-12), (2, 2, 1e-12), (0, 2, 1e-16), (2, 0, 1e-16)):
+        other = ham.copy()
+        other[i, j] += change
+        assert find_shift(other, ham) is None
+
+
 def test_last_eigenstates(eigh_sizes):
     ham = np.array([[1.0, 0.2, 0.0], [0.2, 2.0, 0.3], [0.0, 0.3, 4.0]])
     expected = np.linalg.eigh(ham)
@@ -402,10 +417,18 @@ def test_last_eigenstates(eigh_sizes):
         assert vecs.shape == (3, 2)
         assert np.allclose(vecs.T @ ham @ vecs, np.diag(vals), atol=EPS, rtol=0)
     assert eigh_sizes == [3, 3, 3, 2, 2]
+    # Shifts are used only for larger matrices
+    ham = np.diag(np.arange(10.0)) + 0.1
+    for shift in (0.0, 0.3, 0.7):
+        vals, vecs = last.eigh('d', ham + shift * np.eye(10))
+        assert np.allclose(vecs @ np.diag(vals) @ vecs.T, ham + shift * np.eye(10), atol=EPS, rtol=0)
+    assert eigh_sizes == [3, 3, 3, 2, 2, 10]
 
 
 @pytest.mark.parametrize('indexing', INDEXINGS)
-def test_eigenstates_are_used_again(eigh_sizes, indexing):
+def test_eigenstates_are_used_again(eigh_sizes, indexing, monkeypatch):
+    # Look for shifts also in the small matrices of this system
+    monkeypatch.setattr(LastEigenstates, 'small_size', 0)
     parameters = make_spinful_parameters() | {'indexing': indexing, 'kerntype': '1vN'}
     system = Builder(**parameters)
     system.solve()
@@ -417,6 +440,16 @@ def test_eigenstates_are_used_again(eigh_sizes, indexing):
     system.solve()
     assert eigh_sizes == []
     check_like_new(system, **parameters)
+
+    # A gate voltage shifts all energies with the same charge by the same number
+    for gate in (0.1, 0.5, -3.7):
+        hsingle = {(i, i): parameters['hsingle'][i, i] + gate for i in range(4)}
+        parameters['hsingle'].update(hsingle)
+        system.change(hsingle=hsingle)
+        del eigh_sizes[:]
+        system.solve()
+        assert eigh_sizes == []
+        check_like_new(system, **parameters)
 
     parameters['hsingle'].update({(0, 1): 0.6, (2, 3): 0.6})
     system.change(hsingle={(0, 1): 0.6, (2, 3): 0.6})

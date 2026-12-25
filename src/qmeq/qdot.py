@@ -633,8 +633,39 @@ def make_coulomb_dict(qd, coulomb):
 # ---------------------------------------------------------------------------------------------------
 
 
+def find_shift(ham, ham_last):
+    """
+    Finds the number by which all energies are shifted, for example by a gate voltage.
+
+    Parameters
+    ----------
+    ham, ham_last : ndarray
+        Hermitian matrices.
+
+    Returns
+    -------
+    float or None
+        The number shift, for which ham=ham_last+shift*np.eye(n) up to rounding errors of the diagonal elements.
+        It is None if there is no such number.
+    """
+    if ham.shape != ham_last.shape:
+        return None
+    change = ham - ham_last
+    shifts = change.diagonal()
+    if np.count_nonzero(change) > np.count_nonzero(shifts):
+        # The off-diagonal elements are different
+        return None
+    shift = shifts[0].real
+    largest = abs(ham.diagonal()).max() + abs(shift)
+    is_same = abs(shifts - shift).max() <= 16 * np.finfo(float).eps * largest
+    return shift if is_same else None
+
+
 class LastEigenstates:
-    """Diagonalises matrices, and uses the last eigenstates if a matrix is not changed."""
+    """Diagonalises matrices, and uses the last eigenstates if a matrix is not changed or only shifted."""
+
+    # It takes longer to compare matrices up to this size than to diagonalise them
+    small_size = 8
 
     def __init__(self):
         self._last = {}
@@ -661,6 +692,9 @@ class LastEigenstates:
             ham_last, vals, vecs = self._last[key]
             if np.array_equal(ham, ham_last):
                 return vals.copy(), vecs.copy()
+            shift = find_shift(ham, ham_last) if len(ham) > self.small_size else None
+            if shift is not None:
+                return vals + shift, vecs.copy()
         if basis is None:
             vals, vecs = np.linalg.eigh(ham)
         else:
