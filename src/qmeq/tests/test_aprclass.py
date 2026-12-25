@@ -37,7 +37,7 @@ def test_Approach2vN_make_Ek_grid():
     [
         # Up to 16 unknowns the compiled approaches don't use LAPACK
         *[('Pauli', 1, 2), ('Pauli', 2, 4), ('Pauli', 3, 8), ('Pauli', 4, 16), ('1vN', 2, 6)],
-        # With more than 64 unknowns they use threads
+        # With more than 64 unknowns they use threads, except for 'Pauli'
         *[('1vN', 3, 20), ('1vN', 4, 70), ('Pauli', 6, 64), ('Pauli', 7, 128)],
     ],
 )

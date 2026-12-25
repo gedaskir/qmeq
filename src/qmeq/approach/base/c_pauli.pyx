@@ -44,111 +44,67 @@ cdef class ApproachPauli(Approach):
 
     cdef void clean_arrays(self) noexcept:
         Approach.clean_arrays(self)
-        self._paulifct[::1] = 0.0
+        self._paulifct[:] = 0.0
 
     cpdef void generate_fct(self) noexcept:
-        cdef double_t [:] E = self._Ea
-        cdef complex_t [:, :, :] Tba = self._Tba
-        cdef double_t [:] mulst = self._mulst
-        cdef double_t [:] tlst = self._tlst
-        cdef double_t [:, :] dlst = self._dlst
-
         cdef KernelHandler kh = self._kernel_handler
-        cdef long_t nleads = kh.nleads
-
         cdef long_t itype = self.funcp.itype
 
-        cdef long_t c, b, bcharge, cb, l
+        cdef long_t i, l, c, b, cb
         cdef double_t Ecb, xcb
 
-        cdef double_t [:, :, :] paulifct = self._paulifct
-        cdef double_t [:] rez = self._rez_real
-
         for i in range(kh.ndm1):
             c = kh.all_ba[i, 0]
             b = kh.all_ba[i, 1]
-            bcharge = kh.all_ba[i, 2]
-            cb = kh.get_ind_dm1(c, b, bcharge)
-            Ecb = E[c] - E[b]
-            for l in range(nleads):
-                xcb = (Tba[l, b, c] * Tba[l, c, b]).real
-                func_pauli(Ecb, mulst[l], tlst[l], dlst[l, 0], dlst[l, 1], itype, rez)
-                paulifct[l, cb, 0] = xcb * rez[0]
-                paulifct[l, cb, 1] = xcb * rez[1]
+            cb = kh.ind_ba[i, 2]
+            Ecb = self._Ea[c] - self._Ea[b]
+            for l in range(kh.nleads):
+                xcb = (self._Tba[l, b, c] * self._Tba[l, c, b]).real
+                # Without tunneling the factors stay zero
+                if xcb == 0.0:
+                    continue
+                func_pauli(
+                    Ecb, self._mulst[l], self._tlst[l], self._dlst[l, 0], self._dlst[l, 1], itype, self._rez_real
+                )
+                self._paulifct[l, cb, 0] = xcb * self._rez_real[0]
+                self._paulifct[l, cb, 1] = xcb * self._rez_real[1]
 
-    cdef void generate_coupling_terms(self, long_t b, long_t bp, long_t bcharge, KernelHandler kh) noexcept nogil:
+    cpdef void generate_kern(self) noexcept:
+        cdef KernelHandler kh = self._kernel_handler
 
-        cdef long_t a, c, aa, bb, cc, ba, cb
-        cdef double_t fctm, fctp
+        cdef long_t i, l, bb, cc, cb
+        cdef double_t rate_bc, rate_cb
 
-        cdef long_t i, l
-        cdef long_t nleads = kh.nleads
-        cdef long_t [:, :] statesdm = kh.statesdm
-
-        cdef double_t [:, :, :] paulifct = self._paulifct
-
-        cdef long_t acharge = bcharge - 1
-        cdef long_t ccharge = bcharge + 1
-
-        cdef long_t acount = kh.statesdm_count[acharge] if acharge >= 0 else 0
-        cdef long_t ccount = kh.statesdm_count[ccharge] if ccharge <= kh.ncharge else 0
-
-        bb = kh.get_ind_dm0(b, b, bcharge)
-
-        for i in range(acount):
-            a = statesdm[acharge, i]
-            aa = kh.get_ind_dm0(a, a, acharge)
-            ba = kh.get_ind_dm1(b, a, acharge)
-            fctm, fctp = 0, 0
-            for l in range(nleads):
-                fctm -= paulifct[l, ba, 1]
-                fctp += paulifct[l, ba, 0]
-            kh.set_matrix_element_pauli(fctm, fctp, bb, aa)
-
-        for i in range(ccount):
-            c = statesdm[ccharge, i]
-            cc = kh.get_ind_dm0(c, c, ccharge)
-            cb = kh.get_ind_dm1(c, b, bcharge)
-            fctm, fctp = 0, 0
-            for l in range(nleads):
-                fctm -= paulifct[l, cb, 0]
-                fctp += paulifct[l, cb, 1]
-            kh.set_matrix_element_pauli(fctm, fctp, bb, cc)
+        for i in range(kh.ndm1):
+            cc = kh.ind_ba[i, 0]
+            bb = kh.ind_ba[i, 1]
+            cb = kh.ind_ba[i, 2]
+            # An electron tunnels into the state b, which gives the state c, and the other way round
+            rate_bc, rate_cb = 0, 0
+            for l in range(kh.nleads):
+                rate_bc += self._paulifct[l, cb, 0]
+                rate_cb += self._paulifct[l, cb, 1]
+            if kh.unique_ba[i, 0]:
+                kh.set_matrix_element_pauli(-rate_cb, rate_bc, cc, bb)
+            if kh.unique_ba[i, 1]:
+                kh.set_matrix_element_pauli(-rate_bc, rate_cb, bb, cc)
 
     cpdef void generate_current(self) noexcept:
-        cdef double_t [:] phi0 = self._phi0
-        cdef double_t [:] E = self._Ea
-        cdef double_t [:, :, :] paulifct = self._paulifct
-
-        cdef long_t i, l
-        cdef long_t bcharge, ccharge
-        cdef long_t b, c, bb, cc, cb
-        cdef double_t fct1, fct2
-
         cdef KernelHandler kh = self._kernel_handler
-        cdef long_t nleads = kh.nleads
 
-        cdef double_t [:] current = self._current
-        cdef double_t [:] energy_current = self._energy_current
-        cdef double_t [:] heat_current = self._heat_current
+        cdef long_t i, l, cb
+        cdef double_t phi0_b, phi0_c, Ecb, fct
 
         for i in range(kh.ndm1):
-            c = kh.all_ba[i, 0]
-            b = kh.all_ba[i, 1]
+            phi0_c = self._phi0[kh.ind_ba[i, 0]]
+            phi0_b = self._phi0[kh.ind_ba[i, 1]]
+            cb = kh.ind_ba[i, 2]
+            Ecb = self._Ea[kh.all_ba[i, 0]] - self._Ea[kh.all_ba[i, 1]]
+            for l in range(kh.nleads):
+                fct = phi0_b * self._paulifct[l, cb, 0] - phi0_c * self._paulifct[l, cb, 1]
+                self._current[l] += fct
+                self._energy_current[l] += Ecb * fct
 
-            bcharge = kh.all_ba[i, 2]
-            ccharge = bcharge + 1
-
-            bb = kh.get_ind_dm0(b, b, bcharge)
-            cc = kh.get_ind_dm0(c, c, ccharge)
-            cb = kh.get_ind_dm1(c, b, bcharge)
-
-            for l in range(nleads):
-                fct1 = +phi0[bb] * paulifct[l, cb, 0]
-                fct2 = -phi0[cc] * paulifct[l, cb, 1]
-                current[l] = current[l] + fct1 + fct2
-                energy_current[l] = energy_current[l] - (E[b] - E[c]) * (fct1 + fct2)
-
-        for l in range(nleads):
-            heat_current[l] = energy_current[l] - current[l] * self._mulst[l]
+        for l in range(kh.nleads):
+            self._heat_current[l] = self._energy_current[l] - self._current[l] * self._mulst[l]
 # ---------------------------------------------------------------------------------------------------

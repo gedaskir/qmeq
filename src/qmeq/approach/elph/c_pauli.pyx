@@ -86,9 +86,12 @@ cdef class ApproachPauli(ApproachElPh):
                 func_pauli.eval(Ebbp, l)
                 paulifct[l, bbp] = xbbp * func_pauli.val
 
-    cdef void generate_coupling_terms(self, long_t b, long_t bp, long_t bcharge, KernelHandler kh) noexcept nogil:
+    cpdef void generate_kern(self) noexcept:
+        ApproachPauliBase.generate_kern(self)
+        # The terms with phonons
+        ApproachElPh.generate_kern(self)
 
-        ApproachPauliBase.generate_coupling_terms(self, b, bp, bcharge, kh)
+    cdef void generate_coupling_terms(self, long_t b, long_t bp, long_t bcharge, KernelHandler kh) noexcept nogil:
 
         cdef long_t bb, a, aa, ab, ba
         cdef double_t fctm, fctp
