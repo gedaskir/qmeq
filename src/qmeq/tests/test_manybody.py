@@ -25,6 +25,7 @@ from qmeq.leadstun import construct_full_pmtr
 from qmeq.leadstun import rotate_Tba
 from qmeq.c_manybody import add_operator
 from qmeq.qdot import LastEigenstates
+from qmeq.qdot import find_eigenstates
 from qmeq.qdot import find_shift
 from qmeq.qdot import operator_sm
 from qmeq.qdot import operator_sp
@@ -394,6 +395,52 @@ def test_find_shift(dtype):
         other = ham.copy()
         other[i, j] += change
         assert find_shift(other, ham) is None
+
+
+@pytest.mark.parametrize('size', [5, 20])
+@pytest.mark.parametrize('dtype', [np.float64, np.complex128])
+def test_find_eigenstates(size, dtype, monkeypatch):
+    dtypes, eigh = [], np.linalg.eigh
+    monkeypatch.setattr(np.linalg, 'eigh', lambda matrix: dtypes.append(matrix.dtype) or eigh(matrix))
+    ham = np.random.default_rng(0).normal(size=(size, size)).astype(dtype)
+    ham += ham.T
+    basis = np.eye(size)[:, :3]
+    for states in (None, basis):
+        vals, vecs = find_eigenstates(ham, states)
+        assert vecs.dtype == dtype
+        rotated = vecs.conj().T @ ham @ vecs
+        assert np.allclose(rotated, np.diag(vals), atol=EPS * size, rtol=0)
+        assert np.allclose(vecs.conj().T @ vecs, np.eye(len(vals)), atol=EPS, rtol=0)
+    # Only large matrices are converted
+    assert set(dtypes) == {np.dtype(np.float64) if size == 20 else np.dtype(dtype)}
+
+    # A small imaginary part is not lost
+    if dtype == np.complex128:
+        ham[0, 1] += 1e-3j
+        ham[1, 0] -= 1e-3j
+        vals, vecs = find_eigenstates(ham)
+        assert np.allclose(vecs @ np.diag(vals) @ vecs.conj().T, ham, atol=EPS * size, rtol=0)
+        assert dtypes[-1] == dtype
+
+
+def test_real_and_complex_parameters():
+    # The phases of the levels don't change the currents, but then the Hamiltonian is complex
+    nsingle = 6
+    rng = np.random.default_rng(0)
+    hsingle = {(i, j): rng.normal() for i in range(nsingle) for j in range(i, nsingle)}
+    tleads = {(lead, i): 0.1 * rng.normal() for lead in range(2) for i in range(nsingle)}
+    currents = []
+    for phases in (np.ones(nsingle), np.exp(1j * rng.normal(size=nsingle))):
+        system = Builder(
+            nsingle=nsingle, nleads=2, mulst=[0.3, -0.3], tlst=[0.5, 0.7], dband=50.0,
+            hsingle={(i, j): value * phases[i] * phases[j].conjugate() for (i, j), value in hsingle.items()},
+            coulomb={(i, j, j, i): 2.0 for i in range(nsingle) for j in range(i + 1, nsingle)},
+            tleads={(lead, i): value * phases[i].conjugate() for (lead, i), value in tleads.items()},
+        )  # fmt: skip
+        system.solve()
+        assert any(np.any(ham.imag != 0) for ham in system.qd.hamlst) == (len(currents) > 0)
+        currents.append(system.current)
+    assert np.allclose(*currents, atol=EPS, rtol=0)
 
 
 def test_last_eigenstates(eigh_sizes):

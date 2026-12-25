@@ -20,6 +20,9 @@
   `phi0`. The currents are the same, except for `'Pauli'` with degenerate states of
   the same charge, where they depend on this choice also in QmeQ 1.1.1. There use
   `indexing='sz'` or `'ssq'` for a system with spin, or an approach with coherences
+- A real many-body Hamiltonian is diagonalised with real numbers also for
+  `mtype_qd=complex`. For example, it takes less than half of the time for 10
+  single-particle states. It can also change the choice of degenerate states
 - The first-order approaches use only one thread for small systems, where several
   threads are slower
 

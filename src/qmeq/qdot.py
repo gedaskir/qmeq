@@ -661,6 +661,33 @@ def find_shift(ham, ham_last):
     return shift if is_same else None
 
 
+def find_eigenstates(ham, basis=None):
+    """
+    Gives the same as np.linalg.eigh(ham), but it is faster for large complex matrices without an imaginary part.
+
+    Parameters
+    ----------
+    ham : ndarray
+        Hermitian matrix.
+    basis : None or ndarray
+        Real matrix with basis states as columns. Then only the eigenstates made from these states are found.
+
+    Returns
+    -------
+    vals, vecs : ndarray
+        Eigenvalues and eigenvectors. The eigenvectors of a complex matrix are always complex.
+    """
+    # For smaller matrices the check and the conversion take longer than what is gained
+    is_real = len(ham) > 10 and not ham.imag.any()
+    matrix = ham.real if is_real else ham
+    if basis is None:
+        vals, vecs = np.linalg.eigh(matrix)
+    else:
+        vals, vecs = np.linalg.eigh(np.dot(basis.T, np.dot(matrix, basis)))
+        vecs = np.dot(basis, vecs)
+    return vals, vecs.astype(np.result_type(vecs, ham), copy=False)
+
+
 class LastEigenstates:
     """Diagonalises matrices, and uses the last eigenstates if a matrix is not changed or only shifted."""
 
@@ -669,7 +696,7 @@ class LastEigenstates:
 
     def eigh(self, key, ham, basis=None):
         """
-        Gives the same as np.linalg.eigh(ham), or finds only the eigenstates made from the given basis states.
+        Gives the same as find_eigenstates(ham, basis).
 
         Parameters
         ----------
@@ -692,11 +719,7 @@ class LastEigenstates:
             shift = find_shift(ham, ham_last)
             if shift is not None:
                 return vals + shift, vecs.copy()
-        if basis is None:
-            vals, vecs = np.linalg.eigh(ham)
-        else:
-            vals, vecs = np.linalg.eigh(np.dot(basis.T, np.dot(ham, basis)))
-            vecs = np.dot(basis, vecs)
+        vals, vecs = find_eigenstates(ham, basis)
         # The user can change all these arrays, so copies are kept
         self._last[key] = ham.copy(), vals.copy(), vecs.copy()
         return vals, vecs
