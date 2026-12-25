@@ -13,4 +13,5 @@ Modules
    qmeq.baths
    qmeq.indexing
    qmeq.leadstun
+   qmeq.manybody
    qmeq.qdot
