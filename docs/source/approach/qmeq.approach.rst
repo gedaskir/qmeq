@@ -10,6 +10,7 @@ Subpackages
     elph/qmeq.approach.elph
     qmeq.approach.aprclass
     qmeq.approach.kernel_handler
+    qmeq.approach.points
 
 
 Cython submodules

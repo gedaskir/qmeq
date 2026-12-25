@@ -306,6 +306,38 @@ class BuilderBase:
         if not (tleads is None and mulst is None and tlst is None and dlst is None):
             self.leads.change(tleads, mulst, tlst, dlst)
 
+    def solve_points(self, mulst=None, tlst=None, gate=None, qdq=True, rotateq=True):
+        """
+        Solves the master equation for many points in one call.
+
+        The quantum dot is diagonalised once, so this is much faster than change() and solve() for each point. The
+        parameters of the system and the results of the last solve() stay as they are. For example, a stability
+        diagram for a dot between two leads with the chemical potentials vbias/2 and -vbias/2:
+
+        >>> results = system.solve_points(mulst=[vbias / 2, -vbias / 2], gate=vgate[:, np.newaxis])
+        >>> results.current[0]  # len(vgate) by len(vbias) array
+
+        Parameters
+        ----------
+        mulst, tlst : dict, list, array, or number
+            Chemical potentials and temperatures of the leads in the same form as for change(), but the value for a
+            lead can be a number or an array with the values for all points. Leads which are not in the dictionary
+            keep their values. One number is used for all leads.
+        gate : number or array
+            Energy which is added to all single-particle levels, like hsingle[(i, i)] + gate.
+        qdq, rotateq : bool
+            The same as for solve(). Use qdq=False for a system from many-body states (BuilderManyBody).
+
+        All arrays are broadcast to the same shape, which is the shape of the points.
+
+        Returns
+        -------
+        results : PointResults
+            Contains current, energy_current, heat_current, and success. The first index of the currents is the
+            lead, and the others are the indices of the point.
+        """
+        return self.appr.solve_points(mulst, tlst, gate, qdq, rotateq)
+
     def get_phi0(self, b, bp):
         """
         Get the reduced density matrix element corresponding to
