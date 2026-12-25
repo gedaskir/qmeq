@@ -201,6 +201,45 @@ def rotate_Tba(Tba0, vecslst, si, indexing=None, mtype=complex):
     return Tba
 
 
+def flatten_arrays(lst):
+    """Gives a list of all arrays in nested lists."""
+    if isinstance(lst, list):
+        return [array for item in lst for array in flatten_arrays(item)]
+    return [lst]
+
+
+class LastRotation:
+    """
+    Rotates many-body matrices, and uses the last result if the matrices and the eigenvectors are not changed.
+
+    Parameters
+    ----------
+    function : function
+        rotate_Tba or elph_rotate_Vbbp.
+    """
+
+    def __init__(self, function):
+        self._function = function
+        self._last_matrix, self._last_inputs, self._last_result = None, None, None
+
+    def rotate(self, matrix, vecslst, *args):
+        """
+        Gives the same as function(matrix, vecslst, *args). The returned array is used again, so don't change it.
+
+        Parameters
+        ----------
+        matrix : ndarray
+            Many-body matrices in Fock basis for all leads or baths.
+        vecslst : list of ndarrays
+            Eigenvectors of the many-body Hamiltonian.
+        """
+        inputs = args, [np.asarray(vecs).tobytes() for vecs in flatten_arrays(vecslst)]
+        if inputs != self._last_inputs or not np.array_equal(matrix, self._last_matrix):
+            self._last_result = self._function(matrix, vecslst, *args)
+            self._last_matrix, self._last_inputs = matrix.copy(), inputs
+        return self._last_result
+
+
 # ---------------------------------------------------------------------------------------------------
 
 
@@ -411,6 +450,8 @@ class LeadsTunneling:
     Tba : ndarray
         nleads by nmany by nmany array, which contains many-body tunneling amplitude matrix,
         which is used in calculations.
+    last_rotation : LastRotation
+        Calculates Tba if Tba0 or the eigenvectors are changed after the last rotation.
     """
 
     def __init__(self, nleads, tleads, si, mulst, tlst, dlst, mtype=complex):
@@ -431,6 +472,7 @@ class LeadsTunneling:
         # The many-body matrices are made again when they are used
         self.__dict__.pop('Tba0', None)
         self.__dict__.pop('Tba', None)
+        self.last_rotation = LastRotation(rotate_Tba)
 
     @cached_property
     def Tba0(self):
@@ -525,7 +567,7 @@ class LeadsTunneling:
         indexing : string
             Specifies what kind of rotation procedure to use. Default is si.indexing.
         """
-        self.Tba[:] = rotate_Tba(self.Tba0, vecslst, self.si, indexing, self.mtype)
+        self.Tba[:] = self.last_rotation.rotate(self.Tba0, vecslst, self.si, indexing, self.mtype)
 
     def use_Tba0(self):
         """

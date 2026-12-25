@@ -6,6 +6,7 @@ from functools import cached_property
 
 from .indexing import szrange
 from .indexing import sz_to_ind
+from .leadstun import LastRotation
 from .leadstun import construct_full_pmtr
 from .leadstun import make_array
 from .leadstun import make_array_dlst
@@ -190,6 +191,8 @@ class PhononBaths:
     Vbbp : list
         nmany by nmany array, which contains many-body electron-phonon coupling matrix,
         which is used in calculations.
+    last_rotation : LastRotation
+        Calculates Vbbp if Vbbp0 or the eigenvectors are changed after the last rotation.
     """
 
     def __init__(self, nbaths, velph, si, tlst_ph, dlst_ph, bath_func=None, mtype=complex):
@@ -209,6 +212,7 @@ class PhononBaths:
         # The many-body matrices are made again when they are used
         self.__dict__.pop('Vbbp0', None)
         self.__dict__.pop('Vbbp', None)
+        self.last_rotation = LastRotation(elph_rotate_Vbbp)
 
     @cached_property
     def Vbbp0(self):
@@ -306,7 +310,7 @@ class PhononBaths:
         indexing : string
             Specifies what kind of rotation procedure to use. Default is si.indexing.
         """
-        self.Vbbp[:] = elph_rotate_Vbbp(self.Vbbp0, vecslst, self.si, indexing, self.mtype)
+        self.Vbbp[:] = self.last_rotation.rotate(self.Vbbp0, vecslst, self.si, indexing, self.mtype)
 
     def use_Vbbp0(self):
         """

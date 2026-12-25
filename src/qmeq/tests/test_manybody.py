@@ -19,7 +19,10 @@ from qmeq import StateIndexingDM
 from qmeq import StateIndexingDMc
 from qmeq import StateIndexingPauli
 from qmeq.indexing import szrange
+from qmeq.baths import elph_rotate_Vbbp
+from qmeq.leadstun import LastRotation
 from qmeq.leadstun import construct_full_pmtr
+from qmeq.leadstun import rotate_Tba
 from qmeq.c_manybody import add_operator
 from qmeq.qdot import LastEigenstates
 from qmeq.qdot import find_shift
@@ -457,6 +460,39 @@ def test_eigenstates_are_used_again(eigh_sizes, indexing, monkeypatch):
     system.solve()
     assert len(eigh_sizes) > 0
     check_like_new(system, **parameters)
+
+
+@pytest.mark.parametrize('indexing', INDEXINGS)
+def test_rotated_matrices_are_used_again(indexing, monkeypatch):
+    # Look for shifts also in the small Hamiltonians of this system
+    monkeypatch.setattr(LastEigenstates, 'small_size', 0)
+    parameters = make_spinful_parameters() | make_phonon_parameters() | {'indexing': indexing}
+    parameters['velph'] = {(0, 0, 1): 0.2, (0, 2, 3): 0.2}
+    system = BuilderElPh(**parameters)
+    rotated = []
+    for name, part, function in (('Tba', system.leads, rotate_Tba), ('Vbbp', system.baths, elph_rotate_Vbbp)):
+        part.last_rotation = LastRotation(
+            lambda *args, name=name, function=function: rotated.append(name) or function(*args)
+        )
+
+    hsingle = {(i, i): parameters['hsingle'][i, i] + 0.3 for i in range(4)}
+    for change, expected in (
+        ({}, ['Tba', 'Vbbp']),
+        ({'mulst': {0: 0.1}, 'tlst': {1: 0.7}, 'tlst_ph': {0: 0.6}}, []),
+        ({'hsingle': hsingle}, []),
+        ({'tleads': {(0, 0): 0.3}}, ['Tba']),
+        ({'velph': {(0, 0, 1): 0.1, (0, 2, 3): 0.1}}, ['Vbbp']),
+        ({'hsingle': {(0, 1): 0.7, (2, 3): 0.7}}, ['Tba', 'Vbbp']),
+    ):
+        system.change(**change)
+        system.solve()
+        assert rotated == expected
+        del rotated[:]
+        for name, values in change.items():
+            parameters[name].update(values)
+        new = BuilderElPh(**parameters)
+        new.solve()
+        assert np.allclose(system.current, new.current, atol=EPS, rtol=0)
 
 
 def test_arrays_changed_by_user():
