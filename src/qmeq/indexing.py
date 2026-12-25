@@ -73,8 +73,9 @@ def construct_chargelst(nsingle):
     chargelst = [[] for _ in range(nsingle + 1)]
     # Iterate over many-body states
     for j1 in range(nmany):
-        state = integer_to_binarylist(j1, nsingle)
-        chargelst[sum(state)].append(j1)
+        # The charge is the number of bits equal to one
+        charge = j1.bit_count()
+        chargelst[charge].append(j1)
     return chargelst
 
 
@@ -166,9 +167,11 @@ def construct_szlst(nsingle):
     szlst = empty_szlst(nsingle)
     # Iterate over many-body states
     for j1 in range(nmany):
-        state = integer_to_binarylist(j1, nsingle)
-        charge = sum(state)
-        sz = sum(state[0 : int(nsingle / 2)]) - sum(state[int(nsingle / 2) : nsingle])
+        # The first half of the single-particle states has spin up. They are the higher bits
+        up_bits = j1 >> (nsingle - nsingle // 2)
+        up = up_bits.bit_count()
+        charge = j1.bit_count()
+        sz = up - (charge - up)
         szind = sz_to_ind(sz, charge, nsingle)
         szlst[charge][szind].append(j1)
     return szlst
