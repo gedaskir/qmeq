@@ -16,6 +16,7 @@ cimport numpy as np
 
 from libc.stdlib cimport malloc, free
 
+cimport scipy.linalg.cython_blas
 cimport scipy.linalg.cython_lapack
 
 
@@ -176,3 +177,90 @@ cdef class LapackSolverDGELSD(LapackSolverXGELSD):
             & self.lwork,
             self.iwork,
             & self.info)
+
+
+# ------------------------------------------
+# DSYEVD and ZHEEVD
+# ------------------------------------------
+cdef bint is_real(const double complex* matrix, int size) noexcept nogil:
+    cdef int i
+    for i in range(size):
+        if matrix[i].imag != 0:
+            return False
+    return True
+
+
+cdef class LapackSolverEVD:
+    """
+    Finds the eigenstates of hermitian matrices with up to nmax rows. The work arrays are made only once.
+
+    The matrices are in C order, as in NumPy. The eigenvectors are the columns of a matrix in Fortran order.
+    """
+
+    def __init__(self, nmax):
+        cdef int n = max(nmax, 1)
+        cdef double complex lwork
+        cdef double rwork
+        cdef int iwork
+
+        # Smaller matrices need smaller work arrays
+        self.lwork, self.lrwork, self.liwork = -1, -1, -1
+        self.matrix = np.zeros(n * n, dtype=np.complex128)
+        scipy.linalg.cython_lapack.zheevd(
+            'V', 'L', & n, & self.matrix[0], & n, & rwork, & lwork, & self.lwork, & rwork, & self.lrwork,
+            & iwork, & self.liwork, & self.info)
+
+        self.lwork = max(int(lwork.real), 2 * n + n * n)
+        # The larger one of 1 + 5 * n + 2 * n**2 (ZHEEVD), and 1 + 6 * n + 2 * n**2 (DSYEVD)
+        self.lrwork = 1 + 6 * n + 2 * n * n
+        self.liwork = 3 + 5 * n
+        self.product = np.zeros(n * n, dtype=np.complex128)
+        self.work = np.zeros(self.lwork, dtype=np.complex128)
+        self.matrix_real = np.zeros(n * n, dtype=np.float64)
+        self.rwork = np.zeros(self.lrwork, dtype=np.float64)
+        self.iwork = np.zeros(self.liwork, dtype=np.intc)
+
+    cdef void solve(self, const double complex* ham, int n, double* vals, double complex* vecs) noexcept nogil:
+        cdef int i, j
+        # LAPACK needs Fortran order
+        for i in range(n):
+            for j in range(n):
+                vecs[i + j * n] = ham[i * n + j]
+        # It is faster for large matrices without an imaginary part
+        if n > 10 and is_real(ham, n * n):
+            self.solve_real(n, vals, vecs)
+        else:
+            self.solve_complex(n, vals, vecs)
+
+    cdef void solve_in_basis(
+        self, const double complex* ham, int n, double complex* basis, int m, double* vals, double complex* vecs
+    ) noexcept nogil:
+        """Finds only the eigenstates made from the m columns of the real matrix basis, and expresses them in it."""
+        cdef double complex one = 1.0, zero = 0.0
+        cdef int i, j
+        for i in range(n):
+            for j in range(n):
+                self.matrix[i + j * n] = ham[i * n + j]
+        scipy.linalg.cython_blas.zgemm(
+            'N', 'N', & n, & m, & n, & one, & self.matrix[0], & n, basis, & n, & zero, & self.product[0], & n)
+        scipy.linalg.cython_blas.zgemm(
+            'T', 'N', & m, & m, & n, & one, basis, & n, & self.product[0], & n, & zero, vecs, & m)
+        if n > 10 and is_real(ham, n * n):
+            self.solve_real(m, vals, vecs)
+        else:
+            self.solve_complex(m, vals, vecs)
+
+    cdef void solve_real(self, int n, double* vals, double complex* vecs) noexcept nogil:
+        cdef int i
+        for i in range(n * n):
+            self.matrix_real[i] = vecs[i].real
+        scipy.linalg.cython_lapack.dsyevd(
+            'V', 'L', & n, & self.matrix_real[0], & n, vals, & self.rwork[0], & self.lrwork,
+            & self.iwork[0], & self.liwork, & self.info)
+        for i in range(n * n):
+            vecs[i] = self.matrix_real[i]
+
+    cdef void solve_complex(self, int n, double* vals, double complex* vecs) noexcept nogil:
+        scipy.linalg.cython_lapack.zheevd(
+            'V', 'L', & n, vecs, & n, vals, & self.work[0], & self.lwork, & self.rwork[0], & self.lrwork,
+            & self.iwork[0], & self.liwork, & self.info)
