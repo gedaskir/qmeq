@@ -21,11 +21,14 @@ cimport openmp
 from cpython.exc cimport PyErr_CheckSignals
 from cython.parallel cimport prange
 from ..wrappers.c_lapack cimport LapackSolverDGESV
+from ..wrappers.c_lapack cimport SmallSolverDGESV
 from ..wrappers.c_lapack cimport LapackSolverDGELSD
 
 # The kernel is made by one thread up to this number of unknowns, because it takes longer to start more threads.
 # Examples with more unknowns: Pauli with 128 many-body states, or 1vN with 4 single-particle states
 cdef long_t MAX_SIZE_ONE_THREAD = 64
+# LAPACK is slower than SmallSolverDGESV up to this number of unknowns
+cdef long_t MAX_SIZE_SMALL_SOLVER = 16
 
 
 cdef class Approach:
@@ -172,6 +175,8 @@ cdef class Approach:
         solmethod = self.funcp.solmethod
         if solmethod == 'lsqr':
             self._solver = LapackSolverDGELSD(self.kern, self.bvec, self._make_kern_copy)
+        elif len(self.bvec) <= MAX_SIZE_SMALL_SOLVER:
+            self._solver = SmallSolverDGESV(self.kern, self.bvec, self._make_kern_copy)
         else:
             # else if solmethod == 'solve':
             self._solver = LapackSolverDGESV(self.kern, self.bvec, self._make_kern_copy)

@@ -14,6 +14,7 @@ import numpy as np
 
 cimport numpy as np
 
+from libc.math cimport fabs
 from libc.stdlib cimport malloc, free
 
 cimport scipy.linalg.cython_blas
@@ -91,6 +92,56 @@ cdef class LapackSolverDGESV(LapackSolverXGESV):
             self.b_double_pointer,
             & self.ldb,
             & self.info)
+
+
+cdef class SmallSolverDGESV(LapackSolverDGESV):
+    """
+    The same as LapackSolverDGESV with one right hand side, but without LAPACK.
+
+    For small matrices LAPACK needs more time for the checks and the choice of the method than for the solution.
+    """
+
+    cdef void solve(self) noexcept:
+        self.make_copy_of_a_double()
+        self.info = solve_small(self.n, self.a_double_pointer, self.b_double_pointer)
+
+
+cdef int solve_small(int n, double *a, double *b) noexcept nogil:
+    """Solves a.x=b by Gaussian elimination with row pivoting. The matrix a is in Fortran order, and x is stored in b."""
+    cdef int i, j, k, pivot
+    cdef double fct
+    cdef double *a_k
+    cdef double *a_j
+
+    for k in range(n):
+        a_k = a + k * n
+        pivot = k
+        for i in range(k + 1, n):
+            if fabs(a_k[i]) > fabs(a_k[pivot]):
+                pivot = i
+        if a_k[pivot] == 0.0:
+            return k + 1
+        if pivot != k:
+            for j in range(k, n):
+                a_j = a + j * n
+                a_j[k], a_j[pivot] = a_j[pivot], a_j[k]
+            b[k], b[pivot] = b[pivot], b[k]
+        # Eliminate the unknown k from the equations below
+        for i in range(k + 1, n):
+            a_k[i] /= a_k[k]
+            b[i] -= a_k[i] * b[k]
+        for j in range(k + 1, n):
+            a_j = a + j * n
+            fct = a_j[k]
+            for i in range(k + 1, n):
+                a_j[i] -= a_k[i] * fct
+
+    for k in range(n - 1, -1, -1):
+        a_k = a + k * n
+        b[k] /= a_k[k]
+        for i in range(k):
+            b[i] -= a_k[i] * b[k]
+    return 0
 
 
 # ------------------------------------------

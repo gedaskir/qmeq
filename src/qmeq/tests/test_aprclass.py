@@ -33,14 +33,20 @@ def test_Approach2vN_make_Ek_grid():
 
 
 @pytest.mark.parametrize(
-    'kerntype, nsingle, size', [('1vN', 3, 20), ('1vN', 4, 70), ('Pauli', 6, 64), ('Pauli', 7, 128)]
+    'kerntype, nsingle, size',
+    [
+        # Up to 16 unknowns the compiled approaches don't use LAPACK
+        *[('Pauli', 1, 2), ('Pauli', 2, 4), ('Pauli', 3, 8), ('Pauli', 4, 16), ('1vN', 2, 6)],
+        # With more than 64 unknowns they use threads
+        *[('1vN', 3, 20), ('1vN', 4, 70), ('Pauli', 6, 64), ('Pauli', 7, 128)],
+    ],
 )
-def test_kernel_with_threads(kerntype, nsingle, size):
-    # The compiled kernels with more than 64 unknowns use threads, and the Python versions never do
+@pytest.mark.parametrize('norm_row', [0, 1])
+def test_compiled_kernel(kerntype, nsingle, size, norm_row):
     rng = np.random.default_rng(0)
     solutions = []
     parameters = dict(
-        nsingle=nsingle, nleads=2, mulst=[0.3, -0.3], tlst=[0.5, 0.7], dband=50.0, itype=1,
+        nsingle=nsingle, nleads=2, mulst=[0.3, -0.3], tlst=[0.5, 0.7], dband=50.0, itype=1, norm_row=norm_row,
         hsingle={(i, j): rng.normal() for i in range(nsingle) for j in range(i, nsingle)},
         coulomb={(i, j, j, i): 2.0 for i in range(nsingle) for j in range(i + 1, nsingle)},
         tleads={(lead, i): 0.1 * rng.normal() for lead in range(2) for i in range(nsingle)},
