@@ -10,6 +10,8 @@ from .indexing import ssqrange
 from .indexing import sz_to_ind
 from .indexing import ssq_to_ind
 
+from .operators import add_operator
+
 from .wrappers.mytypes import doublenp
 
 
@@ -40,28 +42,14 @@ def construct_Tba(leads, tleads, Tba_=None):
         Tba = np.zeros((si.nleads, si.nmany, si.nmany), dtype=mtype)
     else:
         Tba = Tba_
-    # Iterate over many-body states
-    for j1 in range(si.nmany):
-        state = si.get_state(j1)
-        # Iterate over single particle states
-        for j0 in tleads:
-            (j3, j2), tamp = j0, tleads[j0]
-            # Calculate fermion sign for added/removed electron in a given state
-            fsign = np.power(-1, sum(state[0:j2]))
-            if state[j2] == 0:
-                statep = list(state)
-                statep[j2] = 1
-                ind = si.get_ind(statep)
-                if ind is None:
-                    continue
-                Tba[j3, ind, j1] += fsign * tamp
-            else:
-                statep = list(state)
-                statep[j2] = 0
-                ind = si.get_ind(statep)
-                if ind is None:
-                    continue
-                Tba[j3, ind, j1] += fsign * np.conj(tamp)
+    terms = {}
+    # Iterate over leads and single particle states
+    for (j3, j2), tamp in tleads.items():
+        # Add an electron to j2 single particle state, and the hermitian conjugate, which removes it
+        terms.setdefault(j3, []).extend([((), (j2,), tamp), ((j2,), (), np.conj(tamp))])
+    states = range(si.nmany)
+    for lead, lead_terms in terms.items():
+        add_operator(Tba[lead], lead_terms, states, states, si)
     return Tba
 
 

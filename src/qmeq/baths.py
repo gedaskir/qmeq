@@ -8,6 +8,7 @@ from .indexing import sz_to_ind
 from .leadstun import construct_full_pmtr
 from .leadstun import make_array
 from .leadstun import make_array_dlst
+from .operators import add_operator
 
 
 def elph_construct_Vbbp(baths, velph, Vbbp_=None):
@@ -37,27 +38,14 @@ def elph_construct_Vbbp(baths, velph, Vbbp_=None):
         Vbbp = np.zeros((si.nbaths, si.nmany, si.nmany), dtype=mtype)
     else:
         Vbbp = Vbbp_
-    # Iterate over many-body states
-    for j1 in range(si.nmany):
-        state = si.get_state(j1)
-        # Iterate over single particle states
-        for j0 in velph:
-            (j4, j3, j2), vamp = j0, velph[j0]
-            if j2 == j3:
-                if state[j2] == 1:
-                    Vbbp[j4, j1, j1] += vamp
-            # Remove particle from j2 single particle state, add particle in j3 single particle state
-            elif state[j2] == 1 and state[j3] == 0:
-                # Calculate fermion sign for added/removed electrons in a given state
-                # Note that if j3 is larger than j2 additional sign appears for flipping j3 with j2
-                fsign = np.power(-1, sum(state[0:j2]) + sum(state[0:j3])) * (+1 if j2 > j3 else -1)
-                statep = list(state)
-                statep[j2] = 0
-                statep[j3] = 1
-                ind = si.get_ind(statep)
-                if ind is None:
-                    continue
-                Vbbp[j4, ind, j1] += vamp * fsign
+    terms = {}
+    # Iterate over baths and pairs of single particle states
+    for (j4, j3, j2), vamp in velph.items():
+        # Remove particle from j2 single particle state, add particle in j3 single particle state
+        terms.setdefault(j4, []).append(((j2,), (j3,), vamp))
+    states = range(si.nmany)
+    for bath, bath_terms in terms.items():
+        add_operator(Vbbp[bath], bath_terms, states, states, si)
     return Vbbp
 
 
