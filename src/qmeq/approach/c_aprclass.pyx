@@ -268,10 +268,24 @@ cdef class Approach:
         return ApproachPy.set_phi0_init(self)
 
     def rotate(self):
-        ApproachPy.rotate(self)
+        self.leads.rotate(self.qd.vecslst)
 
-    def solve(self, qdq=True, rotateq=True, masterq=True, currentq=True, *args, **kwargs):
-        ApproachPy.solve(self, qdq, rotateq, masterq, currentq, args, kwargs)
+    def solve(self, bint qdq=True, bint rotateq=True, bint masterq=True, bint currentq=True, *args, **kwargs):
+        """The same as solve() of the Python class."""
+        if qdq:
+            self.qd.diagonalise()
+            if rotateq:
+                self.rotate()
+        if masterq:
+            self.prepare_kern()
+            self.generate_fct()
+            if not self._mfreeq:
+                self.generate_kern()
+                self.solve_kern()
+            else:
+                self.solve_matrix_free()
+            if currentq:
+                self.generate_current()
 
     # endregion Solution
 
@@ -302,4 +316,5 @@ cdef class ApproachElPh(Approach):
         ApproachElPhPy.restart(self)
 
     def rotate(self):
-        ApproachElPhPy.rotate(self)
+        self.leads.rotate(self.qd.vecslst)
+        self.baths.rotate(self.qd.vecslst)
