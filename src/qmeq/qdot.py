@@ -1,15 +1,39 @@
-"""Module for constructing many-body quantum dot Hamiltonian and diagonalising it."""
+# cython: boundscheck=False
+# cython: cdivision=True
+# cython: initializedcheck=False
+# cython: wraparound=False
 
+"""
+Module for constructing many-body quantum dot Hamiltonian and diagonalising it.
+
+QuantumDot is a Cython class, and its attributes are declared in qdot.pxd.
+"""
+
+import cython
 import numpy as np
 
-from .indexing import empty_szlst
-from .indexing import empty_ssqlst
 from .indexing import szrange
 from .indexing import ssqrange
 from .indexing import sz_to_ind
 from .indexing import ssq_to_ind
 
 from .operators import add_operator
+from .operators import is_c_array
+from .operators import is_real_type
+from .wrappers.mytypes import boolnp
+from .wrappers.mytypes import complexnp
+from .wrappers.mytypes import doublenp
+
+from cython.cimports.scipy.linalg.cython_blas import zgemm
+
+from cython.cimports.qmeq.indexing import StateIndexing
+from cython.cimports.qmeq.operators import OperatorTerm
+from cython.cimports.qmeq.operators import add_values
+from cython.cimports.qmeq.operators import get_index
+from cython.cimports.qmeq.operators import update_values
+from cython.cimports.qmeq.wrappers.c_lapack import LapackSolverEVD
+from cython.cimports.qmeq.wrappers.c_mytypes import complex_t
+from cython.cimports.qmeq.wrappers.c_mytypes import long_t
 
 
 def construct_ham_coulomb(qd, coulomb, statelst, ham_=None):
@@ -125,8 +149,7 @@ def construct_manybody_eigenstates(qd, hsingle, coulomb, statelst, ham_=None):
         ham_coulomb = construct_ham_coulomb(qd, coulomb, statelst)
         ham_hopping = construct_ham_hopping(qd, hsingle, statelst)
         ham = ham_coulomb + ham_hopping
-    ham_vals, ham_vecs = np.linalg.eigh(ham)
-    return ham_vals, ham_vecs
+    return np.linalg.eigh(ham)
 
 
 def construct_Ea_manybody(valslst, si):
@@ -317,9 +340,8 @@ def ssquare_eigenstates(charge, sz, si, prnt=False):
     eigval, eigvec = np.linalg.eigh(ssquare)
     eigval = np.rint(-1 + np.sqrt(1 + eigval))
     for ssq in ssqrange(charge, sz, si.nsingle):
-        v = np.nonzero(eigval == ssq)
         ssqind = ssq_to_ind(ssq, sz)
-        ssq_eigvec[ssqind] = eigvec[:][:, v[0][0] : v[0][-1] + 1]
+        ssq_eigvec[ssqind] = eigvec[:, eigval == ssq]
         if prnt:
             print('-' * 30)
             print('charge =', charge, ', sz =', sz, ', ssq =', ssq)
@@ -455,15 +477,14 @@ def construct_manybody_eigenstates_ssq_all(qd, charge, hsingle, coulomb, ham_=No
         ham_coulomb = construct_ham_coulomb(qd, coulomb, statelst)
         ham_hopping = construct_ham_hopping(qd, hsingle, statelst)
         ham = ham_coulomb + ham_hopping
-    # NOTE: Can be an argument of the function instead
     ssq_eigvec = ssquare_eigenstates(charge, szlow, si)
     #
     # Find eigenstates corresponding to sz=1 or 0
     szind = sz_to_ind(szlow, charge, nsingle)
     for ssq in ssqrange(charge, szlow, nsingle):
         ssqind = ssq_to_ind(ssq, szlow)
-        hamp = np.dot(ssq_eigvec[ssqind].T, np.dot(ham, ssq_eigvec[ssqind]))
-        eigvalp, eigvecp = np.linalg.eigh(hamp)
+        # Write the Hamiltonian in the S^{2} basis for given value of S^{2}=ssq
+        eigvalp, eigvecp = np.linalg.eigh(np.dot(ssq_eigvec[ssqind].T, np.dot(ham, ssq_eigvec[ssqind])))
         eigvecssq = np.dot(ssq_eigvec[ssqind], eigvecp)
         valslst[szind][ssqind] = eigvalp
         vecslst[szind][ssqind] = eigvecssq
@@ -472,10 +493,10 @@ def construct_manybody_eigenstates_ssq_all(qd, charge, hsingle, coulomb, ham_=No
     for sz in range(szlow, szmax - 1, 2):
         szind = sz_to_ind(sz, charge, nsingle)
         szind2 = sz_to_ind(sz + 2, charge, nsingle)
+        sp = operator_sp(charge, sz, si)
         for ssq in ssqrange(charge, sz + 2, nsingle):
             ssqind = ssq_to_ind(ssq, sz)
             ssqind2 = ssq_to_ind(ssq, sz + 2)
-            sp = operator_sp(charge, sz, si)
             fct = np.sqrt(ssq * (ssq + 2) - sz * (sz + 2))
             vecslst[szind2][ssqind2] = np.dot(sp, vecslst[szind][ssqind]) / fct
             valslst[szind2][ssqind2] = valslst[szind][ssqind]
@@ -483,10 +504,10 @@ def construct_manybody_eigenstates_ssq_all(qd, charge, hsingle, coulomb, ham_=No
     for sz in range(szlow, -szmax + 1, -2):
         szind = sz_to_ind(sz, charge, nsingle)
         szind2 = sz_to_ind(sz - 2, charge, nsingle)
+        sm = operator_sm(charge, sz, si)
         for ssq in ssqrange(charge, sz - 2, nsingle):
             ssqind = ssq_to_ind(ssq, sz)
             ssqind2 = ssq_to_ind(ssq, sz - 2)
-            sm = operator_sm(charge, sz, si)
             fct = np.sqrt(ssq * (ssq + 2) - sz * (sz - 2))
             vecslst[szind2][ssqind2] = np.dot(sm, vecslst[szind][ssqind]) / fct
             valslst[szind2][ssqind2] = valslst[szind][ssqind]
@@ -634,6 +655,35 @@ def make_coulomb_dict(qd, coulomb):
 # ---------------------------------------------------------------------------------------------------
 
 
+def set_parts(parts, values):
+    """Copies the values to the parts of an array, which can be in nested lists."""
+    if isinstance(parts, list):
+        if len(parts) != len(values):
+            raise ValueError(f'{len(parts)} matrices or arrays are needed, and not {len(values)}')
+        for part, value in zip(parts, values):
+            set_parts(part, value)
+    elif np.shape(parts) != np.shape(values):
+        raise ValueError(f'The shape has to be {np.shape(parts)}, and not {np.shape(values)}')
+    elif parts is not None:
+        parts[...] = values
+
+
+@cython.cclass
+class BlockList(list):
+    """
+    List of the matrices or energies for each charge, sz, and ssq.
+
+    They are parts of one array, which is used by the compiled code. So a new matrix is copied to this array.
+    """
+
+    def __setitem__(self, index, value):
+        set_parts(self[index], value)
+
+    def __reduce__(self):
+        return list, (list(self),)
+
+
+@cython.cclass
 class QuantumDot:
     """
     Class for constructing and diagonalising many-body Hamiltonian describing
@@ -684,33 +734,210 @@ class QuantumDot:
 
     def __init__(self, hsingle, coulomb, si, herm_hs=True, herm_c=False, m_less_n=True, mtype=float, ham_ssq_q=False):
         """Initialization of the QuantumDot class."""
-        self.si = si
+        self.indexing = si
         self.mtype = mtype
+        self.is_real = is_real_type(mtype)
         self.ham_ssq_q = ham_ssq_q
         self.herm_hs = herm_hs
         self.herm_c = herm_c
         self.m_less_n = m_less_n
         self.hsingle = make_hsingle_dict(self, hsingle)
         self.coulomb = make_coulomb_dict(self, coulomb)
+        self.basis = None
         self._init_hamiltonian()
 
     def _init_hamiltonian(self):
-        si = self.si
-        if si.indexing == 'sz':
-            self.valslst = empty_szlst(si.nsingle, True)
-            self.vecslst = empty_szlst(si.nsingle, True)
-            self.hamlst = empty_szlst(si.nsingle, True)
-        elif si.indexing == 'ssq':
-            self.valslst = empty_ssqlst(si.nsingle, True)
-            self.vecslst = empty_ssqlst(si.nsingle, True)
-            self.hamlst = empty_szlst(si.nsingle, True)
-        else:
-            self.valslst = [None] * si.ncharge
-            self.vecslst = [None] * si.ncharge
-            self.hamlst = [None] * si.ncharge
-        self.add(self.hsingle, self.coulomb, False)
-        self.Ea = np.zeros(si.nmany, dtype=float)
+        # The many-body Hamiltonian and its energies are made again when they are used
+        self.is_prepared = False
+        self.energies, self.Ea_ = None, None
+        self.term = OperatorTerm(self.indexing.nsingle, self.mtype)
+        self.ham_list, self.vals_list, self.vecs_list = None, None, None
         self.Ea_ext = None
+
+    # region Attributes for the user
+
+    @property
+    def si(self):
+        return self.indexing
+
+    @si.setter
+    def si(self, value):
+        is_same: cython.bint = value.nmany == self.indexing.nmany and value.indexing == self.indexing.indexing
+        self.indexing = value
+        if not is_same:
+            self.basis = None
+            self._init_hamiltonian()
+
+    @property
+    def Ea(self):
+        if self.Ea_ is None:
+            self.Ea = np.zeros(self.indexing.nmany, dtype=doublenp)
+        return self.Ea_
+
+    @Ea.setter
+    def Ea(self, value):
+        self.Ea_, self.energies = value, value if is_c_array(value, doublenp, 1) else None
+
+    @property
+    def hamlst(self):
+        if self.ham_list is None:
+            self.prepare()
+            self.ham_list = self.make_list(np.asarray(self.ham), 'C')
+        return self.ham_list
+
+    @hamlst.setter
+    def hamlst(self, value):
+        set_parts(self.hamlst, value)
+
+    @property
+    def valslst(self):
+        if self.vals_list is None:
+            self.prepare()
+            self.vals_list = self.make_list(np.asarray(self.vals), None)
+        return self.vals_list
+
+    @valslst.setter
+    def valslst(self, value):
+        set_parts(self.valslst, value)
+
+    @property
+    def vecslst(self):
+        if self.vecs_list is None:
+            self.prepare()
+            self.vecs_list = self.make_list(np.asarray(self.vecs), 'F')
+            self.vecs_list.values = self.vecs
+        return self.vecs_list
+
+    @vecslst.setter
+    def vecslst(self, value):
+        set_parts(self.vecslst, value)
+
+    def make_list(self, values, order):
+        """
+        Divides an array into parts for each charge, sz, and ssq.
+
+        The parts can be changed in place. A new part is copied to the array.
+
+        Parameters
+        ----------
+        values : ndarray
+            Energies or matrices.
+        order : None or str
+            None for energies, 'C' for the Hamiltonian, and 'F' for the eigenvectors.
+        """
+        si: StateIndexing = self.indexing
+        block: long_t
+        charge: long_t
+        result = []
+        values = values.real if self.is_real else values
+        for charge in range(si.ncharge):
+            parts = []
+            for block in range(si.charge_blocks[charge], si.charge_blocks[charge + 1]):
+                size = si.get_block_size(block)
+                if order is None:
+                    part = values[si.block_start[block] : si.block_start[block + 1]]
+                else:
+                    part = values[si.block_offset[block] : si.block_offset[block + 1]].reshape(size, size, order=order)
+                if order == 'C' and not self.is_used[block]:
+                    part = None
+                elif order != 'C' and si.indexing == 'ssq':
+                    numbers = [
+                        si.get_nmultiplets(charge, ssq) for ssq in ssqrange(charge, si.block_sz[block], si.nsingle)
+                    ]
+                    start = [sum(numbers[:k]) for k in range(len(numbers))]
+                    part = BlockList([part[..., i : i + number] for i, number in zip(start, numbers)])
+                parts.append(part)
+            result.append(BlockList(parts) if si.has_spin else parts[0])
+        return BlockList(result)
+
+    def __reduce__(self):
+        args = (
+            self.hsingle, self.coulomb, self.indexing,
+            self.herm_hs, self.herm_c, self.m_less_n, self.mtype, self.ham_ssq_q,
+        )  # fmt: skip
+        return type(self), args, (np.array(self.ham) if self.is_prepared else None, self.Ea_, self.Ea_ext, vars(self))
+
+    def __setstate__(self, state):
+        ham, Ea, self.Ea_ext, attributes = state
+        vars(self).update(attributes)
+        if ham is not None:
+            self.prepare()
+            values: complex_t[::1] = ham
+            self.ham[:] = values
+        if Ea is not None:
+            self.Ea = Ea
+
+    # endregion
+
+    # region Many-body Hamiltonian
+
+    def prepare(self):
+        """Makes the many-body Hamiltonian and all arrays, if it is not done yet."""
+        block: long_t
+        size: long_t
+        largest: long_t = 0
+        si: StateIndexing = self.indexing
+        if self.is_prepared:
+            if self.vals.shape[0] != si.states.shape[0]:
+                raise ValueError('The many-body states are changed. Use the method remove_fock_states() of the system')
+            return 0
+        si.use_states()
+        if si.states.shape[0] != si.nmany:
+            raise IndexError('There is no Hamiltonian for the given many-body states. Use solve(qdq=False)')
+        self.is_used = np.ones(si.nblocks, dtype=boolnp)
+        for block in range(si.nblocks):
+            largest = max(largest, si.get_block_size(block))
+            if si.indexing == 'ssq' and not self.ham_ssq_q:
+                self.is_used[block] = self.is_lowest_spin(block)
+        self.vals = np.zeros(si.nmany, dtype=doublenp)
+        size = si.block_offset[si.nblocks]
+        self.ham, self.vecs = np.zeros((2, size), dtype=complexnp)
+        self.solver = LapackSolverEVD(largest)
+        self.is_ssq = si.indexing == 'ssq'
+        if self.is_ssq:
+            self.ssq_vecs = np.zeros(largest**2, dtype=complexnp)
+            self.ssq_vals = np.zeros(largest, dtype=doublenp)
+            if self.basis is None:
+                self.basis = self.make_spin_basis()
+        self.is_prepared = True
+        self.add_terms(self.hsingle, self.coulomb)
+        return 0
+
+    def add_terms(self, hsingle, coulomb):
+        """Adds the values in hsingle and coulomb to the many-body Hamiltonian."""
+        term: OperatorTerm = self.term
+        value: complex_t
+        m: long_t
+        n: long_t
+        k: long_t
+        l: long_t
+        for (m, n, k, l), value in coulomb.items():
+            # The suggested convention is: k>l, n>m
+            term.start(value)
+            term.annihilate(l)
+            term.annihilate(k)
+            term.create(n)
+            term.create(m)
+            term.add_to_blocks(self.ham, self.indexing.block_offset, self.is_used, self.indexing)
+            if self.herm_c and (m != l or n != k) and not (self.m_less_n and l > k):
+                term.start(value.conjugate())
+                term.annihilate(m)
+                term.annihilate(n)
+                term.create(k)
+                term.create(l)
+                term.add_to_blocks(self.ham, self.indexing.block_offset, self.is_used, self.indexing)
+        for (m, n), value in hsingle.items():
+            # Remove particle from m single particle state, add particle in n single particle state
+            term.start(value)
+            term.annihilate(m)
+            term.create(n)
+            term.add_to_blocks(self.ham, self.indexing.block_offset, self.is_used, self.indexing)
+            if self.herm_hs and m != n:
+                term.start(value.conjugate())
+                term.annihilate(n)
+                term.create(m)
+                term.add_to_blocks(self.ham, self.indexing.block_offset, self.is_used, self.indexing)
+        return 0
 
     def add(self, hsingle=None, coulomb=None, updateq=True):
         """
@@ -730,41 +957,16 @@ class QuantumDot:
             and the Coulomb matrix elements will be updated.
             The many-body Hamiltonian will be updates in either case.
         """
+        hsingle = {} if hsingle is None else hsingle
+        coulomb = {} if coulomb is None else coulomb
         if updateq:
-            hsingle = {} if hsingle is None else make_hsingle_dict(self, hsingle)
-            coulomb = {} if coulomb is None else make_coulomb_dict(self, coulomb)
-            for j0 in hsingle:
-                if j0 in self.hsingle:
-                    self.hsingle[j0] += hsingle[j0]
-                else:
-                    self.hsingle.update({j0: hsingle[j0]})
-            for j0 in coulomb:
-                if j0 in self.coulomb:
-                    self.coulomb[j0] += coulomb[j0]
-                else:
-                    self.coulomb.update({j0: coulomb[j0]})
-        #
-        if self.si.indexing == 'sz':
-            for charge in range(self.si.ncharge):
-                for sz in szrange(charge, self.si.nsingle):
-                    szlst = self.si.get_lst(charge, sz)
-                    szind = sz_to_ind(sz, charge, self.si.nsingle)
-                    self.hamlst[charge][szind] = construct_ham_coulomb(self, coulomb, szlst, self.hamlst[charge][szind])
-                    self.hamlst[charge][szind] = construct_ham_hopping(self, hsingle, szlst, self.hamlst[charge][szind])
-        elif self.si.indexing == 'ssq':
-            for charge in range(self.si.ncharge):
-                szlow = -(charge % 2)
-                szrng = szrange(charge, self.si.nsingle) if self.ham_ssq_q else [szlow]
-                for sz in szrng:
-                    szlst = self.si.get_lst(charge, sz)
-                    szind = sz_to_ind(sz, charge, self.si.nsingle)
-                    self.hamlst[charge][szind] = construct_ham_coulomb(self, coulomb, szlst, self.hamlst[charge][szind])
-                    self.hamlst[charge][szind] = construct_ham_hopping(self, hsingle, szlst, self.hamlst[charge][szind])
-        else:
-            for charge in range(self.si.ncharge):
-                chargelst = self.si.get_lst(charge)
-                self.hamlst[charge] = construct_ham_coulomb(self, coulomb, chargelst, self.hamlst[charge])
-                self.hamlst[charge] = construct_ham_hopping(self, hsingle, chargelst, self.hamlst[charge])
+            hsingle, coulomb = make_hsingle_dict(self, hsingle), make_coulomb_dict(self, coulomb)
+            add_values(self.hsingle, hsingle)
+            add_values(self.coulomb, coulomb)
+        # Without the many-body Hamiltonian the new values are included when it is made
+        if self.is_prepared or not updateq:
+            self.prepare()
+            self.add_terms(hsingle, coulomb)
 
     def change(self, hsingle=None, coulomb=None, updateq=True):
         """
@@ -786,39 +988,153 @@ class QuantumDot:
         """
         hsingle = {} if hsingle is None else make_hsingle_dict(self, hsingle, True)
         coulomb = {} if coulomb is None else make_coulomb_dict(self, coulomb)
-        #
-        hsingle_add = {}
-        coulomb_add = {}
-        # Find the differences from the previous single-particle Hamiltonian
-        # and from the previous Coulomb matrix elements
-        for j0 in hsingle:
-            if j0 in self.hsingle:
-                hsingle_diff = hsingle[j0] - self.hsingle[j0]
-                if hsingle_diff != 0:
-                    hsingle_add.update({j0: hsingle_diff})
-                    if updateq:
-                        self.hsingle[j0] += hsingle_diff
-            else:
-                hsingle_diff = hsingle[j0]
-                if hsingle_diff != 0:
-                    hsingle_add.update({j0: hsingle_diff})
-                    if updateq:
-                        self.hsingle.update({j0: hsingle_diff})
-        for j0 in coulomb:
-            if j0 in self.coulomb:
-                coulomb_diff = coulomb[j0] - self.coulomb[j0]
-                if coulomb_diff != 0:
-                    coulomb_add.update({j0: coulomb_diff})
-                    if updateq:
-                        self.coulomb[j0] += coulomb_diff
-            else:
-                coulomb_diff = coulomb[j0]
-                if coulomb_diff != 0:
-                    coulomb_add.update({j0: coulomb_diff})
-                    if updateq:
-                        self.coulomb.update({j0: coulomb_diff})
-        # Then add the differences
-        self.add(hsingle_add, coulomb_add, False)
+        # Without the many-body Hamiltonian the new values are included when it is made
+        if not updateq:
+            self.prepare()
+        # Find the differences from the previous values, and then add them
+        hsingle = update_values(self.hsingle, hsingle, updateq)
+        coulomb = update_values(self.coulomb, coulomb, updateq)
+        if self.is_prepared:
+            self.add_terms(hsingle, coulomb)
+
+    # endregion
+
+    # region Eigenstates
+
+    def is_lowest_spin(self, block):
+        """Checks if the states of the block have sz=0 or -1."""
+        return self.indexing.block_sz[block] == -(self.indexing.block_charge[block] % 2)
+
+    def make_spin_basis(self):
+        """
+        Makes the eigenstates of :math:`S^{2}` for 'ssq' indexing.
+
+        Returns
+        -------
+        basis : ndarray
+            For each block a matrix in Fortran order with the eigenstates as columns, which are ordered by ssq.
+            The states of a multiplet are connected by :math:`S^{+}` and :math:`S^{-}`.
+        """
+        si: StateIndexing = self.indexing
+        nsingle = si.nsingle
+        basis = np.zeros(si.block_offset[si.nblocks], dtype=complexnp)
+        for charge in range(si.ncharge):
+            szlow, szmax = -(charge % 2), min(charge, nsingle - charge)
+            vecs = {szlow: ssquare_eigenstates(charge, szlow, si)}
+            for step, operator in ((+2, operator_sp), (-2, operator_sm)):
+                for sz in range(szlow, step // 2 * (szmax - 1), step):
+                    matrix = operator(charge, sz, si)
+                    vecs[sz + step] = []
+                    for ssq in ssqrange(charge, sz + step, nsingle):
+                        factor = np.sqrt(ssq * (ssq + 2) - sz * (sz + step))
+                        vecs[sz + step].append(np.dot(matrix, vecs[sz][ssq_to_ind(ssq, sz)]) / factor)
+            for sz, parts in vecs.items():
+                block = si.charge_blocks[charge] + sz_to_ind(sz, charge, nsingle)
+                start, end = si.block_offset[block], si.block_offset[block + 1]
+                basis[start:end] = np.concatenate(parts, axis=1).ravel(order='F')
+        return basis
+
+    def diagonalise(self):
+        """Diagonalises Hamiltonians for all charge states."""
+        block: long_t
+        self.prepare()
+        for block in range(self.indexing.nblocks):
+            if not self.is_ssq:
+                self.diagonalise_block(block)
+            elif self.is_lowest_spin(block):
+                self.diagonalise_multiplets(block)
+        self.set_Ea()
+
+    def diagonalise_block(self, block):
+        """Finds the eigenstates of one block."""
+        si: StateIndexing = self.indexing
+        size: long_t = si.get_block_size(block)
+        offset: long_t = si.block_offset[block]
+        start: long_t = si.block_start[block]
+        if size == 0:
+            return 0
+        ham: cython.pointer(complex_t) = cython.address(self.ham[offset])
+        self.solver.solve(ham, size, cython.address(self.vals[start]), cython.address(self.vecs[offset]))
+        self.check_solution()
+        return 0
+
+    def diagonalise_multiplets(self, block):
+        """The same as diagonalise_block() for 'ssq' indexing. The block has the lowest sz, and gives the others."""
+        si: StateIndexing = self.indexing
+        size: cython.int = si.get_block_size(block)
+        offset: long_t = si.block_offset[block]
+        charge: long_t = si.block_charge[block]
+        first: long_t = si.charge_blocks[charge]
+        szmax: long_t = -si.block_sz[first]
+        column: long_t = 0
+        nstates: cython.int
+        ssq: long_t
+        ham: cython.pointer(complex_t) = cython.address(self.ham[offset])
+        for ssq in range(charge % 2, szmax + 1, 2):
+            nstates = si.get_nmultiplets(charge, ssq)
+            self.solver.solve_in_basis(
+                ham, size, cython.address(self.basis[offset + column * size]), nstates,
+                cython.address(self.ssq_vals[0]), cython.address(self.ssq_vecs[0]),
+            )  # fmt: skip
+            self.check_solution()
+            self.set_multiplets(charge, ssq, nstates)
+            column += nstates
+        return 0
+
+    def set_multiplets(self, charge, ssq, nstates):
+        """Gives the eigenstates with the same ssq to all blocks of the charge."""
+        si: StateIndexing = self.indexing
+        block: long_t
+        smaller: long_t
+        i: long_t
+        column: long_t
+        place: long_t
+        size: cython.int
+        one: complex_t = 1.0
+        zero: complex_t = 0.0
+        for block in range(si.charge_blocks[charge], si.charge_blocks[charge + 1]):
+            sz: long_t = si.block_sz[block]
+            sz = sz if sz >= 0 else -sz
+            if sz > ssq:
+                continue
+            # The states with smaller ssq are first
+            column = 0
+            for smaller in range(sz, ssq, 2):
+                column += si.get_nmultiplets(charge, smaller)
+            size = si.get_block_size(block)
+            place = si.block_offset[block] + column * size
+            zgemm(
+                b'N', b'N', cython.address(size), cython.address(nstates), cython.address(nstates),
+                cython.address(one), cython.address(self.basis[place]), cython.address(size),
+                cython.address(self.ssq_vecs[0]), cython.address(nstates),
+                cython.address(zero), cython.address(self.vecs[place]), cython.address(size),
+            )  # fmt: skip
+            for i in range(nstates):
+                self.vals[si.block_start[block] + column + i] = self.ssq_vals[i]
+
+    def check_solution(self):
+        """Checks the result of LAPACK."""
+        if self.solver.info != 0:
+            raise np.linalg.LinAlgError('Eigenvalues did not converge')
+        return 0
+
+    def set_Ea(self):
+        """Sets the many-body energies, which have the order of the states."""
+        i: long_t
+        nmany: long_t = self.vals.shape[0]
+        if self.Ea_ is None:
+            self.Ea = np.zeros(nmany, dtype=doublenp)
+        if self.energies is None:
+            if len(self.Ea_) != nmany:
+                raise ValueError(f'The array Ea is not for {nmany} many-body states')
+            for i in range(nmany):
+                self.Ea_[self.indexing.block_states[i]] = self.vals[i]
+            return 0
+        if self.energies.shape[0] != nmany:
+            raise ValueError(f'The array Ea is not for {nmany} many-body states')
+        for i in range(nmany):
+            self.energies[self.indexing.block_states[i]] = self.vals[i]
+        return 0
 
     def diagonalise_charge(self, charge=None, sz=None, ssq=None):
         """Diagonalises Hamiltonian for given charge.
@@ -836,48 +1152,27 @@ class QuantumDot:
         """
         if charge is None:
             return None
-        elif sz is None:
-            chargelst = self.si.get_lst(charge)
-            ham = self.hamlst[charge]
-            vals, vecs = construct_manybody_eigenstates(self, self.hsingle, self.coulomb, chargelst, ham)
-            self.valslst[charge], self.vecslst[charge] = vals, vecs
-            return vals, vecs
-        elif ssq is None and (self.si.indexing == 'sz' or self.si.indexing == 'ssq'):
-            szlst = self.si.get_lst(charge, sz)
-            szind = sz_to_ind(sz, charge, self.si.nsingle)
-            ham = self.hamlst[charge][szind]
-            vals, vecs = construct_manybody_eigenstates(self, self.hsingle, self.coulomb, szlst, ham)
-            self.valslst[charge][szind], self.vecslst[charge][szind] = vals, vecs
-            return vals, vecs
-        elif self.si.indexing == 'ssq':
-            szind = sz_to_ind(sz, charge, self.si.nsingle)
-            ssqind = ssq_to_ind(ssq, sz)
-            ham = self.hamlst[charge][szind]
-            vals, vecs = construct_manybody_eigenstates_ssq(self, charge, sz, ssq, self.hsingle, self.coulomb, ham)
-            self.valslst[charge][szind][ssqind], self.vecslst[charge][szind][ssqind] = vals, vecs
-            return vals, vecs
-        else:
+        self.prepare()
+        indexing = self.indexing.indexing
+        if sz is not None and indexing not in {'sz', 'ssq'} or ssq is not None and indexing != 'ssq':
             print("WARNING: No indexing by 'sz' or 'ssq'. Return None.")
             return None
-
-    def diagonalise(self):
-        """Diagonalises Hamiltonians for all charge states."""
-        if self.si.indexing == 'sz':
-            for charge in range(self.si.ncharge):
-                for sz in szrange(charge, self.si.nsingle):
-                    self.diagonalise_charge(charge, sz)
-        elif self.si.indexing == 'ssq':
-            for charge in range(self.si.ncharge):
-                szlow = -(charge % 2)
-                szind = sz_to_ind(szlow, charge, self.si.nsingle)
-                self.valslst[charge], self.vecslst[charge] = construct_manybody_eigenstates_ssq_all(
-                    self, charge, self.hsingle, self.coulomb, self.hamlst[charge][szind]
-                )
+        charge = get_index(charge, self.indexing.ncharge)
+        block = self.indexing.charge_blocks[charge]
+        nblocks = self.indexing.charge_blocks[charge + 1] - block
+        if indexing == 'ssq':
+            self.diagonalise_multiplets(block + sz_to_ind(-(charge % 2), charge, self.indexing.nsingle))
+        elif indexing == 'sz':
+            self.diagonalise_block(block + get_index(sz_to_ind(sz, charge, self.indexing.nsingle), nblocks))
         else:
-            for charge in range(self.si.ncharge):
-                self.diagonalise_charge(charge)
-        self.set_Ea()
+            self.diagonalise_block(block)
+        vals, vecs = self.valslst[charge], self.vecslst[charge]
+        if sz is not None:
+            szind = sz_to_ind(sz, charge, self.indexing.nsingle)
+            vals, vecs = vals[szind], vecs[szind]
+        if ssq is not None:
+            ssqind = ssq_to_ind(ssq, sz)
+            vals, vecs = vals[ssqind], vecs[ssqind]
+        return vals, vecs
 
-    def set_Ea(self):
-        """Sets the many-body eigenstates using construct_Ea_manybody()."""
-        self.Ea[:] = construct_Ea_manybody(self.valslst, self.si)
+    # endregion

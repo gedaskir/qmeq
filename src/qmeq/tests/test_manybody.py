@@ -6,12 +6,17 @@ The matrices are compared with the ones from the Jordan-Wigner transformation, a
 
 import copy
 import itertools
+import pickle
+from operator import setitem
 
 import numpy as np
 import pytest
 
 from qmeq import Builder
 from qmeq import BuilderElPh
+from qmeq import BuilderManyBody
+from qmeq import LeadsTunneling
+from qmeq import QuantumDot
 from qmeq import StateIndexing
 from qmeq import StateIndexingDM
 from qmeq import StateIndexingDMc
@@ -311,6 +316,38 @@ def test_changed_system_with_phonons_is_like_new(kerntype):
     assert np.allclose(abs(system.baths.Vbbp), abs(new.baths.Vbbp), atol=EPS, rtol=0)
 
 
+def test_matrices_are_made_when_used():
+    # There are 2**40 states, so there is no memory for a matrix or a list of them
+    si = StateIndexing(40)
+    qd = QuantumDot({(0, 0): 1.0}, {}, si)
+    qd.add(hsingle={(0, 0): 0.5})
+    qd.change(hsingle={(0, 39): 0.3}, coulomb={(0, 1, 1, 0): 2.0})
+    assert qd.hsingle == {(0, 0): 1.5, (0, 39): 0.3}
+    assert qd.coulomb == {(0, 1, 1, 0): 2.0}
+
+
+@pytest.mark.parametrize('indexing', INDEXINGS)
+def test_changes_before_matrices_are_made(indexing):
+    systems = [BuilderElPh(**make_spinful_parameters() | make_phonon_parameters(), indexing=indexing) for _ in range(2)]
+    # The second system has the matrices before the changes
+    assert len(systems[1].qd.hamlst) == 5
+    assert systems[1].leads.Tba0.shape == (4, 16, 16) and systems[1].baths.Vbbp0.shape == (1, 16, 16)
+    for system in systems:
+        system.add(hsingle={(0, 0): 0.1, (2, 2): 0.1}, coulomb={(0, 2, 2, 0): 0.5}, tleads={(0, 0): 0.1})
+        system.change(hsingle={(0, 1): 0.7, (2, 3): 0.7}, coulomb={(0, 1, 1, 0): 3.0}, tleads={(1, 1): 0.3})
+        system.add(velph={(0, 0, 0): 0.2})
+        system.change(velph={(0, 1, 1): 0.3})
+        # These values are only in the matrices, and not in the dictionaries
+        system.qd.add(hsingle={(1, 1): 0.2}, coulomb={}, updateq=False)
+        system.qd.change(hsingle={(0, 0): 0.6}, updateq=False)
+        system.leads.add(tleads={(0, 0): 0.2}, updateq=False)
+        system.qd.diagonalise()
+    assert systems[0].hsingle == systems[1].hsingle and systems[0].tleads == systems[1].tleads
+    assert np.allclose(systems[0].Ea, systems[1].Ea, atol=EPS, rtol=0)
+    assert np.allclose(systems[0].leads.Tba0, systems[1].leads.Tba0, atol=EPS, rtol=0)
+    assert np.allclose(systems[0].baths.Vbbp0, systems[1].baths.Vbbp0, atol=EPS, rtol=0)
+
+
 def test_changes_with_wrong_input():
     system = BuilderElPh(**make_parameters(), **make_phonon_parameters())
     system.solve()
@@ -323,6 +360,49 @@ def test_changes_with_wrong_input():
     ):
         with pytest.raises(IndexError):
             system.change(**wrong)
+
+
+@pytest.mark.parametrize('size', [2, 5, 13])
+@pytest.mark.parametrize('dtype', [np.float64, np.complex128])
+def test_eigenstates_of_matrices(size, dtype):
+    # Large matrices without an imaginary part are diagonalised with real numbers
+    ham = np.random.default_rng(0).normal(size=(size, size)).astype(dtype)
+    ham += ham.T
+    matrices = [ham]
+    if dtype == np.complex128:
+        # A small imaginary part is not lost
+        matrices.append(ham.copy())
+        matrices[1][0, 1] += 1e-3j
+        matrices[1][1, 0] -= 1e-3j
+    for matrix in matrices:
+        hsingle = {(i, j): matrix[j, i] for i in range(size) for j in range(i, size)}
+        qd = QuantumDot(hsingle, {}, StateIndexing(size, indexing='charge'), mtype=dtype)
+        vals, vecs = qd.diagonalise_charge(1)
+        ham1 = qd.hamlst[1]
+        assert vecs.dtype == dtype and ham1.dtype == dtype
+        assert np.allclose(vals, np.linalg.eigvalsh(matrix), atol=EPS * size, rtol=0)
+        assert np.allclose(vecs @ np.diag(vals) @ vecs.conj().T, ham1, atol=EPS * size, rtol=0)
+        assert np.allclose(vecs.conj().T @ vecs, np.eye(size), atol=EPS, rtol=0)
+
+
+def test_real_and_complex_parameters():
+    # The phases of the levels don't change the currents, but then the Hamiltonian is complex
+    nsingle = 6
+    rng = np.random.default_rng(0)
+    hsingle = {(i, j): rng.normal() for i in range(nsingle) for j in range(i, nsingle)}
+    tleads = {(lead, i): 0.1 * rng.normal() for lead in range(2) for i in range(nsingle)}
+    currents = []
+    for phases in (np.ones(nsingle), np.exp(1j * rng.normal(size=nsingle))):
+        system = Builder(
+            nsingle=nsingle, nleads=2, mulst=[0.3, -0.3], tlst=[0.5, 0.7], dband=50.0,
+            hsingle={(i, j): value * phases[i] * phases[j].conjugate() for (i, j), value in hsingle.items()},
+            coulomb={(i, j, j, i): 2.0 for i in range(nsingle) for j in range(i + 1, nsingle)},
+            tleads={(lead, i): value * phases[i].conjugate() for (lead, i), value in tleads.items()},
+        )  # fmt: skip
+        system.solve()
+        assert any(np.any(ham.imag != 0) for ham in system.qd.hamlst) == (len(currents) > 0)
+        currents.append(system.current)
+    assert np.allclose(*currents, atol=EPS, rtol=0)
 
 
 def test_arrays_changed_by_user():
@@ -362,3 +442,94 @@ def test_copies_and_use_Tba0():
     assert np.array_equal(system.Tba, system.leads.Tba0)
     system.leads.rotate(system.qd.vecslst)
     assert not np.allclose(system.Tba, system.leads.Tba0)
+
+
+def make_solved_system():
+    system = Builder(**make_parameters() | {'mulst': [0.3, -0.3]})
+    system.solve()
+    return system
+
+
+@pytest.mark.parametrize(
+    'change, error',
+    [
+        (lambda system: setattr(system.qd, 'Ea', np.zeros(2)), ValueError),
+        (lambda system: system.si.remove_fock_states([1, 2, 3, 7]), ValueError),
+        (lambda system: setitem(system.qd.hamlst, 1, np.eye(3)), ValueError),
+        (lambda system: setattr(system.qd, 'hamlst', [np.eye(4)]), ValueError),
+        (lambda system: system.qd.diagonalise_charge(17), IndexError),
+        (lambda system: setattr(system.qd, 'si', StateIndexingDM(2, 'charge')), IndexError),
+    ],
+)
+def test_wrong_input(change, error):
+    # The compiled classes don't check the indices of the arrays, so they have to check the input
+    system = make_solved_system()
+    with pytest.raises(error):
+        change(system)
+        system.change(mulst={1: 0.2})
+        system.solve()
+
+
+def test_other_arrays_of_energies():
+    expected = make_solved_system().Ea
+    for energies in ([0.0] * 16, np.zeros(32)[::2], np.zeros(16, dtype=np.float32)):
+        system = make_solved_system()
+        system.qd.Ea = energies
+        system.qd.diagonalise()
+        assert system.qd.Ea is energies
+        assert np.allclose(energies, expected, atol=1e-6, rtol=0)
+
+
+def test_states_without_hamiltonian():
+    Tba = np.zeros((2, 2, 2), dtype=complex)
+    Tba[:, 0, 1] = Tba[:, 1, 0] = 0.1
+    system = BuilderManyBody(Ea=np.array([0.0, 0.1]), Na=[0, 1], Tba=Tba, mulst=[0.3, 0], tlst=[1.0, 1.0], dband=50.0)
+    system.solve(qdq=False)
+    assert abs(system.current[0]) > 1e-3
+    with pytest.raises(IndexError):
+        system.solve()
+    assert system.Ea.tolist() == [0.0, 0.1]
+
+
+def make_phonon_system():
+    system = BuilderElPh(**make_parameters() | make_phonon_parameters())
+    system.solve()
+    return system
+
+
+@pytest.mark.parametrize('copied', [copy.deepcopy, lambda part: pickle.loads(pickle.dumps(part))])
+def test_copies_of_solved_system(copied):
+    system = make_phonon_system()
+    system.qd.note, system.leads.note, system.baths.note = 'dot', 'leads', 'baths'
+    qd, leads, baths = copied(system.qd), copied(system.leads), copied(system.baths)
+    assert (qd.note, leads.note, baths.note) == ('dot', 'leads', 'baths')
+    qd.diagonalise()
+    leads.rotate(qd.vecslst)
+    baths.rotate(qd.vecslst)
+    assert np.allclose(qd.Ea, system.qd.Ea, atol=EPS, rtol=0)
+    assert np.allclose(abs(leads.Tba), abs(system.leads.Tba), atol=EPS, rtol=0)
+    assert np.allclose(abs(baths.Vbbp), abs(system.baths.Vbbp), atol=EPS, rtol=0)
+
+
+def test_methods_of_the_user():
+    # A function of the user, and a method of a subclass, are used by solve()
+    calls = []
+    system = make_phonon_system()
+    system.qd.diagonalise = lambda: calls.append('dot')
+    system.leads.rotate = lambda vecslst: calls.append('leads')
+    system.baths.rotate = lambda vecslst: calls.append('baths')
+    system.solve()
+    assert calls == ['dot', 'leads', 'baths']
+
+    class MyLeads(LeadsTunneling):
+        def rotate(self, vecslst, indexing=None):
+            calls.append('subclass')
+            super().rotate(vecslst, indexing)
+
+    system = make_solved_system()
+    expected, old = system.current.copy(), system.leads
+    system.leads = MyLeads(2, old.tleads, system.si, old.mulst, old.tlst, old.dlst)
+    system.appr = system.Approach(system)
+    system.solve()
+    assert calls[3:] == ['subclass']
+    assert np.allclose(system.current, expected, atol=EPS, rtol=0)

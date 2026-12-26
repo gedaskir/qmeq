@@ -86,6 +86,7 @@ cache-keys = [
     # The extensions written in the Python syntax of Cython 3
     { file = "src/qmeq/indexing.py" },
     { file = "src/qmeq/operators.py" },
+    { file = "src/qmeq/qdot.py" },
 ]
 
 [tool.ruff]

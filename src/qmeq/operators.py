@@ -45,6 +45,57 @@ def is_real_type(mtype):
     return not np.issubdtype(mtype, np.complexfloating)
 
 
+def is_c_array(values, dtype, ndim):
+    """Checks if the values can be changed as a C array. The user can give any array or list."""
+    if not isinstance(values, np.ndarray) or values.dtype != dtype or values.ndim != ndim:
+        return False
+    return values.flags.c_contiguous and values.flags.writeable
+
+
+def update_values(values, new_values, updateq):
+    """
+    Changes the values in a dictionary.
+
+    Parameters
+    ----------
+    values : dict
+        (Modifies) The old values.
+    new_values : dict
+        The new values for some of the keys.
+    updateq : bool
+        If it is False, only the differences are calculated.
+
+    Returns
+    -------
+    changes : dict
+        The differences between the new and old values, which are not zero.
+    """
+    changes: dict = {}
+    for key, value in new_values.items():
+        old = values.get(key)
+        difference = value if old is None else value - old
+        if difference != 0:
+            changes[key] = difference
+            if updateq:
+                values[key] = difference if old is None else old + difference
+    return changes
+
+
+def add_values(values, new_values):
+    """Adds the values in the dictionary new_values to the values in another dictionary."""
+    for key, value in new_values.items():
+        values[key] = values[key] + value if key in values else value
+    return 0
+
+
+def get_index(i, size):
+    """Gives a number from 0 to size-1 for an index, which counts from the end if it is negative."""
+    position: cython.Py_ssize_t = i if i >= 0 else i + size
+    if not 0 <= position < size:
+        raise IndexError(f'The index {i} is out of range for {size} values')
+    return position
+
+
 @cython.final
 @cython.cclass
 class OperatorTerm:
@@ -123,6 +174,46 @@ class OperatorTerm:
     def get_value(self, state):
         """Gives the matrix element between the state and get_state(state)."""
         return -self.value if is_odd(state & self.sign_bits) else self.value
+
+    def add_to_blocks(self, blocks, offsets, is_used, si):
+        """
+        Adds the matrix elements to a matrix, which has only blocks on the diagonal.
+
+        Parameters
+        ----------
+        blocks : ndarray
+            (Modifies) The elements of all blocks one after another.
+        offsets : ndarray
+            offsets[block] is the position of the first element of the block.
+        is_used : ndarray
+            Shows, which blocks are used.
+        si : StateIndexing
+            StateIndexing object.
+        """
+        block: long_t
+        size: long_t
+        col: long_t
+        ind: long_t
+        state: long_t
+        if self.value == 0:
+            return 0
+        if is_used.shape[0] != si.nblocks or blocks.shape[0] < offsets[si.nblocks]:
+            raise ValueError(f'The matrix is not for {si.states.shape[0]} many-body states')
+        for block in range(si.nblocks):
+            if not is_used[block]:
+                continue
+            size = si.get_block_size(block)
+            for col in range(size):
+                state = si.states[si.block_states[si.block_start[block] + col]]
+                if not self.acts_on(state):
+                    continue
+                ind = si.numbers[self.get_state(state)]
+                if ind < 0:
+                    continue
+                if si.block[ind] != block:
+                    raise self.make_error(state)
+                blocks[offsets[block] + si.position[ind] * size + col] += self.get_value(state)
+        return 0
 
     def make_error(self, state):
         new_state: long_t = self.get_state(state)

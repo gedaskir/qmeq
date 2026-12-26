@@ -1,5 +1,13 @@
+from .indexing cimport StateIndexing
+
+from .wrappers.c_mytypes cimport bool_t
 from .wrappers.c_mytypes cimport long_t
 from .wrappers.c_mytypes cimport complex_t
+
+
+cdef dict update_values(dict values, dict new_values, bint updateq)
+cdef int add_values(dict values, dict new_values) except -1
+cdef Py_ssize_t get_index(Py_ssize_t i, Py_ssize_t size) except -1
 
 
 cdef class OperatorTerm:
@@ -21,4 +29,7 @@ cdef class OperatorTerm:
     cdef long_t get_state(self, long_t state) noexcept nogil
     cdef complex_t get_value(self, long_t state) noexcept nogil
 
+    cdef int add_to_blocks(
+        self, complex_t[::1] blocks, long_t[::1] offsets, bool_t[::1] is_used, StateIndexing si
+    ) except -1
     cdef object make_error(self, long_t state)
