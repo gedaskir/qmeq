@@ -362,6 +362,49 @@ def test_changes_with_wrong_input():
             system.change(**wrong)
 
 
+@pytest.mark.parametrize('dtype', [np.float64, np.complex128])
+def test_shifted_hamiltonian(dtype):
+    # The matrix of the states with one electron is changed, and then the change is removed
+    si = StateIndexing(3, indexing='charge')
+    hsingle = {(0, 0): 1.0, (1, 1): 2.0, (2, 2): 4.0, (0, 1): 0.2, (1, 2): 0.3}
+    qd = QuantumDot(hsingle, {}, si, mtype=dtype)
+    qd.diagonalise()
+    ham, original = qd.hamlst[1], qd.hamlst[1].copy()
+    small = np.zeros((3, 3))
+    small[0, 2] = small[2, 0] = 1e-16
+    for change, is_diagonalised in (
+        (np.zeros((3, 3)), False),
+        (0.7 * np.eye(3), False),
+        # The off-diagonal elements have to be exactly the same, and the diagonal ones up to rounding errors
+        (np.diag([1e-15, 0.0, 0.0]), False),
+        (np.diag([1e-12, 0.0, 0.0]), True),
+        (np.diag([0.0, 1e-12, 0.0]), True),
+        (np.diag([0.0, 0.0, 1e-12]), True),
+        (small, True),
+    ):
+        ham[:] = original
+        qd.diagonalise()
+        number = qd.ndiagonalised
+        ham[:] = original + change
+        qd.diagonalise()
+        assert qd.ndiagonalised == number + is_diagonalised
+        vals, vecs = qd.valslst[1], qd.vecslst[1]
+        assert np.allclose(vecs @ np.diag(vals) @ vecs.conj().T, ham, atol=EPS, rtol=0)
+
+
+def test_wrong_hamiltonian():
+    qd = QuantumDot({(i, i): i for i in range(3)}, {}, StateIndexing(3, indexing='charge'))
+    qd.diagonalise()
+    qd.hamlst[1][:] = np.nan
+    # The second time is not taken as the unchanged matrix
+    for _ in range(2):
+        with pytest.raises(np.linalg.LinAlgError):
+            qd.diagonalise()
+    qd.hamlst[1][:] = np.eye(3)
+    qd.diagonalise()
+    assert np.allclose(qd.valslst[1], 1.0, atol=EPS, rtol=0)
+
+
 @pytest.mark.parametrize('size', [2, 5, 13])
 @pytest.mark.parametrize('dtype', [np.float64, np.complex128])
 def test_eigenstates_of_matrices(size, dtype):
@@ -403,6 +446,38 @@ def test_real_and_complex_parameters():
         assert any(np.any(ham.imag != 0) for ham in system.qd.hamlst) == (len(currents) > 0)
         currents.append(system.current)
     assert np.allclose(*currents, atol=EPS, rtol=0)
+
+
+@pytest.mark.parametrize('indexing', INDEXINGS)
+def test_eigenstates_are_used_again(indexing):
+    parameters = make_spinful_parameters() | {'indexing': indexing, 'kerntype': '1vN'}
+    system = Builder(**parameters)
+    system.solve()
+    # The leads and the tunneling don't change the eigenstates
+    number = system.qd.ndiagonalised
+    parameters['mulst'][0] = 0.1
+    parameters['tleads'][1, 1] = 0.25
+    system.change(mulst={0: 0.1}, tleads={(1, 1): 0.25})
+    system.solve()
+    assert system.qd.ndiagonalised == number
+    check_like_new(system, **parameters)
+
+    # A gate voltage shifts all energies with the same charge by the same number
+    for gate in (0.1, 0.5, -3.7):
+        hsingle = {(i, i): parameters['hsingle'][i, i] + gate for i in range(4)}
+        parameters['hsingle'].update(hsingle)
+        system.change(hsingle=hsingle)
+        number = system.qd.ndiagonalised
+        system.solve()
+        assert system.qd.ndiagonalised == number
+        check_like_new(system, **parameters)
+
+    parameters['hsingle'].update({(0, 1): 0.6, (2, 3): 0.6})
+    system.change(hsingle={(0, 1): 0.6, (2, 3): 0.6})
+    number = system.qd.ndiagonalised
+    system.solve()
+    assert system.qd.ndiagonalised > number
+    check_like_new(system, **parameters)
 
 
 def test_arrays_changed_by_user():

@@ -24,6 +24,10 @@ from .wrappers.mytypes import boolnp
 from .wrappers.mytypes import complexnp
 from .wrappers.mytypes import doublenp
 
+from cython.cimports.libc.float import DBL_EPSILON
+from cython.cimports.libc.math import fabs
+from cython.cimports.libc.string import memcmp
+from cython.cimports.libc.string import memcpy
 from cython.cimports.scipy.linalg.cython_blas import zgemm
 
 from cython.cimports.qmeq.indexing import StateIndexing
@@ -33,6 +37,7 @@ from cython.cimports.qmeq.operators import get_index
 from cython.cimports.qmeq.operators import update_values
 from cython.cimports.qmeq.wrappers.c_lapack import LapackSolverEVD
 from cython.cimports.qmeq.wrappers.c_mytypes import complex_t
+from cython.cimports.qmeq.wrappers.c_mytypes import double_t
 from cython.cimports.qmeq.wrappers.c_mytypes import long_t
 
 
@@ -655,6 +660,39 @@ def make_coulomb_dict(qd, coulomb):
 # ---------------------------------------------------------------------------------------------------
 
 
+@cython.cfunc
+@cython.nogil
+@cython.exceptval(check=False)
+def is_shifted(
+    ham: cython.pointer(complex_t),
+    last: cython.pointer(complex_t),
+    size: long_t,
+    shift: cython.pointer(double_t),
+) -> cython.bint:
+    """
+    Finds the number shift, for which ham=last+shift*np.eye(size) up to rounding errors of the diagonal elements.
+    The result is False if there is no such number.
+    """
+    i: long_t
+    j: long_t
+    largest: double_t = 0.0
+    shift[0] = 0.0
+    if memcmp(ham, last, size * size * cython.sizeof(complex_t)) == 0:
+        return True
+    shift[0] = ham[0].real - last[0].real
+    for i in range(size):
+        largest = max(largest, fabs(ham[i * size + i].real))
+        for j in range(size):
+            if i != j and ham[i * size + j] != last[i * size + j]:
+                return False
+    largest += fabs(shift[0])
+    for i in range(size):
+        # This is also False for nan
+        if not fabs(ham[i * size + i].real - last[i * size + i].real - shift[0]) <= 16 * DBL_EPSILON * largest:
+            return False
+    return True
+
+
 def set_parts(parts, values):
     """Copies the values to the parts of an array, which can be in nested lists."""
     if isinstance(parts, list):
@@ -730,6 +768,9 @@ class QuantumDot:
         Hamiltonian for definite charge.
     Ea : ndarray
         nmany by 1 array containing many-body Hamiltonian eigenvalues.
+    ndiagonalised : int
+        Number of the diagonalised blocks of the Hamiltonian. A block, which is not changed or only shifted,
+        is not diagonalised again.
     """
 
     def __init__(self, hsingle, coulomb, si, herm_hs=True, herm_c=False, m_less_n=True, mtype=float, ham_ssq_q=False):
@@ -743,6 +784,7 @@ class QuantumDot:
         self.m_less_n = m_less_n
         self.hsingle = make_hsingle_dict(self, hsingle)
         self.coulomb = make_coulomb_dict(self, coulomb)
+        self.ndiagonalised = 0
         self.basis = None
         self._init_hamiltonian()
 
@@ -885,13 +927,14 @@ class QuantumDot:
         if si.states.shape[0] != si.nmany:
             raise IndexError('There is no Hamiltonian for the given many-body states. Use solve(qdq=False)')
         self.is_used = np.ones(si.nblocks, dtype=boolnp)
+        self.is_diagonalised = np.zeros(si.nblocks, dtype=boolnp)
         for block in range(si.nblocks):
             largest = max(largest, si.get_block_size(block))
             if si.indexing == 'ssq' and not self.ham_ssq_q:
                 self.is_used[block] = self.is_lowest_spin(block)
-        self.vals = np.zeros(si.nmany, dtype=doublenp)
+        self.vals, self.last_vals = np.zeros((2, si.nmany), dtype=doublenp)
         size = si.block_offset[si.nblocks]
-        self.ham, self.vecs = np.zeros((2, size), dtype=complexnp)
+        self.ham, self.last_ham, self.vecs, self.last_vecs = np.zeros((4, size), dtype=complexnp)
         self.solver = LapackSolverEVD(largest)
         self.is_ssq = si.indexing == 'ssq'
         if self.is_ssq:
@@ -1046,16 +1089,22 @@ class QuantumDot:
         self.set_Ea()
 
     def diagonalise_block(self, block):
-        """Finds the eigenstates of one block."""
+        """Finds the eigenstates of one block, or uses the last ones if the block is not changed or only shifted."""
         si: StateIndexing = self.indexing
         size: long_t = si.get_block_size(block)
         offset: long_t = si.block_offset[block]
         start: long_t = si.block_start[block]
+        shift: double_t = 0.0
         if size == 0:
             return 0
         ham: cython.pointer(complex_t) = cython.address(self.ham[offset])
-        self.solver.solve(ham, size, cython.address(self.vals[start]), cython.address(self.vecs[offset]))
-        self.check_solution()
+        last: cython.pointer(complex_t) = cython.address(self.last_ham[offset])
+        if not (self.is_diagonalised[block] and is_shifted(ham, last, size, cython.address(shift))):
+            shift = 0.0
+            memcpy(last, ham, size * size * cython.sizeof(complex_t))
+            self.solver.solve(ham, size, cython.address(self.last_vals[start]), cython.address(self.last_vecs[offset]))
+            self.check_solution(block)
+        self.copy_eigenstates(block, shift)
         return 0
 
     def diagonalise_multiplets(self, block):
@@ -1065,20 +1114,29 @@ class QuantumDot:
         offset: long_t = si.block_offset[block]
         charge: long_t = si.block_charge[block]
         first: long_t = si.charge_blocks[charge]
+        last_block: long_t = si.charge_blocks[charge + 1]
         szmax: long_t = -si.block_sz[first]
+        other_block: long_t
+        shift: double_t = 0.0
         column: long_t = 0
         nstates: cython.int
         ssq: long_t
         ham: cython.pointer(complex_t) = cython.address(self.ham[offset])
-        for ssq in range(charge % 2, szmax + 1, 2):
-            nstates = si.get_nmultiplets(charge, ssq)
-            self.solver.solve_in_basis(
-                ham, size, cython.address(self.basis[offset + column * size]), nstates,
-                cython.address(self.ssq_vals[0]), cython.address(self.ssq_vecs[0]),
-            )  # fmt: skip
-            self.check_solution()
-            self.set_multiplets(charge, ssq, nstates)
-            column += nstates
+        last: cython.pointer(complex_t) = cython.address(self.last_ham[offset])
+        if not (self.is_diagonalised[block] and is_shifted(ham, last, size, cython.address(shift))):
+            shift = 0.0
+            memcpy(last, ham, size * size * cython.sizeof(complex_t))
+            for ssq in range(charge % 2, szmax + 1, 2):
+                nstates = si.get_nmultiplets(charge, ssq)
+                self.solver.solve_in_basis(
+                    ham, size, cython.address(self.basis[offset + column * size]), nstates,
+                    cython.address(self.ssq_vals[0]), cython.address(self.ssq_vecs[0]),
+                )  # fmt: skip
+                self.check_solution(block)
+                self.set_multiplets(charge, ssq, nstates)
+                column += nstates
+        for other_block in range(first, last_block):
+            self.copy_eigenstates(other_block, shift)
         return 0
 
     def set_multiplets(self, charge, ssq, nstates):
@@ -1107,16 +1165,27 @@ class QuantumDot:
                 b'N', b'N', cython.address(size), cython.address(nstates), cython.address(nstates),
                 cython.address(one), cython.address(self.basis[place]), cython.address(size),
                 cython.address(self.ssq_vecs[0]), cython.address(nstates),
-                cython.address(zero), cython.address(self.vecs[place]), cython.address(size),
+                cython.address(zero), cython.address(self.last_vecs[place]), cython.address(size),
             )  # fmt: skip
             for i in range(nstates):
-                self.vals[si.block_start[block] + column + i] = self.ssq_vals[i]
+                self.last_vals[si.block_start[block] + column + i] = self.ssq_vals[i]
 
-    def check_solution(self):
+    def check_solution(self, block):
         """Checks the result of LAPACK."""
+        self.is_diagonalised[block] = self.solver.info == 0
+        self.ndiagonalised += 1
         if self.solver.info != 0:
             raise np.linalg.LinAlgError('Eigenvalues did not converge')
         return 0
+
+    def copy_eigenstates(self, block, shift):
+        """Copies the last eigenstates to the arrays, which can be changed by the user."""
+        si: StateIndexing = self.indexing
+        i: long_t
+        for i in range(si.block_start[block], si.block_start[block + 1]):
+            self.vals[i] = self.last_vals[i] + shift
+        for i in range(si.block_offset[block], si.block_offset[block + 1]):
+            self.vecs[i] = self.last_vecs[i]
 
     def set_Ea(self):
         """Sets the many-body energies, which have the order of the states."""
