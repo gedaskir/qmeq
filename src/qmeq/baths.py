@@ -209,6 +209,9 @@ class PhononBaths(Coupling):
     Vbbp : list
         nmany by nmany array, which contains many-body electron-phonon coupling matrix,
         which is used in calculations.
+    nrotations : int
+        Number of the calculated rotations of Vbbp0. The last Vbbp is used if Vbbp0 and the eigenvectors
+        are not changed.
     """
 
     def __init__(self, nbaths, velph, si, tlst_ph, dlst_ph, bath_func=None, mtype=complex):

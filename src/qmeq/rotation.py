@@ -15,6 +15,8 @@ from .operators import is_real_type
 from .wrappers.mytypes import complexnp
 from .wrappers.mytypes import longnp
 
+from cython.cimports.libc.string import memcmp
+from cython.cimports.libc.string import memcpy
 from cython.cimports.scipy.linalg.cython_blas import zgemm
 
 from cython.cimports.qmeq.indexing import StateIndexing
@@ -29,7 +31,8 @@ class BlockRotation:
     """
     Calculates V^(-1).M.V for many-body matrices M, where V are the eigenvectors of the quantum dot.
 
-    All arrays are made only once. The attributes are declared in rotation.pxd.
+    The last result is used if the matrices and the eigenvectors are not changed. All arrays are made only once.
+    The attributes are declared in rotation.pxd.
 
     Parameters
     ----------
@@ -44,6 +47,7 @@ class BlockRotation:
     def __init__(self, si: StateIndexing, nmatrices, is_tunneling):
         si.use_states()
         self.si, self.is_tunneling, self.is_full = si, is_tunneling, si.indexing == 'Lin'
+        self.nrotations = 0
         nmany: long_t = si.states.shape[0]
         largest: long_t = nmany if self.is_full else 0
         size: long_t = si.block_offset[si.nblocks]
@@ -52,7 +56,8 @@ class BlockRotation:
             largest = max(largest, si.get_block_size(block))
         self.find_parts(nmatrices)
         self.find_pairs(0 if self.is_full else nmatrices)
-        self.last_result = np.zeros((nmatrices, nmany, nmany), dtype=complexnp)
+        self.last_matrices, self.last_result = np.zeros((2, nmatrices, nmany, nmany), dtype=complexnp)
+        self.last_vecs = np.zeros(size, dtype=complexnp)
         self.full_vecs = np.zeros(nmany**2 if self.is_full else 0, dtype=complexnp)
         self.conj_vecs = np.zeros(nmany**2 if self.is_full else size, dtype=complexnp)
         self.work = np.zeros(largest**2, dtype=complexnp)
@@ -141,26 +146,51 @@ class BlockRotation:
         block2: long_t
         n1: cython.int
         n2: cython.int
-        self.set_vectors(vecs)
-        if self.is_full:
-            for l in range(matrices.shape[0]):
+        if self.nrotations == 0 or self.is_changed(matrices, vecs):
+            self.nrotations += 1
+            memcpy(cython.address(self.last_vecs[0]), cython.address(vecs[0]), vecs.shape[0] * cython.sizeof(complex_t))
+            self.copy(matrices, self.last_matrices)
+            self.set_vectors(vecs)
+            if self.is_full:
+                for l in range(matrices.shape[0]):
+                    self.multiply(
+                        cython.address(matrices[l, 0, 0]),
+                        cython.address(self.conj_vecs[0]), nmany,
+                        cython.address(self.full_vecs[0]), nmany,
+                        cython.address(self.last_result[l, 0, 0]),
+                    )  # fmt: skip
+            for k in range(self.npairs):
+                l, block1, block2 = self.pairs[k, 0], self.pairs[k, 1], self.pairs[k, 2]
+                start1, start2 = si.block_start[block1], si.block_start[block2]
+                n1, n2 = si.get_block_size(block1), si.get_block_size(block2)
                 self.multiply(
-                    cython.address(matrices[l, 0, 0]),
-                    cython.address(self.conj_vecs[0]), nmany,
-                    cython.address(self.full_vecs[0]), nmany,
-                    cython.address(self.last_result[l, 0, 0]),
+                    cython.address(matrices[l, start1, start2]),
+                    cython.address(self.conj_vecs[si.block_offset[block1]]), n1,
+                    cython.address(vecs[si.block_offset[block2]]), n2,
+                    cython.address(self.last_result[l, start1, start2]),
                 )  # fmt: skip
-        for k in range(self.npairs):
-            l, block1, block2 = self.pairs[k, 0], self.pairs[k, 1], self.pairs[k, 2]
-            start1, start2 = si.block_start[block1], si.block_start[block2]
-            n1, n2 = si.get_block_size(block1), si.get_block_size(block2)
-            self.multiply(
-                cython.address(matrices[l, start1, start2]),
-                cython.address(self.conj_vecs[si.block_offset[block1]]), n1,
-                cython.address(vecs[si.block_offset[block2]]), n2,
-                cython.address(self.last_result[l, start1, start2]),
-            )  # fmt: skip
         self.copy(self.last_result, result)
+
+    def is_changed(self, matrices, vecs):
+        """Compares the matrices and the eigenvectors with the last ones."""
+        l: long_t
+        k: long_t
+        row: long_t
+        first: long_t
+        size: cython.size_t = vecs.shape[0] * cython.sizeof(complex_t)
+        if memcmp(cython.address(vecs[0]), cython.address(self.last_vecs[0]), size) != 0:
+            return True
+        for k in range(self.parts.shape[0]):
+            l, first = self.parts[k, 0], self.parts[k, 3]
+            size = (self.parts[k, 4] - first) * cython.sizeof(complex_t)
+            if size == 0:
+                continue
+            for row in range(self.parts[k, 1], self.parts[k, 2]):
+                if memcmp(
+                    cython.address(matrices[l, row, first]), cython.address(self.last_matrices[l, row, first]), size
+                ) != 0:  # fmt: skip
+                    return True
+        return False
 
     def copy(self, source, target):
         """Copies the matrix elements, which can be different from zero, and their hermitian conjugates."""
@@ -258,6 +288,11 @@ class Coupling:
         if not is_same:
             self.reset()
 
+    @property
+    def nrotations(self):
+        """Number of the calculated rotations. The last result is used if nothing is changed."""
+        return 0 if self.rotation is None else self.rotation.nrotations
+
     def __reduce__(self):
         return copyreg.__newobj__, (type(self),), self.__getstate__()
 
@@ -343,13 +378,12 @@ class Coupling:
         nmany: cython.Py_ssize_t
         self.prepare()
         self.prepare_eigen()
-        if self.rotation is None or self.rotation.last_result.shape[0] != n:
+        if self.rotation is None or self.rotation.last_matrices.shape[0] != n:
             self.rotation = BlockRotation(self.indexing, n, self.is_tunneling)
         nmany = self.indexing.states.shape[0]
         if self.fock.shape[0] != n or self.fock.shape[1] != nmany or self.fock.shape[2] != nmany:
             raise ValueError(f'The matrices {self.fock_.shape} are not for {n} leads or baths and {nmany} states')
-        size: long_t = self.indexing.block_offset[self.indexing.nblocks]
-        if self.rotation.last_result.shape[1] != nmany or vecs.shape[0] != size:
+        if self.rotation.last_matrices.shape[1] != nmany or vecs.shape[0] != self.rotation.last_vecs.shape[0]:
             raise ValueError('The eigenvectors are not for the used many-body states')
         if self.eigen is None:
             result = np.zeros((n, nmany, nmany), dtype=complexnp)

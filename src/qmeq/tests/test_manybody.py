@@ -485,6 +485,31 @@ def test_eigenstates_are_used_again(indexing):
     check_like_new(system, **parameters)
 
 
+@pytest.mark.parametrize('indexing', INDEXINGS)
+def test_rotated_matrices_are_used_again(indexing):
+    parameters = make_spinful_parameters() | make_phonon_parameters() | {'indexing': indexing}
+    parameters['velph'] = {(0, 0, 1): 0.2, (0, 2, 3): 0.2}
+    system = BuilderElPh(**parameters)
+    hsingle = {(i, i): parameters['hsingle'][i, i] + 0.3 for i in range(4)}
+    for change, expected in (
+        ({}, (1, 1)),
+        ({'mulst': {0: 0.1}, 'tlst': {1: 0.7}, 'tlst_ph': {0: 0.6}}, (0, 0)),
+        ({'hsingle': hsingle}, (0, 0)),
+        ({'tleads': {(0, 0): 0.3}}, (1, 0)),
+        ({'velph': {(0, 0, 1): 0.1, (0, 2, 3): 0.1}}, (0, 1)),
+        ({'hsingle': {(0, 1): 0.7, (2, 3): 0.7}}, (1, 1)),
+    ):
+        before = system.leads.nrotations, system.baths.nrotations
+        system.change(**change)
+        system.solve()
+        assert (system.leads.nrotations - before[0], system.baths.nrotations - before[1]) == expected
+        for name, values in change.items():
+            parameters[name].update(values)
+        new = BuilderElPh(**parameters)
+        new.solve()
+        assert np.allclose(system.current, new.current, atol=EPS, rtol=0)
+
+
 def test_arrays_changed_by_user():
     system = Builder(**make_parameters())
     system.solve()

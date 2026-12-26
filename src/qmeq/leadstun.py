@@ -450,6 +450,8 @@ class LeadsTunneling(Coupling):
     Tba : ndarray
         nleads by nmany by nmany array, which contains many-body tunneling amplitude matrix,
         which is used in calculations.
+    nrotations : int
+        Number of the calculated rotations of Tba0. The last Tba is used if Tba0 and the eigenvectors are not changed.
     """
 
     def __init__(self, nleads, tleads, si, mulst, tlst, dlst, mtype=complex):
