@@ -13,6 +13,9 @@
   for the first time, and not by `Builder`. So an error in `hsingle`, `coulomb`,
   or `velph` is now raised by `solve()`. For a hopping between different spins
   with `indexing='sz'` or `'ssq'` the message explains the error
+- `solve()` uses the eigenstates of the last solution if the Hamiltonian is not
+  changed. If the tunneling is not changed either, it also uses the last tunneling
+  amplitudes. So the next solution is faster if only the leads are changed
 - A real many-body Hamiltonian is diagonalised with real numbers also for
   `mtype_qd=complex`. For example, it takes less than half of the time for 10
   single-particle states. The eigenstates can differ from QmeQ 1.1.1 by a sign or

@@ -8,16 +8,21 @@ from .wrappers.c_mytypes cimport complex_t
 
 cdef class BlockRotation:
 
+    # The number of calculated rotations
+    cdef public long_t nrotations
+
     cdef StateIndexing si
     cdef bint is_tunneling
     cdef bint is_full
 
-    # Matrix and two blocks for each product, and matrix and the ranges of states for each copied part
+    # Matrix and two blocks for each product, and matrix and the ranges of states for each compared or copied part
     cdef long_t npairs
     cdef long_t [:, ::1] pairs
     cdef long_t [:, ::1] parts
 
+    cdef complex_t [:, :, ::1] last_matrices
     cdef complex_t [:, :, ::1] last_result
+    cdef complex_t [::1] last_vecs
     cdef complex_t [::1] full_vecs
     cdef complex_t [::1] conj_vecs
     cdef complex_t [::1] work
@@ -29,6 +34,7 @@ cdef class BlockRotation:
     cdef void rotate(
         self, complex_t [:, :, ::1] matrices, complex_t [::1] vecs, complex_t [:, :, ::1] result
     ) noexcept
+    cdef bint is_changed(self, complex_t [:, :, ::1] matrices, complex_t [::1] vecs) noexcept nogil
     cdef void copy(self, complex_t [:, :, ::1] source, complex_t [:, :, ::1] target) noexcept nogil
     cdef void set_vectors(self, complex_t [::1] vecs) noexcept
     cdef void multiply(
