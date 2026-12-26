@@ -1,3 +1,6 @@
+from .indexing cimport StateIndexing
+
+from .wrappers.c_mytypes cimport bool_t
 from .wrappers.c_mytypes cimport long_t
 from .wrappers.c_mytypes cimport complex_t
 
@@ -25,4 +28,7 @@ cdef class OperatorTerm:
     cdef complex_t get_value(self, long_t state) noexcept nogil
 
     cdef int add_to_rows(self, complex_t[:, :] matrix, long_t[::1] states, long_t[::1] rows) except -1
+    cdef int add_to_blocks(
+        self, complex_t[::1] blocks, long_t[::1] offsets, bool_t[::1] is_used, StateIndexing si
+    ) except -1
     cdef object make_error(self, long_t state)

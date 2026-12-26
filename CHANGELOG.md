@@ -9,6 +9,13 @@
   with 8 single-particle states and `kerntype='Pauli'` is solved about 8 times
   faster. The sums over the many-body states moved to the new module
   `operators.py`, which Cython compiles
+- A real many-body Hamiltonian is diagonalised with real numbers also for
+  `mtype_qd=complex`. For example, it takes less than half of the time for 10
+  single-particle states. The eigenstates can differ from QmeQ 1.1.1 by a sign or
+  phase, or are another choice for degenerate states. This changes the coherences in
+  `phi0`. The currents are the same, except for `'Pauli'` with degenerate states of
+  the same charge, where they depend on this choice also in QmeQ 1.1.1. There use
+  `indexing='sz'` or `'ssq'` for a system with spin, or an approach with coherences
 - The first-order approaches use only one thread for small systems, where several
   threads are slower
 

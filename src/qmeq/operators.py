@@ -155,6 +155,51 @@ class OperatorTerm:
                 raise self.make_error(state)
         return 0
 
+    def add_to_blocks(self, blocks, offsets, is_used, si):
+        """
+        Adds the matrix elements to a matrix, which has only blocks on the diagonal.
+
+        Parameters
+        ----------
+        blocks : ndarray
+            (Modifies) The elements of all blocks one after another.
+        offsets : ndarray
+            offsets[block] is the position of the first element of the block.
+        is_used : ndarray
+            Shows, which blocks are used.
+        si : StateIndexing
+            StateIndexing object.
+        """
+        block: long_t
+        size: long_t
+        col: long_t
+        ind: long_t
+        place: long_t
+        state: long_t
+        new_state: long_t
+        if self.value == 0:
+            return 0
+        if is_used.shape[0] != si.nblocks or blocks.shape[0] < offsets[si.nblocks]:
+            raise ValueError(f'The matrix is not for {si.states.shape[0]} many-body states')
+        for block in range(si.nblocks):
+            if not is_used[block]:
+                continue
+            size = si.get_block_size(block)
+            for col in range(size):
+                state = si.states[si.block_states[si.block_start[block] + col]]
+                if not self.acts_on(state):
+                    continue
+                new_state = self.get_state(state)
+                ind = si.numbers[new_state]
+                if ind < 0:
+                    continue
+                if si.block[ind] != block:
+                    raise self.make_error(state)
+                place = offsets[block] + si.position[ind] * size + col
+                # Not +=, because C on Windows has no operators for complex numbers
+                blocks[place] = blocks[place] + self.get_value(state)
+        return 0
+
     def make_error(self, state):
         new_state: long_t = self.get_state(state)
         return ValueError(

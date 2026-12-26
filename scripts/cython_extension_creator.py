@@ -32,7 +32,9 @@ class CythonExtensionCreator:
     # *.py files, if they are written in the Python syntax of Cython 3
     file_list = (
         'src/qmeq/indexing.c',
+        'src/qmeq/helpers.c',
         'src/qmeq/operators.c',
+        'src/qmeq/qdot.c',
         'src/qmeq/approach/c_aprclass.c',
         'src/qmeq/approach/c_kernel_handler.c',
         # base
