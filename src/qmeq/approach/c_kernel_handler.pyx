@@ -18,6 +18,8 @@ from ..indexing import StateIndexingDMc
 
 cimport numpy as np
 
+from ..indexing cimport StateIndexing
+
 
 cdef class KernelHandler:
 
@@ -55,21 +57,22 @@ cdef class KernelHandler:
         self.set_all_ba()
 
     cdef void set_statesdm(self, si) noexcept:
-        cdef int_t max_states = 0
+        cdef StateIndexing states = si
+        cdef long_t [::1] start = states.dm_start
+        # There are no states for the last charge
+        cdef int_t ncharge = start.shape[0]
         cdef int_t i, j
-        statesdm = si.statesdm
+        cdef long_t max_states = 0
 
-        for states in statesdm:
-            max_states = max(max_states, len(states))
+        self.statesdm_count = np.zeros(ncharge, dtype=longnp)
+        for i in range(ncharge - 1):
+            self.statesdm_count[i] = start[i + 1] - start[i]
+            max_states = max(max_states, self.statesdm_count[i])
 
-        statesdm_len = len(statesdm)
-        self.statesdm_count = np.zeros(statesdm_len, dtype=longnp)
-        self.statesdm = np.zeros((statesdm_len, max_states), dtype=longnp)
-
-        for i in range(statesdm_len):
-            self.statesdm_count[i] = len(statesdm[i])
+        self.statesdm = np.zeros((ncharge, max_states), dtype=longnp)
+        for i in range(ncharge - 1):
             for j in range(self.statesdm_count[i]):
-                self.statesdm[i, j] = statesdm[i][j]
+                self.statesdm[i, j] = states.dm_states[start[i] + j]
 
     cdef void set_all_bbp(self) noexcept:
         self.all_bbp = np.zeros((self.nelements, 3), dtype=longnp)

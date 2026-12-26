@@ -1,17 +1,25 @@
-"""Module for indexing many-body states using Lin tables."""
+# cython: boundscheck=False
+# cython: cdivision=True
+# cython: initializedcheck=False
+# cython: wraparound=False
+
+"""
+Module for indexing many-body states using Lin tables.
+
+The classes are Cython classes, and their attributes are declared in indexing.pxd.
+"""
 
 import itertools
+from math import comb
 
+import cython
 import numpy as np
-
-try:
-    from scipy.special import factorial
-except ImportError:
-    # For backwards compatibility with older versions of SciPy
-    from scipy.misc import factorial
 
 from .wrappers.mytypes import boolnp
 from .wrappers.mytypes import longnp
+
+from cython.cimports.qmeq.wrappers.c_mytypes import bool_t
+from cython.cimports.qmeq.wrappers.c_mytypes import long_t
 
 
 def binarylist_to_integer(lst):
@@ -419,6 +427,87 @@ def make_quantum_numbers(si):
     return qn_ind, ind_qn
 
 
+# ---------------------------------------------------------------------------------------------------
+# Lists for the user, which are made from the C arrays when they are used for the first time
+
+
+def make_nested_list(si, values):
+    """Divides the values of the states, which are ordered by the blocks, into lists for each charge and sz."""
+    start, blocks = np.asarray(si.get_block_start()).tolist(), si.get_charge_blocks()
+    return [[values[start[block] : start[block + 1]] for block in blocks[charge]] for charge in range(si.ncharge)]
+
+
+def make_szlst_lin(si):
+    return make_nested_list(si, [si.i[ind] for ind in si.get_block_states()]) if si.is_spin_used() else None
+
+
+def make_szlst(si):
+    return make_nested_list(si, si.get_block_states()) if si.is_spin_used() else None
+
+
+def make_chargelst_lin(si):
+    if si.is_spin_used():
+        return [sorted(flatten(lst)) for lst in si.szlst_lin]
+    return [flatten(lst) for lst in make_nested_list(si, [si.i[ind] for ind in si.get_block_states()])]
+
+
+def make_chargelst(si):
+    return [flatten(lst) for lst in make_nested_list(si, si.get_block_states())]
+
+
+def make_ssqlst(si):
+    return construct_ssqlst(si.szlst, si.nsingle) if si.indexing == 'ssq' else None
+
+
+LISTS = {
+    'i': lambda si: si.get_states(),
+    'j': lambda si: [ind if ind >= 0 else None for ind in si.get_numbers()],
+    'chargelst_lin': make_chargelst_lin,
+    'chargelst': make_chargelst,
+    'szlst_lin': make_szlst_lin,
+    'szlst': make_szlst,
+    'ssqlst': make_ssqlst,
+    'qn_ind': lambda si: make_quantum_numbers(si)[0],
+    'ind_qn': lambda si: make_quantum_numbers(si)[1],
+    'states_order': lambda si: list(range(si.nmany_)),
+    'statesdm': lambda si: si.get_statesdm(),
+    'inddm0': lambda si: si.get_inddm0(),
+}
+
+# ---------------------------------------------------------------------------------------------------
+
+
+@cython.cfunc
+@cython.inline
+@cython.nogil
+@cython.exceptval(check=False)
+def count_bits(bits: long_t) -> long_t:
+    """Counts the bits, which are equal to one."""
+    number: long_t = 0
+    while bits:
+        bits &= bits - 1
+        number += 1
+    return number
+
+
+@cython.cfunc
+@cython.inline
+@cython.nogil
+@cython.exceptval(check=False)
+def get_absolute(number: long_t) -> long_t:
+    return number if number >= 0 else -number
+
+
+@cython.cfunc
+@cython.inline
+@cython.nogil
+@cython.exceptval(check=False)
+def get_szmax(charge: long_t, nsingle: long_t) -> long_t:
+    """Gives the largest sz for the charge."""
+    return min(nsingle - charge, charge)
+
+
+@cython.cclass
 class StateIndexing:
     """
     Class for indexing many-body states.
@@ -489,43 +578,213 @@ class StateIndexing:
         self.nleads_sym = nleads // 2 if symmetry == 'spin' else nleads
         self.nbaths = nbaths
         #
-        self.szlst_lin = None
-        self.szlst = None
-        self.ssqlst = None
-        if indexing == 'charge':
-            self.chargelst_lin = construct_chargelst(nsingle)
-            self.chargelst = enum_chargelst(self.chargelst_lin)
-            self.i = flatten(self.chargelst_lin)
-        elif (indexing == 'sz' or indexing == 'ssq') and self.nsingle % 2 == 0:
-            self.chargelst_lin = construct_chargelst(nsingle)
-            self.chargelst = enum_chargelst(self.chargelst_lin)
-            self.szlst_lin = construct_szlst(self.nsingle)
-            self.szlst = enum_szlst(self.szlst_lin)
-            self.i = flatten(flatten(self.szlst_lin))
-            if indexing == 'ssq':
-                self.ssqlst = construct_ssqlst(self.szlst, nsingle)
-        elif (indexing == 'sz' or indexing == 'ssq') and self.nsingle % 2 != 0:
+        if indexing in {'sz', 'ssq'} and nsingle % 2 != 0:
             print("WARNING: For 'sz' or 'ssq' indexing, nsingle has to be even. Using 'Lin' indexing.")
             self.indexing = 'Lin'
-            self.chargelst = construct_chargelst(nsingle)
-            self.i = list(range(self.nmany))
-        elif indexing == 'Lin':
-            self.chargelst = construct_chargelst(nsingle)
-            self.i = list(range(self.nmany))
-        else:
+        elif indexing not in {'Lin', 'charge', 'sz', 'ssq'}:
             print("WARNING: The indexing has to be 'Lin', 'charge', 'sz', or 'ssq'. Using 'Lin' indexing.")
             self.indexing = 'Lin'
-            self.chargelst = construct_chargelst(nsingle)
-            self.i = list(range(self.nmany))
-        self.j = make_inverse_map(self.i)
-        # Note that these quantum numbers to state and state to quantum numbers dictionaries
-        # are necessary only for ssq indexing
-        self.qn_ind, self.ind_qn = make_quantum_numbers(self)
-        self.states_order = list(range(self.nmany))
+        self.has_spin = self.indexing in {'sz', 'ssq'}
         self.removed_fock_states = None
+        # The number of states before some of them are removed
         self.nmany_ = self.nmany
 
         self.states_changed = True
+        # The C arrays are made when they are needed
+        self.states, self.dm_start, self.dm_states, self.dictdm_ = None, None, None, None
+
+    def __getattr__(self, name):
+        """Makes the lists for the user. It is called only if there is no attribute with this name."""
+        if name not in LISTS:
+            raise AttributeError(f"'{type(self).__name__}' object has no attribute '{name}'")
+        value = LISTS[name](self)
+        setattr(self, name, value)
+        return value
+
+    def remove_lists(self, names):
+        """Removes lists for the user, so they are made again when they are used."""
+        for name in names:
+            if name in vars(self):
+                delattr(self, name)
+
+    def __reduce__(self):
+        return type(self), (self.nsingle, self.indexing, self.symmetry, self.nleads), self.__getstate__()
+
+    def __getstate__(self):
+        names = ('nbaths', 'nmany', 'ncharge', 'nleads_sym', 'npauli', 'ndm0', 'ndm0r', 'ndm1', 'states_changed')
+        statesdm = self.statesdm if self.dm_start is not None else None
+        return {name: getattr(self, name) for name in names} | vars(self), self.removed_fock_states, statesdm
+
+    def __setstate__(self, state):
+        values, self.removed_fock_states, statesdm = state
+        if self.removed_fock_states is None and values['nmany'] != self.nmany:
+            self.set_manybody_states(values['nmany'], values['ncharge'])
+        elif self.states is not None:
+            self.nmany = values['nmany']
+            self.make_states()
+        if statesdm is not None:
+            self.set_statesdm(statesdm[: len(statesdm) - 1])
+        for name, value in values.items():
+            setattr(self, name, value)
+
+    # region Numbers of the states
+
+    def make_states(self):
+        """Numbers the many-body states, and divides them into the blocks of the Hamiltonian."""
+        nall: long_t = self.nmany_
+        nmany: long_t = self.nmany
+        nblocks: long_t = 0
+        charge: long_t
+        i: long_t
+        state: long_t
+        block: long_t
+        place: long_t
+        ind: long_t
+        removed: bool_t[::1] = self.removed_fock_states
+        is_lin: cython.bint = self.indexing == 'Lin' and removed is None
+
+        self.charge_blocks = np.zeros(self.ncharge + 1, dtype=longnp)
+        for charge in range(self.ncharge):
+            nblocks += self.get_nblocks(charge)
+            self.charge_blocks[charge + 1] = nblocks
+        self.nblocks = nblocks
+        self.block_charge, self.block_sz = np.zeros((2, nblocks), dtype=longnp)
+        for charge in range(self.ncharge):
+            for i in range(self.get_nblocks(charge)):
+                block = self.charge_blocks[charge] + i
+                self.block_charge[block] = charge
+                self.block_sz[block] = 2 * i - get_szmax(charge, self.nsingle)
+
+        self.states, self.block, self.position, self.block_states = np.zeros((4, nmany), dtype=longnp)
+        self.numbers = np.zeros(nall, dtype=longnp)
+        self.block_start = np.zeros(nblocks + 1, dtype=longnp)
+        filled: long_t[::1] = np.zeros(nblocks, dtype=longnp)
+        for state in range(nall):
+            if removed is None or not removed[state]:
+                self.block_start[self.get_block(state) + 1] += 1
+        self.block_offset = np.zeros(nblocks + 1, dtype=longnp)
+        for block in range(nblocks):
+            self.block_offset[block + 1] = self.block_offset[block] + self.block_start[block + 1] ** 2
+            self.block_start[block + 1] += self.block_start[block]
+        for state in range(nall):
+            if removed is not None and removed[state]:
+                self.numbers[state] = -1
+                continue
+            block = self.get_block(state)
+            place = self.block_start[block] + filled[block]
+            ind = state if is_lin else place
+            self.states[ind] = state
+            self.numbers[state] = ind
+            self.block[ind] = block
+            self.position[ind] = filled[block]
+            self.block_states[place] = ind
+            filled[block] += 1
+
+        self.partner, self.label = np.zeros((2, nmany), dtype=longnp)
+        self.is_lowest = np.ones(nmany, dtype=boolnp)
+        if self.indexing == 'ssq':
+            self.find_partners()
+        else:
+            for ind in range(nmany):
+                self.partner[ind] = -1
+                self.label[ind] = self.block[ind]
+        return 0
+
+    def set_manybody_states(self, nmany, ncharge):
+        """Uses many-body states with unknown Fock states, for BuilderManyBody."""
+        self.nmany, self.ncharge = nmany, ncharge
+        self.partner = np.full(nmany, -1, dtype=longnp)
+        self.label = np.zeros(nmany, dtype=longnp)
+        self.is_lowest = np.ones(nmany, dtype=boolnp)
+        self.dictdm_ = None
+
+    def get_nblocks(self, charge):
+        """Gives the number of blocks of the Hamiltonian for the charge."""
+        return get_szmax(charge, self.nsingle) + 1 if self.has_spin else 1
+
+    def get_block(self, state):
+        """Gives the block of a Fock state (Lin index)."""
+        charge: long_t = count_bits(state)
+        if not self.has_spin:
+            return charge
+        # The first half of the single-particle states has spin up. They are the higher bits
+        up: long_t = count_bits(state >> (self.nsingle - self.nsingle // 2))
+        sz: long_t = 2 * up - charge
+        return self.charge_blocks[charge] + (get_szmax(charge, self.nsingle) + sz) // 2
+
+    def get_block_size(self, block):
+        """Gives the number of states in a block."""
+        return self.block_start[block + 1] - self.block_start[block]
+
+    def get_nmultiplets(self, charge, ssq):
+        """Gives the number of multiplets with the total spin ssq, which is the same for all their sz."""
+        szmax: long_t = get_szmax(charge, self.nsingle)
+        block: long_t = self.charge_blocks[charge] + (szmax + ssq) // 2
+        # The states with larger ssq are also in the block with sz=ssq+2
+        larger: long_t = self.get_block_size(block + 1) if ssq < szmax else 0
+        return self.get_block_size(block) - larger
+
+    def find_partners(self):
+        """For 'ssq' indexing finds the states, which differ only by sz."""
+        block: long_t
+        charge: long_t
+        sz: long_t
+        ssq: long_t
+        smaller: long_t
+        nmultiplets: long_t
+        ind: long_t
+        k: long_t
+        next_ind: long_t
+        for block in range(self.nblocks):
+            charge, sz = self.block_charge[block], self.block_sz[block]
+            ind = self.block_start[block]
+            for ssq in range(get_absolute(sz), get_szmax(charge, self.nsingle) + 1, 2):
+                nmultiplets = self.get_nmultiplets(charge, ssq)
+                next_ind = -1
+                if sz < ssq:
+                    # In the next block the states with smaller ssq are first
+                    next_ind = self.block_start[block + 1]
+                    for smaller in range(get_absolute(sz + 2), ssq, 2):
+                        next_ind += self.get_nmultiplets(charge, smaller)
+                for k in range(nmultiplets):
+                    self.partner[ind] = next_ind + k if next_ind >= 0 else -1
+                    self.label[ind] = ssq
+                    self.is_lowest[ind] = sz == -ssq
+                    ind += 1
+
+    # endregion
+
+    # region Arrays for the user
+
+    def is_spin_used(self):
+        return self.has_spin
+
+    def get_states(self):
+        self.use_states()
+        return np.asarray(self.states).tolist()
+
+    def get_numbers(self):
+        self.use_states()
+        return np.asarray(self.numbers).tolist()
+
+    def get_block_states(self):
+        self.use_states()
+        return np.asarray(self.block_states).tolist()
+
+    def get_block_start(self):
+        self.use_states()
+        return np.asarray(self.block_start)
+
+    def get_charge_blocks(self):
+        self.use_states()
+        return [range(self.charge_blocks[i], self.charge_blocks[i + 1]) for i in range(self.ncharge)]
+
+    def use_states(self):
+        """Numbers the states, if it is not done yet."""
+        if self.states is None:
+            self.make_states()
+
+    # endregion
 
     def get_state(self, ind, linq=False, strq=False):
         """
@@ -606,6 +865,154 @@ class StateIndexing:
             print("WARNING: No indexing by 'sz' or 'ssq'. Returning charge list.")
             return self.chargelst[charge]
 
+    # region Numbers of the density matrix elements
+
+    def get_statesdm(self):
+        states, start = np.asarray(self.dm_states).tolist(), np.asarray(self.dm_start).tolist()
+        return [states[start[charge] : start[charge + 1]] for charge in range(len(start) - 1)] + [[]]
+
+    def get_inddm0(self):
+        """Dictionary between index of density matrix element and pair of many-body states."""
+        return {num: (b, bp) for num, (b, bp) in enumerate(np.asarray(self.pairs[: self.ndm0]).tolist())}
+
+    def set_statesdm(self, statesdm):
+        """
+        Sets the considered many-body states for density matrix calculations.
+
+        Parameters
+        ----------
+        statesdm: list
+            List containing indices of many-body state under consideration.
+        """
+        self.dm_start = np.cumsum([0] + [len(states) for states in statesdm], dtype=longnp)
+        self.dm_states = np.array(flatten(statesdm), dtype=longnp)
+        if self.states is None and self.nmany == self.nmany_:
+            self.make_states()
+        self.number_states()
+
+    def set_all_states(self):
+        """Uses all many-body states for the density matrix calculations."""
+        charge: long_t
+        self.make_states()
+        self.dm_states = self.block_states
+        self.dm_start = np.zeros(self.ncharge + 1, dtype=longnp)
+        for charge in range(self.ncharge):
+            self.dm_start[charge + 1] = self.block_start[self.charge_blocks[charge + 1]]
+        self.number_states()
+        return 0
+
+    def number_states(self):
+        """
+        Makes dictdm, lenlst, shiftlst0, and shiftlst1, which are needed for the numbers of the density matrix elements.
+        """
+        charge: long_t
+        i: long_t
+        b: long_t
+        size: long_t
+        nmany: long_t = self.nmany
+        if self.dictdm_ is None or self.dictdm_.shape[0] < nmany or self.lenlst_.shape[0] != self.ncharge:
+            self.dictdm = np.zeros(nmany, dtype=longnp)
+            self.lenlst = np.zeros(self.ncharge, dtype=longnp)
+            self.shiftlst0 = np.zeros(self.ncharge + 1, dtype=longnp)
+            self.shiftlst1 = np.zeros(self.ncharge, dtype=longnp)
+            self.dictdm_, self.lenlst_ = self.dictdm, self.lenlst
+            self.shiftlst0_, self.shiftlst1_ = self.shiftlst0, self.shiftlst1
+        if self.dm_start.shape[0] <= self.ncharge:
+            raise IndexError(f'The states of {self.ncharge} charges are needed')
+        self.npauli_, self.ndm0_, self.ndm1_ = 0, 0, 0
+        for charge in range(self.ncharge):
+            size = self.dm_start[charge + 1] - self.dm_start[charge]
+            self.lenlst_[charge] = size
+            for i in range(size):
+                b = self.dm_states[self.dm_start[charge] + i]
+                if not 0 <= b < nmany:
+                    raise IndexError(f'There is no many-body state {b}')
+                self.dictdm_[b] = i
+            self.npauli_ += size
+            self.ndm0_ += size * size
+        for charge in range(self.ncharge - 1):
+            self.shiftlst1_[charge + 1] = self.shiftlst1_[charge] + self.lenlst_[charge] * self.lenlst_[charge + 1]
+        self.ndm1_ = self.shiftlst1_[self.ncharge - 1]
+        self.set_mapdm()
+        self.remove_lists(('statesdm', 'inddm0'))
+        self.states_changed = True
+        return 0
+
+    def set_mapdm(self):
+        """Reduces the number of the density matrix elements by using symmetries."""
+
+    def number_elements(self, size, coherences, conjugates):
+        """
+        Numbers the zeroth order density matrix elements, which are different from each other.
+        Makes mapdm0, booldm0, conjdm0, ndm0, and npauli.
+
+        Parameters
+        ----------
+        size : int
+            Number of all matrix elements.
+        coherences : bool
+            If the off-diagonal elements are included.
+        conjugates : bool
+            If the elements (b, bp) and (bp, b) have the same number.
+        """
+        num: long_t = 0
+        charge: long_t
+        i: long_t
+        j: long_t
+        b: long_t
+        bp: long_t
+        self.mapdm0 = np.full(size, -1, dtype=longnp)
+        self.booldm0 = np.zeros(size, dtype=boolnp)
+        self.conjdm0 = np.zeros(size, dtype=boolnp)
+        self.mapdm0_, self.booldm0_, self.conjdm0_ = self.mapdm0, self.booldm0, self.conjdm0
+        self.pairs = np.zeros((size, 2), dtype=longnp)
+        for charge in range(self.ncharge):
+            for i in range(self.dm_start[charge], self.dm_start[charge + 1]):
+                b = self.dm_states[i]
+                # The other states of a multiplet have the same matrix elements as the state with the smallest sz
+                if self.is_lowest[b]:
+                    self.set_element(num, b, b, charge, size, conjugates)
+                    num += 1
+        self.npauli = num
+        if coherences:
+            for charge in range(self.ncharge):
+                for i in range(self.dm_start[charge], self.dm_start[charge + 1]):
+                    b = self.dm_states[i]
+                    if not self.is_lowest[b]:
+                        continue
+                    for j in range(i + 1 if conjugates else self.dm_start[charge], self.dm_start[charge + 1]):
+                        bp = self.dm_states[j]
+                        if i != j and self.is_lowest[bp] and self.label[b] == self.label[bp]:
+                            self.set_element(num, b, bp, charge, size, conjugates)
+                            num += 1
+        self.ndm0 = num
+        return 0
+
+    def set_element(self, num, b, bp, charge, size, conjugates):
+        """Gives the number to the element (b, bp), and to the same elements of the other states of the multiplets."""
+        is_first: cython.bint = True
+        ind: long_t
+        self.pairs[num, 0], self.pairs[num, 1] = b, bp
+        while b >= 0 and bp >= 0:
+            if conjugates:
+                ind = self.get_element(bp, b, charge)
+                if not 0 <= ind < size:
+                    raise IndexError('The states of a multiplet are not included')
+                self.mapdm0_[ind] = num
+            ind = self.get_element(b, bp, charge)
+            if not 0 <= ind < size:
+                raise IndexError('The states of a multiplet are not included')
+            self.mapdm0_[ind], self.booldm0_[ind], self.conjdm0_[ind] = num, is_first, True
+            b, bp = self.partner[b], self.partner[bp]
+            is_first = False
+        return 0
+
+    def get_element(self, b, bp, charge):
+        """Gives the position of the zeroth order density matrix element in mapdm0."""
+        return self.lenlst_[charge] * self.dictdm_[b] + self.dictdm_[bp] + self.shiftlst0_[charge]
+
+    # endregion
+
     def remove_fock_states(self, lin_state_indices):
         """
         Remove Fock states.
@@ -613,8 +1020,7 @@ class StateIndexing:
         lin_state_indices : list
             Lin state indices of Fock states to remove.
         """
-        indexing = self.indexing
-        if indexing == 'ssq':
+        if self.indexing == 'ssq':
             print("WARNING: For 'ssq' indexing removal of Fock states is not supported.")
             return
 
@@ -623,49 +1029,15 @@ class StateIndexing:
 
         for ind in lin_state_indices:
             self.removed_fock_states[ind] = True
-        self.nmany = self.nmany_ - sum(self.removed_fock_states)
+        self.nmany = self.nmany_ - int(np.sum(self.removed_fock_states))
 
-        chargelst_lin = self.chargelst if self.indexing == 'Lin' else self.chargelst_lin
-        ncharge = self.ncharge
-        for charge in range(ncharge):
-            charge_states = []
-            for j1 in chargelst_lin[charge]:
-                if not self.removed_fock_states[j1]:
-                    charge_states.append(j1)
-                else:
-                    self.j[j1] = None
-            chargelst_lin[charge] = charge_states
-
-        if self.indexing == 'charge' or self.indexing == 'Lin':
-            self.i = flatten(chargelst_lin)
-            self.chargelst = enum_chargelst(chargelst_lin)
-        elif self.indexing == 'sz':
-            nsingle = self.nsingle
-            for charge in range(ncharge):
-                charge_states = []
-                for sz in szrange(charge, nsingle):
-                    szind = sz_to_ind(sz, charge, nsingle)
-                    sz_states = []
-                    for j1 in self.szlst_lin[charge][szind]:
-                        if not self.removed_fock_states[j1]:
-                            sz_states.append(j1)
-                        else:
-                            self.j[j1] = None
-                    charge_states.append(sz_states)
-                self.szlst_lin[charge] = charge_states
-
-            self.chargelst = enum_chargelst(chargelst_lin)
-            self.szlst = enum_szlst(self.szlst_lin)
-            self.i = flatten(flatten(self.szlst_lin))
-
-        for j1 in range(len(self.i)):
-            self.j[self.i[j1]] = j1
-
-        self.qn_ind, self.ind_qn = make_quantum_numbers(self)
-
+        # The lists are made again when they are used
+        self.remove_lists(name for name in LISTS if name != 'states_order')
+        self.make_states()
         self.states_changed = True
 
 
+@cython.cclass
 class StateIndexingPauli(StateIndexing):
     """
     Class for indexing diagonal density matrix elements (Pauli master equation).
@@ -703,73 +1075,20 @@ class StateIndexingPauli(StateIndexing):
             String determining that the states will be augmented by the symmetry.
         """
         StateIndexing.__init__(self, nsingle, indexing, symmetry, nleads)
-        self.shiftlst0 = np.zeros(self.ncharge + 1, dtype=longnp)
-        self.dictdm = np.zeros(self.nmany, dtype=longnp)
-        self.statesdm = None
-        self.mapdm0, self.booldm0 = None, None
-        self.set_statesdm(self.chargelst)
-
-    def set_statesdm(self, statesdm):
-        """
-        Sets the considered many-body states for Pauli master equation calculations.
-
-        Parameters
-        ----------
-        statesdm: list
-            List containing indices of many-body state under consideration.
-        """
-        self.statesdm = statesdm
-        self.statesdm.append([])
-        self.npauli_ = 0
-        for j1 in range(self.ncharge):
-            self.npauli_ += len(statesdm[j1])
-        self.set_dictdm()
-
-        self.states_changed = True
-
-    def set_dictdm(self):
-        """
-        Makes dictdm, shiftlst0 for Pauli master equation indexing.
-        """
-        for j1 in range(self.ncharge):
-            self.shiftlst0[j1 + 1] = self.shiftlst0[j1] + len(self.statesdm[j1])
-            for counter, j2 in enumerate(self.statesdm[j1]):
-                self.dictdm[j2] = counter
-        self.set_mapdm()
+        self.set_all_states()
 
     def set_mapdm(self):
         """
         Reduce the number of diagonal matrix elements by using symmetries.
         """
-
-        # noinspection PyShadowingNames
-        def add_elem(counter, b, bp, charge, dictq=True):
-            bbp = self.get_ind_dm0(b, bp, charge, maptype=0)
-            self.mapdm0[bbp] = counter
-            self.booldm0[bbp] = dictq
-            # if dictq:
-            #     self.inddm0.update({counter:(b, bp)})
-            return counter + 1
-
-        #
-        self.mapdm0 = np.ones(self.npauli_, dtype=longnp) * (-1)
-        self.booldm0 = np.zeros(self.npauli_, dtype=boolnp)
-        # self.inddm0 = {}
-        counter = 0
-        # Diagonal density matrix elements
+        charge: long_t
         for charge in range(self.ncharge):
-            for b in self.statesdm[charge]:
-                if self.indexing == 'ssq':
-                    (b_ch, b_sz, b_ssq, b_alpha) = self.ind_qn[b]
-                    if b_ssq == -b_sz:
-                        add_elem(counter, b, b, charge)
-                        for sz in range(b_sz + 2, b_ssq + 1, 2):
-                            b1 = self.qn_ind[(b_ch, sz, b_ssq, b_alpha)]
-                            add_elem(counter, b1, b1, charge, dictq=False)
-                        counter = counter + 1
-                else:
-                    counter = add_elem(counter, b, b, charge)
-        self.npauli = counter
+            self.shiftlst0_[charge + 1] = self.shiftlst0_[charge] + self.lenlst_[charge]
+        self.number_elements(self.npauli_, False, False)
+
+    def get_element(self, b, bp, charge):
+        """Gives the position of the diagonal density matrix element in mapdm0."""
+        return self.dictdm_[b] + self.shiftlst0_[charge]
 
     def get_ind_dm0(self, b, bp, charge, maptype=1):
         """
@@ -791,18 +1110,110 @@ class StateIndexingPauli(StateIndexing):
             Index of the zeroth order density matrix element.
         """
         if maptype == 0:
-            return self.dictdm[b] + self.shiftlst0[charge]
+            return self.get_element(b, bp, charge)
         elif maptype == 1:
-            return self.mapdm0[self.dictdm[b] + self.shiftlst0[charge]]
+            return self.mapdm0[self.get_element(b, bp, charge)]
         elif maptype == 2:
-            return self.booldm0[self.dictdm[b] + self.shiftlst0[charge]]
+            return self.booldm0[self.get_element(b, bp, charge)]
 
     def remove_fock_states(self, lin_state_indices):
         StateIndexing.remove_fock_states(self, lin_state_indices)
-        self.set_statesdm(self.chargelst)
+        self.set_all_states()
 
 
-class StateIndexingDM(StateIndexing):
+@cython.cclass
+class StateIndexingMatrix(StateIndexing):
+    """
+    Base class for StateIndexingDM and StateIndexingDMc.
+    """
+
+    def __init__(self, nsingle, indexing='Lin', symmetry=None, nleads=0):
+        """
+        Initialization of the StateIndexingDM and StateIndexingDMc classes
+
+        Parameters
+        ----------
+        nsingle : int
+            Number of single-particle states.
+        indexing : str
+            String determining type of the indexing. Possible values are 'Lin', 'charge', 'sz', 'ssq'.
+        symmetry : str
+            String determining that the states will be augmented by the symmetry.
+        """
+        StateIndexing.__init__(self, nsingle, indexing, symmetry, nleads)
+        self.ndm0_tot = comb(2 * nsingle, nsingle)
+        self.ndm1_tot = self.ndm0_tot * nsingle // (nsingle + 1)
+        self.mapdm1 = None
+        self.set_all_states()
+
+    def set_shifts(self):
+        """Makes shiftlst0, which gives the first matrix element of each charge."""
+        charge: long_t
+        for charge in range(self.ncharge):
+            self.shiftlst0_[charge + 1] = self.shiftlst0_[charge] + self.lenlst_[charge] * self.lenlst_[charge]
+
+    def get_ind_dm0(self, b, bp, charge, maptype=1):
+        """
+        Get the index of zeroth order density matrix element.
+
+        Parameters
+        ----------
+        b,bp : int
+            Indices of many-body states within the same charge state.
+        charge : int
+            Charge of b and bp.
+        maptype : int
+            Determines what kind of mapping to use when returning the index.
+
+        Returns
+        -------
+        int
+            Index of the zeroth order density matrix element.
+        """
+        ind = self.get_element(b, bp, charge)
+        if maptype == 0:
+            return ind
+        elif maptype == 1:
+            return self.mapdm0[ind]
+        elif maptype == 2:
+            return self.booldm0[ind]
+        elif maptype == 3 and self.conjdm0 is not None:
+            return self.conjdm0[ind]
+
+    def get_ind_dm1(self, c, b, bcharge):
+        """
+        Get the index of first order density matrix element.
+
+        Parameters
+        ----------
+        c,b : int
+            Indices of many-body states differing by single charge, charge(c)>charge(b).
+        bcharge : int
+            Charge of many-body state b.
+
+        Returns
+        -------
+        int
+            Index of the first order density matrix element.
+        """
+        # l = len(self.statesdm[charge])
+        # i = self.dictdm[c]
+        # j = self.dictdm[b]
+        # shiftas = self.shiftlst1[charge]
+        # print('index is', l*i + j + shiftas)
+        #       b
+        #     -----
+        #   c |   |
+        #     -----
+        return self.lenlst[bcharge] * self.dictdm[c] + self.dictdm[b] + self.shiftlst1[bcharge]
+
+    def remove_fock_states(self, lin_state_indices):
+        StateIndexing.remove_fock_states(self, lin_state_indices)
+        self.set_all_states()
+
+
+@cython.cclass
+class StateIndexingDM(StateIndexingMatrix):
     """
     Class for indexing density matrix elements.
     Separates the off-diagonal density matrix elements into real and imaginary parts.
@@ -860,192 +1271,18 @@ class StateIndexingDM(StateIndexing):
         List showing, which density matrix elements are complex conjugate and are not unique.
     """
 
-    def __init__(self, nsingle, indexing='Lin', symmetry=None, nleads=0):
-        """
-        Initialization of the StateIndexingDM class
-
-        Parameters
-        ----------
-        nsingle : int
-            Number of single-particle states.
-        indexing : str
-            String determining type of the indexing. Possible values are 'Lin', 'charge', 'sz', 'ssq'.
-        symmetry : str
-            String determining that the states will be augmented by the symmetry.
-        """
-        StateIndexing.__init__(self, nsingle, indexing, symmetry, nleads)
-        self.ndm0_tot = int(factorial(2 * self.nsingle) / factorial(self.nsingle) ** 2)
-        self.ndm1_tot = int(self.nsingle / (self.nsingle + 1) * self.ndm0_tot)
-        #
-        self.shiftlst0 = np.zeros(self.ncharge + 1, dtype=longnp)
-        self.shiftlst1 = np.zeros(self.ncharge, dtype=longnp)
-        self.lenlst = np.zeros(self.ncharge, dtype=longnp)
-        self.dictdm = np.zeros(self.nmany, dtype=longnp)
-        #
-        self.statesdm, self.mapdm0, self.mapdm1 = None, None, None
-        self.set_statesdm(self.chargelst)
-
-    def set_statesdm(self, statesdm):
-        """
-        Sets the considered many-body states for density matrix calculations.
-
-        Parameters
-        ----------
-        statesdm: list
-            List containing indices of many-body state under consideration.
-        """
-        self.statesdm = list(statesdm)
-        self.statesdm.append([])
-        self.ndm0_, self.ndm1_, self.npauli_ = 0, 0, 0
-        for j1 in range(self.ncharge):
-            self.npauli_ += len(statesdm[j1])
-            self.ndm0_ += len(statesdm[j1]) ** 2
-            if j1 < self.ncharge - 1:
-                self.ndm1_ += len(statesdm[j1]) * len(statesdm[j1 + 1])
-        self.set_dictdm()
-
-        self.states_changed = True
-
-    def set_dictdm(self):
-        """
-        Makes dictdm, shiftlst0, and shiftlst1 necessary for density-matrix element indexing.
-        """
-        for j1 in range(self.ncharge):
-            self.lenlst[j1] = len(self.statesdm[j1])
-            self.shiftlst0[j1 + 1] = self.shiftlst0[j1] + len(self.statesdm[j1]) ** 2
-            if j1 < self.ncharge - 1:
-                self.shiftlst1[j1 + 1] = self.shiftlst1[j1] + len(self.statesdm[j1]) * len(self.statesdm[j1 + 1])
-            for counter, j2 in enumerate(self.statesdm[j1]):
-                self.dictdm[j2] = counter
-        self.set_mapdm()
-
     def set_mapdm(self):
         """
         Reduce the number of diagonal matrix elements by using symmetries.
         """
-
-        # noinspection PyShadowingNames
-        def add_elem(counter, b, bp, charge, dictq=True, conjq=True):
-            bbp = self.get_ind_dm0(b, bp, charge, maptype=0)
-            self.mapdm0[bbp] = counter
-            self.booldm0[bbp] = dictq
-            self.conjdm0[bbp] = conjq
-            if dictq:
-                self.inddm0.update({counter: (b, bp)})
-            return counter + 1
-
-        #
-        self.mapdm0 = np.ones(self.ndm0_, dtype=longnp) * (-1)
-        self.booldm0 = np.zeros(self.ndm0_, dtype=boolnp)
-        self.conjdm0 = np.zeros(self.ndm0_, dtype=boolnp)
-        self.inddm0 = {}
-        counter = 0
-        # Diagonal density matrix elements
-        for charge in range(self.ncharge):
-            for b in self.statesdm[charge]:
-                if self.indexing == 'ssq':
-                    (b_ch, b_sz, b_ssq, b_alpha) = self.ind_qn[b]
-                    if b_ssq == -b_sz:
-                        add_elem(counter, b, b, charge)
-                        for sz in range(b_sz + 2, b_ssq + 1, 2):
-                            b1 = self.qn_ind[(b_ch, sz, b_ssq, b_alpha)]
-                            add_elem(counter, b1, b1, charge, dictq=False)
-                        counter = counter + 1
-                else:
-                    counter = add_elem(counter, b, b, charge)
-        self.npauli = counter
-        # Off-diagonal density matrix elements
-        for charge in range(self.ncharge):
-            for b, bp in itertools.combinations(self.statesdm[charge], 2):
-                if self.indexing == 'sz':
-                    if self.ind_qn[b][1] == self.ind_qn[bp][1]:
-                        add_elem(counter, bp, b, charge, dictq=False, conjq=False)
-                        counter = add_elem(counter, b, bp, charge)
-                elif self.indexing == 'ssq':
-                    (b_ch, b_sz, b_ssq, b_alpha) = self.ind_qn[b]
-                    (bp_ch, bp_sz, bp_ssq, bp_alpha) = self.ind_qn[bp]
-                    if (b_sz, b_ssq) == (bp_sz, bp_ssq) and b_ssq == -b_sz:
-                        add_elem(counter, bp, b, charge, dictq=False, conjq=False)
-                        add_elem(counter, b, bp, charge)
-                        for sz in range(b_sz + 2, b_ssq + 1, 2):
-                            b1 = self.qn_ind[(b_ch, sz, b_ssq, b_alpha)]
-                            b1p = self.qn_ind[(bp_ch, sz, bp_ssq, bp_alpha)]
-                            add_elem(counter, b1p, b1, charge, dictq=False, conjq=False)
-                            add_elem(counter, b1, b1p, charge, dictq=False)
-                        counter = counter + 1
-                else:
-                    add_elem(counter, bp, b, charge, dictq=False, conjq=False)
-                    counter = add_elem(counter, b, bp, charge)
-        self.ndm0 = counter
+        self.set_shifts()
+        self.number_elements(self.ndm0_, True, True)
         self.ndm0r = self.npauli + 2 * (self.ndm0 - self.npauli)
         self.ndm1 = self.ndm1_
 
-    def get_ind_dm0(self, b, bp, charge, maptype=1):
-        """
-        Get the index of zeroth order density matrix element.
 
-        Parameters
-        ----------
-        b,bp : int
-            Indices of many-body states within the same charge state.
-        charge : int
-            Charge of b and bp.
-        maptype : int
-            Determines what kind of mapping to use when returning the index.
-
-        Returns
-        -------
-        int
-            Index of the zeroth order density matrix element.
-        """
-        # l = len(self.statesdm[charge])
-        # i = self.dictdm[b]
-        # j = self.dictdm[bp]
-        # shiftas = self.shiftlst0[charge]
-        # print('index is', l*i + j + shiftas)
-        ind = self.lenlst[charge] * self.dictdm[b] + self.dictdm[bp] + self.shiftlst0[charge]
-        if maptype == 0:
-            return ind
-        elif maptype == 1:
-            return self.mapdm0[ind]
-        elif maptype == 2:
-            return self.booldm0[ind]
-        elif maptype == 3:
-            return self.conjdm0[ind]
-
-    def get_ind_dm1(self, c, b, bcharge):
-        """
-        Get the index of first order density matrix element.
-
-        Parameters
-        ----------
-        c,b : int
-            Indices of many-body states differing by single charge, charge(c)>charge(b).
-        bcharge : int
-            Charge of many-body state b.
-
-        Returns
-        -------
-        int
-            Index of the first order density matrix element.
-        """
-        # l = len(self.statesdm[charge])
-        # i = self.dictdm[c]
-        # j = self.dictdm[b]
-        # shiftas = self.shiftlst1[charge]
-        # print('index is', l*i + j + shiftas)
-        #       b
-        #     -----
-        #   c |   |
-        #     -----
-        return self.lenlst[bcharge] * self.dictdm[c] + self.dictdm[b] + self.shiftlst1[bcharge]
-
-    def remove_fock_states(self, lin_state_indices):
-        StateIndexing.remove_fock_states(self, lin_state_indices)
-        self.set_statesdm(self.chargelst)
-
-
-class StateIndexingDMc(StateIndexing):
+@cython.cclass
+class StateIndexingDMc(StateIndexingMatrix):
     """
     Class for indexing density matrix elements.
     Does not separates the off-diagonal density matrix elements into real and imaginary parts,
@@ -1057,181 +1294,12 @@ class StateIndexingDMc(StateIndexing):
     Same as in StateIndexingDM.
     """
 
-    def __init__(self, nsingle, indexing='Lin', symmetry=None, nleads=0):
-        """
-        Initialization of the StateIndexingDMc class
-
-        Parameters
-        ----------
-        nsingle : int
-            Number of single-particle states.
-        indexing : str
-            String determining type of the indexing. Possible values are 'Lin', 'charge', 'sz', 'ssq'.
-        symmetry : str
-            String determining that the states will be augmented by the symmetry.
-        """
-        StateIndexing.__init__(self, nsingle, indexing, symmetry, nleads)
-        self.ndm0_tot = int(factorial(2 * self.nsingle) / factorial(self.nsingle) ** 2)
-        self.ndm1_tot = int(self.nsingle / (self.nsingle + 1) * self.ndm0_tot)
-        #
-        self.shiftlst0 = np.zeros(self.ncharge + 1, dtype=longnp)
-        self.shiftlst1 = np.zeros(self.ncharge, dtype=longnp)
-        self.lenlst = np.zeros(self.ncharge, dtype=longnp)
-        self.dictdm = np.zeros(self.nmany, dtype=longnp)
-        #
-        self.statesdm, self.mapdm0, self.mapdm1 = None, None, None
-        self.set_statesdm(self.chargelst)
-
-    def set_statesdm(self, statesdm):
-        """
-        Sets the considered many-body states for density matrix calculations.
-
-        Parameters
-        ----------
-        statesdm: list
-            List containing indices of many-body state under consideration.
-        """
-        self.statesdm = statesdm
-        self.statesdm.append([])
-        self.ndm0_, self.ndm1_, self.npauli_ = 0, 0, 0
-        for j1 in range(self.ncharge):
-            self.npauli_ += len(statesdm[j1])
-            self.ndm0_ += len(statesdm[j1]) ** 2
-            if j1 < self.ncharge - 1:
-                self.ndm1_ += len(statesdm[j1]) * len(statesdm[j1 + 1])
-        self.set_dictdm()
-
-        self.states_changed = True
-
-    def set_dictdm(self):
-        """
-        Makes dictdm, shiftlst0, and shiftlst1 necessary for density-matrix element indexing.
-        """
-        for j1 in range(self.ncharge):
-            self.lenlst[j1] = len(self.statesdm[j1])
-            self.shiftlst0[j1 + 1] = self.shiftlst0[j1] + len(self.statesdm[j1]) ** 2
-            if j1 < self.ncharge - 1:
-                self.shiftlst1[j1 + 1] = self.shiftlst1[j1] + len(self.statesdm[j1]) * len(self.statesdm[j1 + 1])
-            for counter, j2 in enumerate(self.statesdm[j1]):
-                self.dictdm[j2] = counter
-        self.set_mapdm()
-
     def set_mapdm(self):
         """
         Reduce the number of diagonal matrix elements by using symmetries.
         """
-
-        # noinspection PyShadowingNames
-        def add_elem(counter, b, bp, charge, dictq=True):
-            bbp = self.get_ind_dm0(b, bp, charge, maptype=0)
-            self.mapdm0[bbp] = counter
-            self.booldm0[bbp] = dictq
-            if dictq:
-                self.inddm0.update({counter: (b, bp)})
-            return counter + 1
-
-        #
-        self.mapdm0 = np.ones(self.ndm0_, dtype=longnp) * (-1)
-        self.booldm0 = np.zeros(self.ndm0_, dtype=boolnp)
+        self.set_shifts()
+        self.number_elements(self.ndm0_, True, False)
         self.conjdm0 = None
-        self.inddm0 = {}
-        counter = 0
-        # Diagonal density matrix elements
-        for charge in range(self.ncharge):
-            for b in self.statesdm[charge]:
-                if self.indexing == 'ssq':
-                    (b_ch, b_sz, b_ssq, b_alpha) = self.ind_qn[b]
-                    if b_ssq == -b_sz:
-                        add_elem(counter, b, b, charge)
-                        for sz in range(b_sz + 2, b_ssq + 1, 2):
-                            b1 = self.qn_ind[(b_ch, sz, b_ssq, b_alpha)]
-                            add_elem(counter, b1, b1, charge, dictq=False)
-                        counter = counter + 1
-                else:
-                    counter = add_elem(counter, b, b, charge)
-        self.npauli = counter
-        # self.npauli = 0
-        # Off-diagonal density matrix elements
-        for charge in range(self.ncharge):
-            # for b, bp in itertools.product(self.statesdm[charge], self.statesdm[charge]):
-            for b, bp in itertools.permutations(self.statesdm[charge], 2):
-                if self.indexing == 'sz':
-                    if self.ind_qn[b][1] == self.ind_qn[bp][1]:
-                        counter = add_elem(counter, b, bp, charge)
-                elif self.indexing == 'ssq':
-                    (b_ch, b_sz, b_ssq, b_alpha) = self.ind_qn[b]
-                    (bp_ch, bp_sz, bp_ssq, bp_alpha) = self.ind_qn[bp]
-                    if (b_sz, b_ssq) == (bp_sz, bp_ssq) and b_ssq == -b_sz:
-                        add_elem(counter, b, bp, charge)
-                        for sz in range(b_sz + 2, b_ssq + 1, 2):
-                            b1 = self.qn_ind[(b_ch, sz, b_ssq, b_alpha)]
-                            b1p = self.qn_ind[(bp_ch, sz, bp_ssq, bp_alpha)]
-                            add_elem(counter, b1, b1p, charge, dictq=False)
-                        counter = counter + 1
-                else:
-                    counter = add_elem(counter, b, bp, charge)
-        self.ndm0 = counter
         self.ndm0r = self.npauli + 2 * (self.ndm0 - self.npauli)
         self.ndm1 = self.ndm1_
-
-    def get_ind_dm0(self, b, bp, charge, maptype=1):
-        """
-        Get the index of zeroth order density matrix element.
-
-        Parameters
-        ----------
-        b,bp : int
-            Indices of many-body states within the same charge state.
-        charge : int
-            Charge of b and bp.
-        maptype : int
-            Determines what kind of mapping to use when returning the index.
-
-        Returns
-        -------
-        int
-            Index of the zeroth order density matrix element.
-        """
-        # l = len(self.statesdm[charge])
-        # i = self.dictdm[b]
-        # j = self.dictdm[bp]
-        # shiftas = self.shiftlst0[charge]
-        # print('index is', l*i + j + shiftas)
-        ind = self.lenlst[charge] * self.dictdm[b] + self.dictdm[bp] + self.shiftlst0[charge]
-        if maptype == 0:
-            return ind
-        elif maptype == 1:
-            return self.mapdm0[ind]
-        elif maptype == 2:
-            return self.booldm0[ind]
-
-    def get_ind_dm1(self, c, b, bcharge):
-        """
-        Get the index of first order density matrix element.
-
-        Parameters
-        ----------
-        c,b : int
-            Indices of many-body states differing by single charge, charge(c)>charge(b).
-        bcharge : int
-            Charge of many-body state b.
-
-        Returns
-        -------
-        int
-            Index of the first order density matrix element.
-        """
-        # l = len(self.statesdm[charge])
-        # i = self.dictdm[c]
-        # j = self.dictdm[b]
-        # shiftas = self.shiftlst1[charge]
-        # print('index is', l*i + j + shiftas)
-        #       b
-        #     -----
-        #   c |   |
-        #     -----
-        return self.lenlst[bcharge] * self.dictdm[c] + self.dictdm[b] + self.shiftlst1[bcharge]
-
-    def remove_fock_states(self, lin_state_indices):
-        StateIndexing.remove_fock_states(self, lin_state_indices)
-        self.set_statesdm(self.chargelst)

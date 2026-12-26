@@ -111,10 +111,17 @@ installed in editable mode, pytest, and the linters of the dependency group
 $ uv run pytest --pyargs qmeq
 ```
 
-and the Python files checked by calling `uv run ruff check`. When a `*.pyx` or
-`*.pxd` file changes, uv rebuilds the Cython extensions on the next `uv run`,
-which takes a few minutes. The packages for the documentation are installed
-with `uv sync --group docs`.
+and the Python files checked by calling `uv run ruff check`. The packages for
+the documentation are installed with `uv sync --group docs`.
+
+QmeQ contains Cython code in two styles:
+
+* `*.pyx` files with the traditional Cython syntax,
+* `*.py` files with the pure Python syntax of Cython 3. These have a `*.pxd`
+  file with the same name, and are compiled like the `*.pyx` files.
+
+When one of these files changes, uv rebuilds the Cython extensions on the next
+`uv run`, which takes a few minutes.
 
 Documentation
 -------------

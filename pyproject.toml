@@ -83,6 +83,8 @@ cache-keys = [
     { file = "scripts/*.py" },
     { file = "src/**/*.pyx" },
     { file = "src/**/*.pxd" },
+    # The extensions written in the Python syntax of Cython 3
+    { file = "src/qmeq/indexing.py" },
 ]
 
 [tool.ruff]
