@@ -29,6 +29,7 @@ cdef class OperatorTerm:
     cdef long_t get_state(self, long_t state) noexcept nogil
     cdef complex_t get_value(self, long_t state) noexcept nogil
 
+    cdef int add_to_matrix(self, complex_t[:, ::1] matrix, StateIndexing si) except -1
     cdef int add_to_blocks(
         self, complex_t[::1] blocks, long_t[::1] offsets, bool_t[::1] is_used, StateIndexing si
     ) except -1

@@ -27,6 +27,7 @@ from qmeq.operators import add_operator
 from qmeq.qdot import operator_sm
 from qmeq.qdot import operator_sp
 from qmeq.qdot import operator_ssquare
+from qmeq.rotation import flatten_arrays
 
 EPS = 1e-13
 INDEXINGS = ['Lin', 'charge', 'sz', 'ssq']
@@ -320,10 +321,14 @@ def test_matrices_are_made_when_used():
     # There are 2**40 states, so there is no memory for a matrix or a list of them
     si = StateIndexing(40)
     qd = QuantumDot({(0, 0): 1.0}, {}, si)
+    leads = LeadsTunneling(1, {(0, 0): 0.1}, si, [0.0], [1.0], [60.0])
     qd.add(hsingle={(0, 0): 0.5})
     qd.change(hsingle={(0, 39): 0.3}, coulomb={(0, 1, 1, 0): 2.0})
+    leads.add(tleads={(0, 0): 0.1})
+    leads.change(tleads={(0, 39): 0.4})
     assert qd.hsingle == {(0, 0): 1.5, (0, 39): 0.3}
     assert qd.coulomb == {(0, 1, 1, 0): 2.0}
+    assert leads.tleads == {(0, 0): 0.2, (0, 39): 0.4}
 
 
 @pytest.mark.parametrize('indexing', INDEXINGS)
@@ -525,11 +530,23 @@ def make_solved_system():
     return system
 
 
+def set_wrong_number_of_leads(system):
+    system.si.nleads = 50
+
+
 @pytest.mark.parametrize(
     'change, error',
     [
+        (lambda system: setattr(system.leads, 'mulst', np.zeros(1)), IndexError),
+        (lambda system: system.change(mulst={2: 0.1}), IndexError),
+        (lambda system: system.change(mulst={-3: 0.1}), IndexError),
         (lambda system: setattr(system.qd, 'Ea', np.zeros(2)), ValueError),
+        (lambda system: setattr(system.leads, 'Tba0', np.zeros((1, 2, 2))), ValueError),
+        (lambda system: setattr(system.leads, 'Tba', np.zeros((1, 2, 2), dtype=complex)), ValueError),
+        (set_wrong_number_of_leads, IndexError),
         (lambda system: system.si.remove_fock_states([1, 2, 3, 7]), ValueError),
+        (lambda system: system.leads.rotate(system.qd.vecslst[:2]), ValueError),
+        (lambda system: system.leads.rotate([vecs[:1] for vecs in system.qd.vecslst]), ValueError),
         (lambda system: setitem(system.qd.hamlst, 1, np.eye(3)), ValueError),
         (lambda system: setattr(system.qd, 'hamlst', [np.eye(4)]), ValueError),
         (lambda system: system.qd.diagonalise_charge(17), IndexError),
@@ -584,6 +601,30 @@ def test_copies_of_solved_system(copied):
     assert np.allclose(qd.Ea, system.qd.Ea, atol=EPS, rtol=0)
     assert np.allclose(abs(leads.Tba), abs(system.leads.Tba), atol=EPS, rtol=0)
     assert np.allclose(abs(baths.Vbbp), abs(system.baths.Vbbp), atol=EPS, rtol=0)
+
+
+@pytest.mark.parametrize('indexing', INDEXINGS)
+def test_new_matrices_of_the_user(indexing):
+    # A new matrix is used in the same way as changed elements
+    systems = [Builder(**make_spinful_parameters() | {'indexing': indexing}) for _ in range(3)]
+    for system in systems:
+        system.solve()
+    hamlst = copy.deepcopy(systems[0].qd.hamlst)
+    for ham in flatten_arrays(hamlst):
+        if ham is not None:
+            ham += 0.3 * np.diag(np.arange(len(ham)))
+    for charge, ham in enumerate(hamlst):
+        systems[0].qd.hamlst[charge] = ham
+    systems[1].qd.hamlst = hamlst
+    for old, new in zip(flatten_arrays(systems[2].qd.hamlst), flatten_arrays(hamlst)):
+        if old is not None:
+            old[:] = new
+    energies = systems[2].Ea.copy()
+    for system in systems:
+        system.solve()
+    assert np.allclose(systems[0].Ea, systems[2].Ea, atol=EPS, rtol=0)
+    assert np.allclose(systems[1].Ea, systems[2].Ea, atol=EPS, rtol=0)
+    assert not np.allclose(systems[2].Ea, energies)
 
 
 def test_methods_of_the_user():

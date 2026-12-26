@@ -20,6 +20,9 @@ src/qmeq/pylintrc
 src/qmeq/indexing.c
 src/qmeq/operators.c
 src/qmeq/qdot.c
+src/qmeq/rotation.c
+src/qmeq/leadstun.c
+src/qmeq/baths.c
 src/qmeq/specfunc/c_specfunc.c
 src/qmeq/specfunc/c_specfunc_elph.c
 src/qmeq/approach/c_aprclass.c

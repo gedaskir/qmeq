@@ -87,6 +87,9 @@ cache-keys = [
     { file = "src/qmeq/indexing.py" },
     { file = "src/qmeq/operators.py" },
     { file = "src/qmeq/qdot.py" },
+    { file = "src/qmeq/rotation.py" },
+    { file = "src/qmeq/leadstun.py" },
+    { file = "src/qmeq/baths.py" },
 ]
 
 [tool.ruff]

@@ -1,8 +1,18 @@
-"""Module for defining tunneling amplitudes from quantum dot to leads."""
+# cython: boundscheck=False
+# cython: cdivision=True
+# cython: initializedcheck=False
+# cython: wraparound=False
+
+"""
+Module for defining tunneling amplitudes from quantum dot to leads.
+
+LeadsTunneling is a Cython class, and its attributes are declared in leadstun.pxd.
+"""
 
 import itertools
 import numbers
 
+import cython
 import numpy as np
 
 from .indexing import szrange
@@ -11,8 +21,18 @@ from .indexing import sz_to_ind
 from .indexing import ssq_to_ind
 
 from .operators import add_operator
+from .operators import is_c_array
 
 from .wrappers.mytypes import doublenp
+
+from cython.cimports.qmeq.indexing import StateIndexing
+from cython.cimports.qmeq.operators import OperatorTerm
+from cython.cimports.qmeq.operators import add_values
+from cython.cimports.qmeq.operators import get_index
+from cython.cimports.qmeq.operators import update_values
+from cython.cimports.qmeq.rotation import Coupling
+from cython.cimports.qmeq.wrappers.c_mytypes import complex_t
+from cython.cimports.qmeq.wrappers.c_mytypes import double_t
 
 
 def construct_Tba(leads, tleads, Tba_=None):
@@ -107,6 +127,7 @@ def construct_full_pmtr(vecslst, si, mtype=complex):
     return pmtr
 
 
+@cython.wraparound(True)
 def rotate_Tba(Tba0, vecslst, si, indexing=None, mtype=complex):
     """
     Rotates tunneling amplitude matrix Tba0 in Fock basis to Tba,
@@ -383,7 +404,26 @@ def make_array_dlst(dlst_old, dlst, si, npar=None, use_symmetry=True):
 # ---------------------------------------------------------------------------------------------------
 
 
-class LeadsTunneling:
+@cython.cfunc
+@cython.exceptval(-1, check=False)
+def change_values(values: double_t[::1], new_values: dict, si: StateIndexing) -> cython.int:
+    """Changes some of the chemical potentials or temperatures in place."""
+    nleads: cython.Py_ssize_t = si.nleads_sym
+    i: cython.Py_ssize_t
+    value: double_t
+    if values.shape[0] < si.nleads:
+        raise IndexError(f'There are only {values.shape[0]} values for {si.nleads} leads')
+    for i, value in new_values.items():
+        i = get_index(i, nleads)
+        values[i] = value
+        if si.nleads > nleads:
+            # For symmetry='spin' the second half has the same values
+            values[i + nleads] = value
+    return 0
+
+
+@cython.cclass
+class LeadsTunneling(Coupling):
     """
     Class for defining tunneling amplitude from leads to the quantum dot.
 
@@ -417,18 +457,81 @@ class LeadsTunneling:
         si.nleads = nleads
         si.nleads_sym = nleads // 2 if si.symmetry == 'spin' else nleads
         #
-        self.si = si
+        Coupling.__init__(self, si, mtype, True)
         self.tleads = make_tleads_dict(tleads, si)
         self.tleads_array = make_tleads_array(self.tleads, si)
         self.mulst = make_array(None, mulst, si)
         self.tlst = make_array(None, tlst, si)
         self.dlst = make_array_dlst(None, dlst, si)
-        self.mtype = mtype
-        self._init_coupling()
 
-    def _init_coupling(self):
-        self.Tba0 = construct_Tba(self, self.tleads)
-        self.Tba = np.array(self.Tba0)
+    def __getstate__(self):
+        lists = self.tleads, self.tleads_array, self.mulst_, self.tlst_, self.dlst
+        return *lists, Coupling.__getstate__(self)
+
+    def __setstate__(self, state):
+        self.tleads, self.tleads_array, self.mulst, self.tlst, self.dlst, coupling = state
+        Coupling.__setstate__(self, coupling)
+
+    # region Attributes for the user
+
+    @property
+    def mulst(self):
+        return self.mulst_
+
+    @mulst.setter
+    def mulst(self, value):
+        self.mulst_, self.mulst_view = value, value if is_c_array(value, doublenp, 1) else None
+
+    @property
+    def tlst(self):
+        return self.tlst_
+
+    @tlst.setter
+    def tlst(self, value):
+        self.tlst_, self.tlst_view = value, value if is_c_array(value, doublenp, 1) else None
+
+    @property
+    def Tba0(self):
+        self.prepare()
+        return self.get_matrices(self.fock_)
+
+    @Tba0.setter
+    def Tba0(self, value):
+        self.set_fock(value)
+
+    @property
+    def Tba(self):
+        self.prepare_eigen()
+        return self.get_matrices(self.eigen_)
+
+    @Tba.setter
+    def Tba(self, value):
+        self.set_eigen(value)
+
+    # endregion
+
+    def get_nmatrices(self):
+        return self.indexing.nleads
+
+    def get_values(self):
+        return self.tleads
+
+    def add_terms(self, values):
+        """Adds the single-particle tunneling amplitudes to the many-body matrices in Fock basis."""
+        term: OperatorTerm = self.term
+        lead: cython.Py_ssize_t
+        state: cython.Py_ssize_t
+        value: complex_t
+        for (lead, state), value in values.items():
+            lead = get_index(lead, self.fock.shape[0])
+            # Add an electron to the single particle state, and the hermitian conjugate, which removes it
+            term.start(value)
+            term.create(state)
+            term.add_to_matrix(self.fock[lead], self.indexing)
+            term.start(value.conjugate())
+            term.annihilate(state)
+            term.add_to_matrix(self.fock[lead], self.indexing)
+        return 0
 
     def add(self, tleads=None, mulst=None, tlst=None, dlst=None, updateq=True, lstq=True):
         """
@@ -456,13 +559,12 @@ class LeadsTunneling:
         if tleads is not None:
             if updateq:
                 tleads = make_tleads_dict(tleads, self.si)
-                for j0 in tleads:
-                    if j0 in self.tleads:
-                        self.tleads[j0] += tleads[j0]
-                    else:
-                        self.tleads.update({j0: tleads[j0]})
+                add_values(self.tleads, tleads)
                 self.tleads_array = make_tleads_array(self.tleads, self.si)
-            self.Tba0 = construct_Tba(self, tleads, self.Tba0)
+            # Without the many-body matrix the new values are included when it is made
+            if not updateq or self.fock_ is not None:
+                self.prepare()
+                self.add_terms(tleads)
 
     def change(self, tleads=None, mulst=None, tlst=None, dlst=None):
         """
@@ -476,29 +578,23 @@ class LeadsTunneling:
             For example, tleads[(lead, state)] = the new value.
         """
         if mulst is not None:
-            self.mulst[:] = make_array(self.mulst, mulst, self.si)
+            if self.mulst_view is not None and isinstance(mulst, dict):
+                change_values(self.mulst_view, mulst, self.indexing)
+            else:
+                self.mulst_[:] = make_array(self.mulst_, mulst, self.indexing)
         if tlst is not None:
-            self.tlst[:] = make_array(self.tlst, tlst, self.si)
+            if self.tlst_view is not None and isinstance(tlst, dict):
+                change_values(self.tlst_view, tlst, self.indexing)
+            else:
+                self.tlst_[:] = make_array(self.tlst_, tlst, self.indexing)
         if dlst is not None:
-            self.dlst[:] = make_array_dlst(self.dlst, dlst, self.si)
+            self.dlst[:] = make_array_dlst(self.dlst, dlst, self.indexing)
         #
         if tleads is not None:
-            tleads = make_tleads_dict(tleads, self.si, True)
-            # Find the differences from the previous tunneling amplitudes
-            tleads_add = {}
-            for j0 in tleads:
-                if j0 in self.tleads:
-                    tleads_diff = tleads[j0] - self.tleads[j0]
-                    if tleads_diff != 0:
-                        tleads_add.update({j0: tleads_diff})
-                        self.tleads[j0] += tleads_diff
-                else:
-                    tleads_diff = tleads[j0]
-                    if tleads_diff != 0:
-                        tleads_add.update({j0: tleads_diff})
-                        self.tleads.update({j0: tleads_diff})
-            # Add the differences
-            self.add(tleads_add, updateq=False, lstq=False)
+            # Find the differences from the previous tunneling amplitudes, and add them
+            changes = update_values(self.tleads, make_tleads_dict(tleads, self.indexing, True), True)
+            if self.fock_ is not None:
+                self.add_terms(changes)
 
     def rotate(self, vecslst, indexing=None):
         """
@@ -512,7 +608,7 @@ class LeadsTunneling:
         indexing : string
             Specifies what kind of rotation procedure to use. Default is si.indexing.
         """
-        self.Tba[:] = rotate_Tba(self.Tba0, vecslst, self.si, indexing, self.mtype)
+        self.rotate_lists(vecslst, indexing, rotate_Tba)
 
     def use_Tba0(self):
         """
@@ -533,10 +629,14 @@ class LeadsTunneling:
         mtype : type
             Defines type of Tba0 and Tba matrices. For example, float, complex, etc.
         """
-        si = self.si
+        si = self.indexing
+        is_same_size = nleads == si.nleads
         si.nleads = nleads
         si.nleads_sym = nleads // 2 if si.symmetry == 'spin' else nleads
         self.tleads = make_tleads_dict(tleads, si)
-        self.tleads_array = make_tleads_array(tleads, self.si)
+        self.tleads_array = make_tleads_array(tleads, si)
         self.mtype = mtype
-        self.Tba0 = construct_Tba(self, tleads)
+        # The matrix Tba is used by the approaches, so it is kept if it is possible
+        eigen = self.eigen_ if is_same_size else None
+        self.reset()
+        self.set_eigen(eigen)

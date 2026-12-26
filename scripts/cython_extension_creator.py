@@ -34,6 +34,9 @@ class CythonExtensionCreator:
         'src/qmeq/indexing.c',
         'src/qmeq/operators.c',
         'src/qmeq/qdot.c',
+        'src/qmeq/rotation.c',
+        'src/qmeq/leadstun.c',
+        'src/qmeq/baths.c',
         'src/qmeq/approach/c_aprclass.c',
         'src/qmeq/approach/c_kernel_handler.c',
         # base

@@ -1,7 +1,18 @@
-"""Module for defining electron-phonon coupling."""
+# cython: boundscheck=False
+# cython: cdivision=True
+# cython: initializedcheck=False
+# cython: wraparound=False
 
-import numpy as np
+"""
+Module for defining electron-phonon coupling.
+
+PhononBaths is a Cython class, and its attributes are declared in baths.pxd.
+"""
+
 import itertools
+
+import cython
+import numpy as np
 
 from .indexing import szrange
 from .indexing import sz_to_ind
@@ -9,6 +20,13 @@ from .leadstun import construct_full_pmtr
 from .leadstun import make_array
 from .leadstun import make_array_dlst
 from .operators import add_operator
+
+from cython.cimports.qmeq.operators import OperatorTerm
+from cython.cimports.qmeq.operators import add_values
+from cython.cimports.qmeq.operators import get_index
+from cython.cimports.qmeq.operators import update_values
+from cython.cimports.qmeq.rotation import Coupling
+from cython.cimports.qmeq.wrappers.c_mytypes import complex_t
 
 
 def elph_construct_Vbbp(baths, velph, Vbbp_=None):
@@ -49,6 +67,7 @@ def elph_construct_Vbbp(baths, velph, Vbbp_=None):
     return Vbbp
 
 
+@cython.wraparound(True)
 def elph_rotate_Vbbp(Vbbp0, vecslst, si, indexing=None, mtype=complex):
     """
     Rotates electron-phonon coupling matrix Vbbp0 in Fock basis to Vbbp,
@@ -163,7 +182,8 @@ def make_velph_dict(velph, si, add_zeros=False):
         return velph_dict
 
 
-class PhononBaths:
+@cython.cclass
+class PhononBaths(Coupling):
     """
     Class for defining electron-phonon couplings from baths to the quantum dot.
 
@@ -192,21 +212,60 @@ class PhononBaths:
     """
 
     def __init__(self, nbaths, velph, si, tlst_ph, dlst_ph, bath_func=None, mtype=complex):
-        """Initialization of the LeadsTunneling class."""
+        """Initialization of the PhononBaths class."""
         si.nbaths = nbaths
         #
-        self.si = si
+        Coupling.__init__(self, si, mtype, False)
         self.velph = make_velph_dict(velph, si)
-        self.si.nbaths = nbaths
         self.tlst_ph = make_array(None, tlst_ph, si, nbaths, False)
         self.dlst_ph = make_array_dlst(None, dlst_ph, si, nbaths, False)
         self.bath_func = bath_func
-        self.mtype = mtype
-        self._init_coupling()
 
-    def _init_coupling(self):
-        self.Vbbp0 = elph_construct_Vbbp(self, self.velph)
-        self.Vbbp = np.array(self.Vbbp0)
+    def __getstate__(self):
+        return self.velph, self.tlst_ph, self.dlst_ph, self.bath_func, Coupling.__getstate__(self)
+
+    def __setstate__(self, state):
+        self.velph, self.tlst_ph, self.dlst_ph, self.bath_func, coupling = state
+        Coupling.__setstate__(self, coupling)
+
+    @property
+    def Vbbp0(self):
+        self.prepare()
+        return self.get_matrices(self.fock_)
+
+    @Vbbp0.setter
+    def Vbbp0(self, value):
+        self.set_fock(value)
+
+    @property
+    def Vbbp(self):
+        self.prepare_eigen()
+        return self.get_matrices(self.eigen_)
+
+    @Vbbp.setter
+    def Vbbp(self, value):
+        self.set_eigen(value)
+
+    def get_nmatrices(self):
+        return self.indexing.nbaths
+
+    def get_values(self):
+        return self.velph
+
+    def add_terms(self, values):
+        """Adds the single-particle couplings to the many-body matrices in Fock basis."""
+        term: OperatorTerm = self.term
+        bath: cython.Py_ssize_t
+        i: cython.Py_ssize_t
+        j: cython.Py_ssize_t
+        value: complex_t
+        for (bath, i, j), value in values.items():
+            # Remove particle from j single particle state, add particle in i single particle state
+            term.start(value)
+            term.annihilate(j)
+            term.create(i)
+            term.add_to_matrix(self.fock[get_index(bath, self.fock.shape[0])], self.indexing)
+        return 0
 
     def add(self, velph=None, tlst_ph=None, dlst_ph=None, updateq=True, lstq=True):
         """
@@ -228,20 +287,20 @@ class PhononBaths:
         lstq : bool
             Determines if the values will be added to tlst_ph, dlst_ph.
         """
+        nbaths = self.indexing.nbaths
         if lstq:
             if tlst_ph is not None:
-                self.tlst_ph += make_array(None, tlst_ph, self.si, self.si.nbaths, False)
+                self.tlst_ph += make_array(None, tlst_ph, self.indexing, nbaths, False)
             if dlst_ph is not None:
-                self.dlst_ph += make_array_dlst(None, dlst_ph, self.si, self.si.nbaths, False)
+                self.dlst_ph += make_array_dlst(None, dlst_ph, self.indexing, nbaths, False)
         if velph is not None:
             if updateq:
-                velph = make_velph_dict(velph, self.si)
-                for j0 in velph:
-                    if j0 in self.velph:
-                        self.velph[j0] += velph[j0]
-                    else:
-                        self.velph.update({j0: velph[j0]})
-            self.Vbbp0 = elph_construct_Vbbp(self, velph, self.Vbbp0)
+                velph = make_velph_dict(velph, self.indexing)
+                add_values(self.velph, velph)
+            # Without the many-body matrix the new values are included when it is made
+            if not updateq or self.fock_ is not None:
+                self.prepare()
+                self.add_terms(velph)
 
     def change(self, velph=None, tlst_ph=None, dlst_ph=None):
         """
@@ -258,28 +317,17 @@ class PhononBaths:
         dlst_ph : dict, list or ndarray
             Dictionary, list or numpy array containing bandwidths of the phonon baths.
         """
+        nbaths = self.indexing.nbaths
         if tlst_ph is not None:
-            self.tlst_ph[:] = make_array(self.tlst_ph, tlst_ph, self.si, self.si.nbaths, False)
+            self.tlst_ph[:] = make_array(self.tlst_ph, tlst_ph, self.indexing, nbaths, False)
         if dlst_ph is not None:
-            self.dlst_ph[:] = make_array_dlst(self.dlst_ph, dlst_ph, self.si, self.si.nbaths, False)
+            self.dlst_ph[:] = make_array_dlst(self.dlst_ph, dlst_ph, self.indexing, nbaths, False)
         #
         if velph is not None:
-            velph = make_velph_dict(velph, self.si, True)
-            # Find the differences from the previous electron-phonon coupling
-            velph_add = {}
-            for j0 in velph:
-                if j0 in self.velph:
-                    velph_diff = velph[j0] - self.velph[j0]
-                    if velph_diff != 0:
-                        velph_add.update({j0: velph_diff})
-                        self.velph[j0] += velph_diff
-                else:
-                    velph_diff = velph[j0]
-                    if velph_diff != 0:
-                        velph_add.update({j0: velph_diff})
-                        self.velph.update({j0: velph_diff})
-            # Add the differences
-            self.add(velph_add, updateq=False, lstq=False)
+            # Find the differences from the previous electron-phonon coupling, and add them
+            changes = update_values(self.velph, make_velph_dict(velph, self.indexing, True), True)
+            if self.fock_ is not None:
+                self.add_terms(changes)
 
     def rotate(self, vecslst, indexing=None):
         """
@@ -293,7 +341,7 @@ class PhononBaths:
         indexing : string
             Specifies what kind of rotation procedure to use. Default is si.indexing.
         """
-        self.Vbbp[:] = elph_rotate_Vbbp(self.Vbbp0, vecslst, self.si, indexing, self.mtype)
+        self.rotate_lists(vecslst, indexing, elph_rotate_Vbbp)
 
     def use_Vbbp0(self):
         """
@@ -314,8 +362,11 @@ class PhononBaths:
         mtype : type
             Defines type of Vbbp0 and Vbbp matrices. For example, float, complex, etc.
         """
-        si = self.si
-        si.nbaths = nbaths
-        self.velph = make_velph_dict(velph, si)
+        is_same_size = nbaths == self.indexing.nbaths
+        self.indexing.nbaths = nbaths
+        self.velph = make_velph_dict(velph, self.indexing)
         self.mtype = mtype
-        self.Vbbp0 = elph_construct_Vbbp(self, velph)
+        # The matrix Vbbp is used by the approaches, so it is kept if it is possible
+        eigen = self.eigen_ if is_same_size else None
+        self.reset()
+        self.set_eigen(eigen)

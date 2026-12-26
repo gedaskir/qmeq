@@ -175,6 +175,33 @@ class OperatorTerm:
         """Gives the matrix element between the state and get_state(state)."""
         return -self.value if is_odd(state & self.sign_bits) else self.value
 
+    def add_to_matrix(self, matrix, si):
+        """
+        Adds the matrix elements between all many-body states.
+
+        Parameters
+        ----------
+        matrix : ndarray
+            (Modifies) nmany by nmany array.
+        si : StateIndexing
+            StateIndexing object.
+        """
+        col: long_t
+        row: long_t
+        state: long_t
+        if self.value == 0:
+            return 0
+        if matrix.shape[0] < si.states.shape[0] or matrix.shape[1] < si.states.shape[0]:
+            raise ValueError(f'The matrix is too small for {si.states.shape[0]} many-body states')
+        for col in range(si.states.shape[0]):
+            state = si.states[col]
+            if self.acts_on(state):
+                row = si.numbers[self.get_state(state)]
+                # The number is -1 for the removed states
+                if row >= 0:
+                    matrix[row, col] += self.get_value(state)
+        return 0
+
     def add_to_blocks(self, blocks, offsets, is_used, si):
         """
         Adds the matrix elements to a matrix, which has only blocks on the diagonal.
