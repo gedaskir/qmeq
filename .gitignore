@@ -18,6 +18,7 @@ docs/index.html.lnk
 docs/run.bat
 src/qmeq/pylintrc
 src/qmeq/indexing.c
+src/qmeq/operators.c
 src/qmeq/specfunc/c_specfunc.c
 src/qmeq/specfunc/c_specfunc_elph.c
 src/qmeq/approach/c_aprclass.c

@@ -18,6 +18,7 @@ from qmeq import StateIndexingDMc
 from qmeq import StateIndexingPauli
 from qmeq.indexing import szrange
 from qmeq.leadstun import construct_full_pmtr
+from qmeq.operators import add_operator
 from qmeq.qdot import operator_sm
 from qmeq.qdot import operator_sp
 from qmeq.qdot import operator_ssquare
@@ -76,6 +77,40 @@ def check_like_new(system, **parameters):
     assert np.allclose(system.Ea, new.Ea, atol=EPS, rtol=0)
     assert np.allclose(system.current, new.current, atol=EPS, rtol=0)
     assert np.allclose(system.energy_current, new.energy_current, atol=EPS, rtol=0)
+
+
+@pytest.mark.parametrize('dtype', [np.float32, np.float64, np.complex64, np.complex128])
+def test_add_operator(dtype):
+    si = StateIndexing(3, indexing='Lin')
+    states = list(range(8))
+    d = make_annihilation_operators(3)
+    matrix = np.ones((8, 8), dtype=dtype)
+    # The order of the operators determines the sign
+    add_operator(matrix, [((0, 2), (1,), 2.0), ((), (2, 0), 0.5), ((1,), (1,), 0.25)], states, states, si)
+    expected = 1 + 2 * d[1].T @ d[2] @ d[0] + 0.5 * d[0].T @ d[2].T + 0.25 * d[1].T @ d[1]
+    assert np.array_equal(matrix, expected)
+    # An electron can't be removed or added twice
+    add_operator(matrix, [((0, 0), (), 1.0), ((), (1, 1), 1.0)], states, states, si)
+    assert np.array_equal(matrix, expected)
+    # Only some rows and columns
+    matrix = np.zeros((2, 3), dtype=dtype)
+    add_operator(matrix, [((0,), (2,), 1.0)], [3, 1], [6, 5, 4], si)
+    assert np.array_equal(matrix, (d[2].T @ d[0])[np.ix_([3, 1], [6, 5, 4])])
+
+
+def test_add_operator_with_wrong_input():
+    si = StateIndexing(4, indexing='sz')
+    states = si.get_lst(1, 1)
+    with pytest.raises(ValueError, match=r'state \|1000> is coupled to \|0010>, which has different quantum numbers'):
+        add_operator(np.zeros((2, 2)), [((0,), (2,), 1.0)], states, states, si)
+    with pytest.raises(IndexError, match='The single-particle state 4 is out of range, because nsingle=4'):
+        add_operator(np.zeros((2, 2)), [((0,), (4,), 1.0)], states, states, si)
+    with pytest.raises(ValueError, match=r'The matrix \(2, 1\) is for 2 and 2 states'):
+        add_operator(np.zeros((2, 1)), [((0,), (1,), 1.0)], states, states, si)
+    matrix = np.zeros((2, 2))
+    with pytest.warns(Warning, match='discards the imaginary part'):
+        add_operator(matrix, [((0,), (1,), 1.0 + 2.0j)], states, states, si)
+    assert np.array_equal(abs(matrix).sum(), 1.0)
 
 
 @pytest.mark.parametrize('indexing', ['Lin', 'charge'])
