@@ -3,8 +3,6 @@
 import copy
 import numpy as np
 
-from ..wrappers.mytypes import longnp
-
 from ..approach.aprclass import Approach
 
 # The indexing classes are looked up by name in globals()
@@ -466,10 +464,5 @@ class BuilderManyBody(BuilderBase):
             statesdm[Na[i]].append(i)
 
         self.Na = Na
-        self.si.nmany = nmany
-        self.si.ncharge = ncharge
-        self.si.shiftlst0 = np.zeros(ncharge + 1, dtype=longnp)
-        self.si.shiftlst1 = np.zeros(ncharge, dtype=longnp)
-        self.si.lenlst = np.zeros(ncharge, dtype=longnp)
-        self.si.dictdm = np.zeros(nmany, dtype=longnp)
+        self.si.set_manybody_states(nmany, ncharge)
         self.si.set_statesdm(statesdm)
