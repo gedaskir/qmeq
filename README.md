@@ -66,8 +66,8 @@ quantum dot devices*, [Comput. Phys. Commun. 221, 317 (2017)][qmeqdoi].
 The preprint version of the paper can be found on the
 [arXiv.org][qmeqarxiv] server.
 
-[tutorial]: https://github.com/gedaskir/qmeq-examples/tree/master/tutorial/tutorial.ipynb
+[tutorial]: https://github.com/gedaskir/qmeq-examples/blob/master/tutorial/tutorial.ipynb
 [examples]: https://github.com/gedaskir/qmeq-examples
 [license]: https://opensource.org/licenses/BSD-2-Clause
-[qmeqdoi]: https://dx.doi.org/10.1016/j.cpc.2017.07.024
+[qmeqdoi]: https://doi.org/10.1016/j.cpc.2017.07.024
 [qmeqarxiv]: https://arxiv.org/abs/1706.10104
