@@ -16,6 +16,10 @@
 - `solve()` uses the eigenstates of the last solution if the Hamiltonian is not
   changed. If the tunneling is not changed either, it also uses the last tunneling
   amplitudes. So the next solution is faster if only the leads are changed
+- If a gate voltage shifts all levels by the same energy, `solve()` uses the last
+  eigenvectors again and only changes the energies. The new option
+  `reuse_eigenvectors_after_shift=False` of `Builder` diagonalises the shifted
+  Hamiltonian again, which can show mistakes in an approach
 - A real many-body Hamiltonian is diagonalised with real numbers also for
   `mtype_qd=complex`. For example, it takes less than half of the time for 10
   single-particle states. The eigenstates can differ from QmeQ 1.1.1 by a sign or

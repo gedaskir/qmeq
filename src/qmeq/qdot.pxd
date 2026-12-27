@@ -28,6 +28,7 @@ cdef class QuantumDot:
     cdef public bint herm_c
     cdef public bint m_less_n
     cdef public bint ham_ssq_q
+    cdef public bint reuse_eigenvectors_after_shift
     # The number of diagonalised matrices
     cdef public long_t ndiagonalised
 
@@ -68,10 +69,10 @@ cdef class QuantumDot:
     cdef int add_terms(self, dict hsingle, dict coulomb) except -1
 
     cdef bint is_lowest_spin(self, long_t block) noexcept nogil
-    cdef bint has_eigenstates(self, long_t block) noexcept nogil
+    cdef bint has_eigenstates(self, long_t block, double_t *shift) noexcept nogil
     cdef int diagonalise_block(self, long_t block) except -1
     cdef int diagonalise_multiplets(self, long_t block) except -1
     cdef void set_multiplets(self, long_t charge, long_t ssq, int nstates) noexcept
     cdef int check_solution(self, long_t block) except -1
-    cdef void copy_eigenstates(self, long_t block) noexcept
+    cdef void copy_eigenstates(self, long_t block, double_t shift) noexcept
     cdef int set_Ea(self) except -1

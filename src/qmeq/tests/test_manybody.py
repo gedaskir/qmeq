@@ -413,6 +413,16 @@ def test_changed_hamiltonian(dtype):
         assert count_diagonalised(qd, change) == 1
 
 
+@pytest.mark.parametrize('reuse', [True, False])
+@pytest.mark.parametrize('dtype', [np.float64, np.complex128])
+def test_shifted_hamiltonian(dtype, reuse):
+    qd = make_three_levels(dtype, reuse_eigenvectors_after_shift=reuse)
+    # The diagonal elements can also have rounding errors
+    rounding_error = np.diag([1e-15, 0.0, 0.0])
+    for change in (0.7 * np.eye(3), -30.0 * np.eye(3), rounding_error):
+        assert count_diagonalised(qd, change) == (not reuse)
+
+
 def test_wrong_hamiltonian():
     qd = QuantumDot({(i, i): i for i in range(3)}, {}, StateIndexing(3, indexing='charge'))
     qd.diagonalise()
@@ -491,14 +501,53 @@ def test_eigenstates_are_used_again(indexing):
     check_like_new(system, **parameters)
 
 
+@pytest.mark.parametrize('reuse', [True, False])
+@pytest.mark.parametrize('indexing', INDEXINGS)
+def test_gate_voltage(indexing, reuse):
+    parameters = make_spinful_parameters() | {'indexing': indexing, 'kerntype': '1vN'}
+    parameters['reuse_eigenvectors_after_shift'] = reuse
+    system = Builder(**parameters)
+    system.solve()
+    # A gate voltage shifts all energies with the same charge by the same number
+    for gate in (0.1, 0.5, -3.7):
+        hsingle = {(i, i): parameters['hsingle'][i, i] + gate for i in range(4)}
+        parameters['hsingle'].update(hsingle)
+        system.change(hsingle=hsingle)
+        number = system.qd.ndiagonalised
+        system.solve()
+        assert (system.qd.ndiagonalised == number) == reuse
+        check_like_new(system, **parameters)
+
+
+@pytest.mark.parametrize('make', [Builder, BuilderElPh])
+def test_option_reuse_eigenvectors_after_shift(make):
+    parameters = make_parameters() | (make_phonon_parameters() if make is BuilderElPh else {})
+    system = make(**parameters)
+    assert system.reuse_eigenvectors_after_shift
+    system = make(**parameters, reuse_eigenvectors_after_shift=False)
+    pickled = pickle.dumps(system.qd)
+    for qd in (copy.deepcopy(system.qd), pickle.loads(pickled)):
+        assert not qd.reuse_eigenvectors_after_shift
+    system.solve()
+    number = system.qd.ndiagonalised
+    # The block without electrons is not changed
+    for reuse, expected in ((False, 2 * number - 1), (True, 2 * number - 1), (False, 3 * number - 2)):
+        system.reuse_eigenvectors_after_shift = reuse
+        system.add(hsingle={(i, i): 0.1 for i in range(4)})
+        system.solve()
+        assert system.qd.ndiagonalised == expected
+
+
 @pytest.mark.parametrize('indexing', INDEXINGS)
 def test_rotated_matrices_are_used_again(indexing):
     parameters = make_spinful_parameters() | make_phonon_parameters() | {'indexing': indexing}
     parameters['velph'] = {(0, 0, 1): 0.2, (0, 2, 3): 0.2}
     system = BuilderElPh(**parameters)
+    hsingle = {(i, i): parameters['hsingle'][i, i] + 0.3 for i in range(4)}
     for change, expected in (
         ({}, (1, 1)),
         ({'mulst': {0: 0.1}, 'tlst': {1: 0.7}, 'tlst_ph': {0: 0.6}}, (0, 0)),
+        ({'hsingle': hsingle}, (0, 0)),
         ({'tleads': {(0, 0): 0.3}}, (1, 0)),
         ({'velph': {(0, 0, 1): 0.1, (0, 2, 3): 0.1}}, (0, 1)),
         ({'hsingle': {(0, 1): 0.7, (2, 3): 0.7}}, (1, 1)),

@@ -62,6 +62,7 @@ attribute_map = dict(
     hsingle='qd',
     coulomb='qd',
     Ea='qd',
+    reuse_eigenvectors_after_shift='qd',
     # LeadsTunneling
     tleads='leads',
     mulst='leads',
@@ -143,6 +144,8 @@ class BuilderBase:
         herm_hs=True,
         herm_c=False,
         m_less_n=True,
+        # Diagonalisation of the quantum dot
+        reuse_eigenvectors_after_shift=True,
     ):
 
         self._init_copy_data(locals())
@@ -197,7 +200,14 @@ class BuilderBase:
         icn = self.Approach.indexing_class_name
         self.si = self.globals[icn](data.nsingle, data.indexing, data.symmetry)
         self.qd = QuantumDot(
-            data.hsingle, data.coulomb, self.si, data.herm_hs, data.herm_c, data.m_less_n, data.mtype_qd
+            data.hsingle,
+            data.coulomb,
+            self.si,
+            data.herm_hs,
+            data.herm_c,
+            data.m_less_n,
+            data.mtype_qd,
+            reuse_eigenvectors_after_shift=data.reuse_eigenvectors_after_shift,
         )
         self.leads = LeadsTunneling(
             data.nleads, data.tleads, self.si, data.mulst, data.tlst, data.dband, data.mtype_leads

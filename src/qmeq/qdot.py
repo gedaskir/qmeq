@@ -24,6 +24,8 @@ from .wrappers.mytypes import boolnp
 from .wrappers.mytypes import complexnp
 from .wrappers.mytypes import doublenp
 
+from cython.cimports.libc.float import DBL_EPSILON
+from cython.cimports.libc.math import fabs
 from cython.cimports.libc.string import memcmp
 from cython.cimports.libc.string import memcpy
 from cython.cimports.scipy.linalg.cython_blas import zgemm
@@ -35,6 +37,7 @@ from cython.cimports.qmeq.indexing import StateIndexing
 from cython.cimports.qmeq.operators import OperatorTerm
 from cython.cimports.qmeq.wrappers.c_lapack import LapackSolverEVD
 from cython.cimports.qmeq.wrappers.c_mytypes import complex_t
+from cython.cimports.qmeq.wrappers.c_mytypes import double_t
 from cython.cimports.qmeq.wrappers.c_mytypes import long_t
 
 
@@ -657,6 +660,37 @@ def make_coulomb_dict(qd, coulomb):
 # ---------------------------------------------------------------------------------------------------
 
 
+@cython.cfunc
+@cython.nogil
+@cython.exceptval(check=False)
+def is_shifted(
+    ham: cython.pointer(complex_t),
+    last: cython.pointer(complex_t),
+    size: long_t,
+    shift: cython.pointer(double_t),
+) -> cython.bint:
+    """
+    Checks if ham=last+shift*np.eye(size) for any number shift, up to rounding errors of the diagonal elements.
+    The number is only written to the pointer shift if the result is True.
+    """
+    i: long_t
+    j: long_t
+    difference: double_t = ham[0].real - last[0].real
+    largest: double_t = 0.0
+    for i in range(size):
+        largest = max(largest, fabs(ham[i * size + i].real))
+        for j in range(size):
+            if i != j and ham[i * size + j] != last[i * size + j]:
+                return False
+    largest += fabs(difference)
+    for i in range(size):
+        # This is also False for nan
+        if not fabs(ham[i * size + i].real - last[i * size + i].real - difference) <= 16 * DBL_EPSILON * largest:
+            return False
+    shift[0] = difference
+    return True
+
+
 def set_parts(parts, values):
     """Copies the values to the parts of an array, which can be in nested lists."""
     if isinstance(parts, list):
@@ -721,6 +755,11 @@ class QuantumDot:
     ham_ssq_q : bool
         If ham_ssq_q is False then for 'ssq' indexing only Hamiltonian with lowest abs(sz) value
         is stored.
+    reuse_eigenvectors_after_shift : bool
+        If True, the last eigenvectors are used again when all levels are shifted by the same energy,
+        for example by a gate voltage. If False, the shifted Hamiltonian is diagonalised again.
+        This takes longer, but the eigenvectors can get other signs, or are another choice for degenerate states.
+        The currents have to stay the same, so this can show mistakes in an approach.
     valslst : list of ndarrays
         List containing ncharge entries, where valslst[charge] is an array having Hamiltonian
         eigenvalues for definite charge.
@@ -734,14 +773,27 @@ class QuantumDot:
         nmany by 1 array containing many-body Hamiltonian eigenvalues.
     ndiagonalised : int
         Number of the diagonalised blocks of the Hamiltonian. A block, which is not changed, is not diagonalised again.
+        For reuse_eigenvectors_after_shift=True this is also the case for a shifted block.
     """
 
-    def __init__(self, hsingle, coulomb, si, herm_hs=True, herm_c=False, m_less_n=True, mtype=float, ham_ssq_q=False):
+    def __init__(
+        self,
+        hsingle,
+        coulomb,
+        si,
+        herm_hs=True,
+        herm_c=False,
+        m_less_n=True,
+        mtype=float,
+        ham_ssq_q=False,
+        reuse_eigenvectors_after_shift=True,
+    ):
         """Initialization of the QuantumDot class."""
         self.indexing = si
         self.mtype = mtype
         self.is_real = is_real_type(mtype)
         self.ham_ssq_q = ham_ssq_q
+        self.reuse_eigenvectors_after_shift = reuse_eigenvectors_after_shift
         self.herm_hs = herm_hs
         self.herm_c = herm_c
         self.m_less_n = m_less_n
@@ -859,6 +911,7 @@ class QuantumDot:
         args = (
             self.hsingle, self.coulomb, self.indexing,
             self.herm_hs, self.herm_c, self.m_less_n, self.mtype, self.ham_ssq_q,
+            self.reuse_eigenvectors_after_shift,
         )  # fmt: skip
         return type(self), args, (np.array(self.ham) if self.is_prepared else None, self.Ea_, self.Ea_ext, vars(self))
 
@@ -1054,29 +1107,39 @@ class QuantumDot:
                 self.diagonalise_multiplets(block)
         self.set_Ea()
 
-    def has_eigenstates(self, block):
-        """Checks if the last eigenstates can be used, because the block of the Hamiltonian is not changed."""
+    def has_eigenstates(self, block, shift):
+        """
+        Checks if the last eigenstates can be used, because the block of the Hamiltonian is not changed or only shifted.
+
+        The pointer shift gets the energy, which has to be added to the last eigenvalues.
+        """
         size: long_t = self.indexing.get_block_size(block)
         offset: long_t = self.indexing.block_offset[block]
         ham: cython.pointer(complex_t) = cython.address(self.ham[offset])
         last: cython.pointer(complex_t) = cython.address(self.last_ham[offset])
-        return self.is_diagonalised[block] and memcmp(ham, last, size * size * cython.sizeof(complex_t)) == 0
+        shift[0] = 0.0
+        if not self.is_diagonalised[block]:
+            return False
+        if memcmp(ham, last, size * size * cython.sizeof(complex_t)) == 0:
+            return True
+        return self.reuse_eigenvectors_after_shift and is_shifted(ham, last, size, shift)
 
     def diagonalise_block(self, block):
-        """Finds the eigenstates of one block, or uses the last ones if the block is not changed."""
+        """Finds the eigenstates of one block, or uses the last ones if the block is not changed or only shifted."""
         si: StateIndexing = self.indexing
         size: long_t = si.get_block_size(block)
         offset: long_t = si.block_offset[block]
         start: long_t = si.block_start[block]
+        shift: double_t = 0.0
         if size == 0:
             return 0
         ham: cython.pointer(complex_t) = cython.address(self.ham[offset])
         last: cython.pointer(complex_t) = cython.address(self.last_ham[offset])
-        if not self.has_eigenstates(block):
+        if not self.has_eigenstates(block, cython.address(shift)):
             memcpy(last, ham, size * size * cython.sizeof(complex_t))
             self.solver.solve(ham, size, cython.address(self.last_vals[start]), cython.address(self.last_vecs[offset]))
             self.check_solution(block)
-        self.copy_eigenstates(block)
+        self.copy_eigenstates(block, shift)
         return 0
 
     def diagonalise_multiplets(self, block):
@@ -1089,12 +1152,13 @@ class QuantumDot:
         last_block: long_t = si.charge_blocks[charge + 1]
         szmax: long_t = -si.block_sz[first]
         other_block: long_t
+        shift: double_t = 0.0
         column: long_t = 0
         nstates: cython.int
         ssq: long_t
         ham: cython.pointer(complex_t) = cython.address(self.ham[offset])
         last: cython.pointer(complex_t) = cython.address(self.last_ham[offset])
-        if not self.has_eigenstates(block):
+        if not self.has_eigenstates(block, cython.address(shift)):
             memcpy(last, ham, size * size * cython.sizeof(complex_t))
             for ssq in range(charge % 2, szmax + 1, 2):
                 nstates = si.get_nmultiplets(charge, ssq)
@@ -1106,7 +1170,7 @@ class QuantumDot:
                 self.set_multiplets(charge, ssq, nstates)
                 column += nstates
         for other_block in range(first, last_block):
-            self.copy_eigenstates(other_block)
+            self.copy_eigenstates(other_block, shift)
         return 0
 
     def set_multiplets(self, charge, ssq, nstates):
@@ -1148,12 +1212,12 @@ class QuantumDot:
             raise np.linalg.LinAlgError('Eigenvalues did not converge')
         return 0
 
-    def copy_eigenstates(self, block):
-        """Copies the last eigenstates to the arrays, which can be changed by the user."""
+    def copy_eigenstates(self, block, shift):
+        """Copies the last eigenstates to the arrays, which can be changed by the user, and shifts the energies."""
         si: StateIndexing = self.indexing
         i: long_t
         for i in range(si.block_start[block], si.block_start[block + 1]):
-            self.vals[i] = self.last_vals[i]
+            self.vals[i] = self.last_vals[i] + shift
         for i in range(si.block_offset[block], si.block_offset[block + 1]):
             self.vecs[i] = self.last_vecs[i]
 

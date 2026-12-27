@@ -121,6 +121,8 @@ class BuilderElPh(BuilderBase):
         # Density of states of the phonon baths, and the integration parameter
         bath_func=None,
         eps_elph=1.0e-6,
+        # Diagonalisation of the quantum dot
+        reuse_eigenvectors_after_shift=True,
     ):
 
         self._init_copy_data(locals())
