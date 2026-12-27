@@ -60,3 +60,25 @@ cdef class LapackSolverXGELSD(LapackSolver):
 
 cdef class LapackSolverDGELSD(LapackSolverXGELSD):
     pass
+
+
+cdef class LapackSolverEVD:
+
+    cdef int info
+    cdef int lwork
+    cdef int lrwork
+    cdef int liwork
+
+    cdef double complex [::1] work
+    cdef double complex [::1] matrix
+    cdef double complex [::1] product
+    cdef double [::1] matrix_real
+    cdef double [::1] rwork
+    cdef int [::1] iwork
+
+    cdef void solve(self, const double complex* ham, int n, double* vals, double complex* vecs) noexcept nogil
+    cdef void solve_in_basis(
+        self, const double complex* ham, int n, double complex* basis, int m, double* vals, double complex* vecs
+    ) noexcept nogil
+    cdef void solve_real(self, int n, double* vals, double complex* vecs) noexcept nogil
+    cdef void solve_complex(self, int n, double* vals, double complex* vecs) noexcept nogil

@@ -113,6 +113,11 @@ class Builder(BuilderBase):
         if coulomb={(0,2,1,3): val} the element (3,1,2,0) will not be included.
     m_less_n : bool
         When m_less_n=True the coulomb matrix element (m, n, k, l) has to have m<n.
+    reuse_eigenvectors_after_shift : bool
+        If True, the last eigenvectors of the quantum dot are used again when all levels are shifted by the same
+        energy, for example by a gate voltage. If False, the shifted Hamiltonian is diagonalised again.
+        This takes longer, but can show mistakes in an approach, because the currents have to be the same
+        for all signs of the eigenvectors, and for each choice of the degenerate states.
     qd : QuantumDot
         QuantumDot object.
     leads : LeadsTunneling

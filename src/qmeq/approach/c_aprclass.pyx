@@ -15,9 +15,15 @@ from ..wrappers.mytypes import doublenp
 
 # Cython imports
 
+cimport openmp
+
 from cython.parallel cimport prange
 from ..wrappers.c_lapack cimport LapackSolverDGESV
 from ..wrappers.c_lapack cimport LapackSolverDGELSD
+
+# The kernel is made by one thread up to this number of unknowns, because it takes longer to start more threads.
+# Examples with more unknowns: Pauli with 128 many-body states, or 1vN with 4 single-particle states
+cdef long_t MAX_SIZE_ONE_THREAD = 64
 
 
 cdef class Approach:
@@ -192,8 +198,10 @@ cdef class Approach:
         cdef KernelHandler kh = self._kernel_handler
 
         cdef long_t i, b, bp, bcharge
+        cdef bool_t is_small = self._phi0.shape[0] <= MAX_SIZE_ONE_THREAD
+        cdef int num_threads = 1 if is_small else openmp.omp_get_max_threads()
 
-        for i in prange(kh.nelements, nogil=True):
+        for i in prange(kh.nelements, nogil=True, num_threads=num_threads):
             b = kh.all_bbp[i, 0]
             bp = kh.all_bbp[i, 1]
             bcharge = kh.all_bbp[i, 2]
@@ -260,10 +268,24 @@ cdef class Approach:
         return ApproachPy.set_phi0_init(self)
 
     def rotate(self):
-        ApproachPy.rotate(self)
+        self.leads.rotate(self.qd.vecslst)
 
-    def solve(self, qdq=True, rotateq=True, masterq=True, currentq=True, *args, **kwargs):
-        ApproachPy.solve(self, qdq, rotateq, masterq, currentq, args, kwargs)
+    def solve(self, bint qdq=True, bint rotateq=True, bint masterq=True, bint currentq=True, *args, **kwargs):
+        """The same as solve() of the Python class."""
+        if qdq:
+            self.qd.diagonalise()
+            if rotateq:
+                self.rotate()
+        if masterq:
+            self.prepare_kern()
+            self.generate_fct()
+            if not self._mfreeq:
+                self.generate_kern()
+                self.solve_kern()
+            else:
+                self.solve_matrix_free()
+            if currentq:
+                self.generate_current()
 
     # endregion Solution
 
@@ -294,4 +316,5 @@ cdef class ApproachElPh(Approach):
         ApproachElPhPy.restart(self)
 
     def rotate(self):
-        ApproachElPhPy.rotate(self)
+        self.leads.rotate(self.qd.vecslst)
+        self.baths.rotate(self.qd.vecslst)

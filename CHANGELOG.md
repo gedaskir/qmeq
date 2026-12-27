@@ -5,6 +5,36 @@
 ### Changed
 
 - The source code moved to the `src` folder (src layout)
+- The many-body states and matrices are made faster. For example, a new system
+  with 8 single-particle states and `kerntype='Pauli'` is solved about 8 times
+  faster. The sums over the many-body states moved to the new module
+  `operators.py`, which Cython compiles
+- The many-body Hamiltonian and tunneling amplitudes are made when they are used
+  for the first time, and not by `Builder`. So an error in `hsingle`, `coulomb`,
+  or `velph` is now raised by `solve()`. For a hopping between different spins
+  with `indexing='sz'` or `'ssq'` the message explains the error
+- `solve()` uses the eigenstates of the last solution if the Hamiltonian is not
+  changed. If the tunneling is not changed either, it also uses the last tunneling
+  amplitudes. So the next solution is faster if only the leads are changed
+- If a gate voltage shifts all levels by the same energy, `solve()` uses the last
+  eigenvectors again and only changes the energies. The new option
+  `reuse_eigenvectors_after_shift=False` of `Builder` diagonalises the shifted
+  Hamiltonian again, which can show mistakes in an approach
+- A real many-body Hamiltonian is diagonalised with real numbers also for
+  `mtype_qd=complex`. For example, it takes less than half of the time for 10
+  single-particle states. The eigenstates can differ from QmeQ 1.1.1 by a sign or
+  phase, or are another choice for degenerate states. This changes the coherences in
+  `phi0`. The currents are the same, except for `'Pauli'` with degenerate states of
+  the same charge, where they depend on this choice also in QmeQ 1.1.1. There use
+  `indexing='sz'` or `'ssq'` for a system with spin, or an approach with coherences
+- The first-order approaches use only one thread for small systems, where several
+  threads are slower
+- `QuantumDot`, `LeadsTunneling`, `PhononBaths`, and the `StateIndexing` classes are
+  compiled by Cython, and use their arrays again in each solution. For small
+  systems a solution after `change()` is several times faster. The attributes and
+  methods are the same. A new matrix in `qd.hamlst`, `qd.valslst`, or `qd.vecslst`
+  is now copied, so later changes of the given array have no effect. The methods of
+  the classes themselves cannot be replaced, but the ones of an object or a subclass
 
 ### Removed
 

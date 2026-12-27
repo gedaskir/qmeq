@@ -116,10 +116,17 @@ OpenMP. The tests can then be performed by calling
 $ uv run pytest --pyargs qmeq
 ```
 
-and the Python files checked by calling `uv run ruff check`. When a `*.pyx` or
-`*.pxd` file, `pyproject.toml`, `setup.py` or a Python file in `scripts`
-changes, uv rebuilds the Cython extensions on the next `uv run`, which takes a
-few minutes.
+and the Python files checked by calling `uv run ruff check`.
+
+QmeQ contains Cython code in two styles:
+
+* `*.pyx` files with the traditional Cython syntax,
+* `*.py` files with the pure Python syntax of Cython 3. These have a `*.pxd`
+  file with the same name, and are compiled like the `*.pyx` files.
+
+When one of these files, a `*.pxd` file, `pyproject.toml`, `setup.py` or a
+Python file in `scripts` changes, uv rebuilds the Cython extensions on the next
+`uv run`, which takes a few minutes.
 
 Documentation
 -------------
