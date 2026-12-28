@@ -46,11 +46,12 @@ def assert_same_as_solve(results, system, mulst, tlst, gate):
             assert_allclose(getattr(results, attr)[:, *ind], getattr(system, attr), rtol=0, atol=1e-12)
 
 
+@pytest.mark.parametrize('lead_dos', [{}, {0: qmeq.Lorentzian(0.1, 0.5)}])
 @pytest.mark.parametrize('max_cond', [0, 1e3])
-def test_sweep(kerntype, max_cond, monkeypatch):
+def test_sweep(kerntype, max_cond, lead_dos, monkeypatch):
     # For max_cond=0 the methods for exceptional points are used
     monkeypatch.setattr(landauer_buttiker, 'MAX_COND', max_cond)
-    system = make_system(kerntype)
+    system = make_system(kerntype, lead_dos=lead_dos)
     system.solve()
     current, mulst_ref = system.current.copy(), system.mulst.copy()
 
@@ -63,8 +64,10 @@ def test_sweep(kerntype, max_cond, monkeypatch):
     assert results.success.shape == (2, 3)
     assert results.success.all()
 
-    # The system is not changed
+    # The system is not changed, also not its levels
     assert_allclose(system.current, current, rtol=0, atol=0)
+    system.solve(qdq=False)
+    assert_allclose(system.current, current, rtol=0, atol=1e-15)
     assert_allclose(system.mulst, mulst_ref, rtol=0, atol=0)
     assert_same_as_solve(results, system, mulst, tlst, gate)
 

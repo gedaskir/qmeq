@@ -59,6 +59,7 @@ class Approach:
     kerntype = 'not defined'
     dtype = doublenp
     indexing_class_name = 'StateIndexingDM'
+    supports_lead_dos = False
 
     # region Properties
 
