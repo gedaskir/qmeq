@@ -86,6 +86,16 @@ def test_digamma():
         assert abs(temp.imag) < EPS
 
 
+def test_digamma_arguments():
+    # The recurrence relation and the asymptotic expansion are used for different arguments
+    for x in [1e-3, 0.5, 1, 7.99, 8, 30]:
+        for y in [0, 1e-3, 1, 7.9, 8.1, 1e3, 1e100]:
+            for sign in [1, -1]:
+                z = complex(x, sign * y)
+                value = digamma(z)
+                assert abs(c_digamma(z) - value) < 1e-15 * (10 + abs(value))
+
+
 def test_digamma_mtr():
     rng = np.random.default_rng(0)
     vals, vecs = rng.uniform(0.5, 3, size=4) + 1j * rng.normal(size=4), rng.normal(size=(4, 4))
