@@ -4,6 +4,13 @@
 
 ### Added
 
+- Landauer-Büttiker approach, `kerntype='pyLandauerButtiker'`, which
+  gives the exact particle, energy, and heat currents without interaction for
+  any number of leads with infinite bandwidth. It does not use the many-body
+  states, so it works for hundreds of single-particle states. It also gives the
+  transmission functions `system.transmission(energy)`, the Green's function
+  `system.green_function(energy)`, and the single-particle density matrix
+  `system.dm_single`
 - `system.sweep(mulst, tlst, gate)` calculates the currents for many chemical
   potentials, temperatures, and gate voltages in one call. It works for all
   approaches, and the parameters of the system are not changed

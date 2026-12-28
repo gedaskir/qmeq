@@ -55,6 +55,8 @@ class FunctionProperties:
     off_diag_corrections: bool
         Determines whether to include first order off-diagonal corrections to the kernel in the
         RTD approach.
+    landauer_buttiker : LandauerButtikerProperties
+        Parameters of the Landauer-Buttiker approach.
     """
 
     def __init__(
@@ -105,9 +107,11 @@ class FunctionProperties:
         self.ext_fct = 1.1
         #
         self.suppress_err = False
-        self.suppress_wrn = [False]
+        self.suppress_wrn = [False, False]
         #
         self.off_diag_corrections = off_diag_corrections
+        #
+        self.landauer_buttiker = LandauerButtikerProperties()
 
     def print_error(self, exept):
         if not self.suppress_err:
@@ -129,3 +133,28 @@ class FunctionProperties:
         if not self.suppress_wrn[i]:
             print(message)
             self.suppress_wrn[i] = True
+
+
+class LandauerButtikerProperties:
+    """
+    Class containing the parameters of the Landauer-Buttiker approach.
+
+    They can be changed for each system, for example system.funcp.landauer_buttiker.reuse_levels = False.
+
+    Attributes
+    ----------
+    reuse_levels : bool
+        Keep the levels of the quantum dot coupled to the leads, if only the chemical potentials and temperatures
+        change. For False, the levels are calculated again in each call, which is slower, but useful for checks.
+    max_hermitian_error : float
+        The norm of hsingle-hsingle^dagger has to be below this fraction of the norm of hsingle.
+        This is checked only for new values of hsingle and tleads.
+    min_relative_width : float
+        Levels with the width below this fraction of the total width are considered to be decoupled from
+        the leads. The width is quadratic in the amplitudes, so rounding errors in them are well below it.
+    """
+
+    def __init__(self):
+        self.reuse_levels = True
+        self.max_hermitian_error = 1e-10
+        self.min_relative_width = 1e-20

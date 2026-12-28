@@ -86,6 +86,32 @@ def test_digamma():
         assert abs(temp.imag) < EPS
 
 
+def test_func_landauer_buttiker():
+    z, mu, T, D = 0.3 - 0.2j, 0.1, 0.4, 1e3
+    for f in [func_landauer_buttiker]:
+        # The integral with the bandwidth D
+        def integrand(E, mu):
+            return fermi_func((E - mu) / T) / (E - z)
+
+        integral = quad(integrand, -D, 10, args=(mu,), complex_func=True, points=[0], limit=200)[0]
+        assert abs(f(z, mu, T) - np.log(D) - integral) < 1e-3
+        # The difference of two leads, which does not depend on the bandwidth
+        integral = quad(lambda E: integrand(E, mu) - integrand(E, -mu), -20, 20, complex_func=True)[0]
+        assert abs(f(z, mu, T) - f(z, -mu, T) - integral) < EPS2
+        # Low temperatures
+        zero = f(z, mu, 0)
+        assert abs(zero - np.log(1j * (z - mu)) + 0.5j * np.pi) < EPS
+        assert abs(f(z, mu, 1e-300) - zero) < EPS
+        # The formula changes at this temperature
+        temp = abs(z - mu) / (2e8 * np.pi)
+        assert abs(f(z, mu, 0.99 * temp) - f(z, mu, 1.01 * temp)) < EPS
+    # Arrays
+    z, mu = np.array([0.3 - 0.2j, 0.5 - 0.1j]), np.array([[0.1], [0.2], [0.3]])
+    T = np.array([[0.0], [1e-300], [0.1]])
+    values = [[func_landauer_buttiker(z[k], mu[l, 0], T[l, 0]) for k in range(2)] for l in range(3)]
+    assert norm(func_landauer_buttiker(z, mu, T) - values) < EPS
+
+
 def test_polygamma():
     for f in [polygamma, c_polygamma]:
         temp = f(1 + 5j, 0) - (1.612784844615746 + 1.4707963267949677j)

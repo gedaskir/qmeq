@@ -16,6 +16,7 @@ from .specfunc import integralX
 from .specfunc import BW_Ozaki
 from .specfunc import func_pauli
 from .specfunc import func_1vN
+from .specfunc import func_landauer_buttiker
 from .specfunc import kernel_fredriksen
 from .specfunc import hilbert_fredriksen
 from .specfunc_elph import Func as pyFunc
