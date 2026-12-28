@@ -878,6 +878,16 @@ class StateIndexing:
         """Dictionary between index of density matrix element and pair of many-body states."""
         return {num: (b, bp) for num, (b, bp) in enumerate(np.asarray(self.pairs[: self.ndm0]).tolist())}
 
+    def has_all_states(self):
+        """
+        Checks if all many-body states are considered for density matrix calculations.
+
+        This does not make any lists of the states, so it works also for many single-particle states.
+        """
+        if self.removed_fock_states is not None and self.nmany != self.nmany_:
+            return False
+        return self.dm_states is None or self.dm_states.shape[0] == self.nmany
+
     def set_statesdm(self, statesdm):
         """
         Sets the considered many-body states for density matrix calculations.

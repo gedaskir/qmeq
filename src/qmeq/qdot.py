@@ -522,7 +522,7 @@ def construct_manybody_eigenstates_ssq_all(qd, charge, hsingle, coulomb, ham_=No
 # ---------------------------------------------------------------------------------------------------
 
 
-def make_hsingle_mtr(hsingle, nsingle, mtype=float):
+def make_hsingle_mtr(hsingle, nsingle, mtype=float, herm_hs=True):
     """
     Makes single particle Hamiltonian matrix from a list or a dictionary.
 
@@ -533,14 +533,21 @@ def make_hsingle_mtr(hsingle, nsingle, mtype=float):
     nsingle : int
         Number of single particle states.
     mtype : type
-        Defines type of tleads matrix. For example, float, complex, etc.
+        Defines type of hsingle_mtr matrix. For example, float, complex, etc.
+    herm_hs : bool
+        If True, the conjugated elements are added automatically, as in QuantumDot.
 
     Returns
     -------
     hsingle_mtr : ndarray
-        hsingle by hsingle numpy array containing single particle Hamiltonian.
+        nsingle by nsingle numpy array containing single particle Hamiltonian.
+        The element [i, j] is hsingle[(i, j)].
     """
-    hsingle_mtr = np.zeros((nsingle, nsingle), dtype=mtype)
+    hsingle_mtr = np.zeros((nsingle, nsingle), dtype=complexnp)
+    elements: complex_t[:, ::1] = hsingle_mtr
+    value: complex_t
+    i: cython.Py_ssize_t
+    j: cython.Py_ssize_t
     for j0 in hsingle:
         if isinstance(hsingle, list):
             j1, j2, hop = j0
@@ -548,10 +555,13 @@ def make_hsingle_mtr(hsingle, nsingle, mtype=float):
             (j1, j2), hop = j0, hsingle[j0]
         else:
             continue
-        hsingle_mtr[j1, j2] += hop
-        if j1 != j2:
-            hsingle_mtr[j2, j1] += hop.conjugate()
-    return hsingle_mtr
+        i, j, value = get_index(j1, nsingle), get_index(j2, nsingle), hop
+        elements[i, j] = elements[i, j] + value
+        if herm_hs and i != j:
+            elements[j, i] = elements[j, i] + value.conjugate()
+    if is_real_type(mtype):
+        hsingle_mtr = hsingle_mtr.real
+    return hsingle_mtr.astype(mtype, copy=False)
 
 
 def make_hsingle_dict(qd, hsingle, add_zeros=False):
