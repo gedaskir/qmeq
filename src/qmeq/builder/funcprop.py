@@ -105,7 +105,7 @@ class FunctionProperties:
         self.ext_fct = 1.1
         #
         self.suppress_err = False
-        self.suppress_wrn = [False]
+        self.suppress_wrn = [False, False]
         #
         self.off_diag_corrections = off_diag_corrections
 

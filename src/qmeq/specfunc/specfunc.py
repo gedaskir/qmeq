@@ -129,6 +129,36 @@ def func_1vN(Ecb, mu, T, Dm, Dp, itype, limit):
     return np.array([cur0, cur1, en0, en1])
 
 
+def func_landauer_buttiker(z, mu, T):
+    """
+    Function used when calculating the currents and the density matrix in the Landauer-Buttiker approach.
+
+    It is the integral of f(E)/(E-z) over the energy E > -D, where f(E) is the Fermi function and D is the bandwidth.
+    The term -log(D) is left out, because it cancels in all results for an infinite bandwidth.
+
+    Parameters
+    ----------
+    z : complex or ndarray
+        Energies with a negative imaginary part.
+    mu : float or ndarray
+        Chemical potential.
+    T : float or ndarray
+        Temperature, which can be zero.
+
+    Returns
+    -------
+    complex or ndarray
+        Values of the function. The shapes of z, mu, and T are broadcast together.
+    """
+    arg, fct = np.broadcast_arrays(1.0j * (z - mu), 2 * pi * T)
+    # For low temperatures digamma(0.5+x) becomes log(x), and the difference 1/(24*x**2) is below the rounding error
+    rez = np.array(np.log(arg))
+    warm = abs(arg) < 1e8 * fct
+    # Here psi is used, because digamma() has a cache, and does not take arrays
+    rez[warm] = psi(0.5 + arg[warm] / fct[warm]) + np.log(fct[warm])
+    return rez - 0.5j * pi
+
+
 def kernel_fredriksen(n):
     """
     Generates kernel for Hilbert transform using FFT.
@@ -246,6 +276,39 @@ def bose(x, sign=1):
 @lru_cache(MAX_CACHE)
 def digamma(z):
     return psi(z)
+
+
+def digamma_mtr(mtr):
+    """
+    Digamma function of a matrix.
+
+    It does not use the eigenvectors, so the matrix does not have to be diagonalizable.
+
+    Parameters
+    ----------
+    mtr : ndarray
+        Square matrix. The eigenvalues of its Hermitian part have to be positive.
+
+    Returns
+    -------
+    ndarray
+        Matrix of the same size.
+    """
+    one = np.eye(len(mtr))
+    # The recurrence relation digamma(z) = digamma(z+n) - sum_k 1/(z+k)
+    n = 16
+    shifted = mtr + np.arange(n)[:, None, None] * one
+    rez = -np.linalg.inv(shifted).sum(axis=0)
+    # The asymptotic expansion of digamma(z+n)
+    shifted = mtr + n * one
+    inv = np.linalg.inv(shifted)
+    inv2 = inv @ inv
+    rez += linalg.logm(shifted) - inv / 2
+    power = one
+    for coeff in (1 / 12, -1 / 120, 1 / 252, -1 / 240, 1 / 132):
+        power = power @ inv2
+        rez -= coeff * power
+    return rez
 
 
 @lru_cache(MAX_CACHE)

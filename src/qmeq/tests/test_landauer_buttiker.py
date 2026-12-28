@@ -1,0 +1,463 @@
+import numpy as np
+from numpy import pi
+from numpy.testing import assert_allclose
+import pytest
+from scipy.special import psi
+
+import qmeq
+from qmeq.approach.base import landauer_buttiker
+
+EPS = 1e-11
+CURRENTS = ['current', 'energy_current', 'heat_current']
+
+
+@pytest.fixture(params=['LandauerButtiker'])
+def kerntype(request):
+    return request.param
+
+
+def fermi(energy, mu, temp):
+    return 0.5 * (1 - np.tanh((energy - mu) / (2 * temp)))
+
+
+def make_system(kerntype, hsingle, tleads, mulst, tlst, **kwargs):
+    nleads, nsingle = np.shape(tleads)
+    par = dict(hsingle=np.array(hsingle), tleads=np.array(tleads), mulst=list(mulst), tlst=list(tlst), dband=50.0)
+    return qmeq.Builder(nsingle=nsingle, nleads=nleads, kerntype=kerntype, **par, **kwargs)
+
+
+def make_random_system(kerntype, nsingle, nleads, seed=0, tlst=None):
+    """Many leads and complex parameters, so that time reversal symmetry is broken."""
+    rng = np.random.default_rng(seed)
+    hsingle = rng.normal(size=(nsingle, nsingle)) + 1j * rng.normal(size=(nsingle, nsingle))
+    tleads = 0.2 * (rng.normal(size=(nleads, nsingle)) + 1j * rng.normal(size=(nleads, nsingle)))
+    mulst = rng.normal(size=nleads)
+    tlst = rng.uniform(0.1, 0.5, size=nleads) if tlst is None else tlst
+    return make_system(kerntype, hsingle + hsingle.conj().T, tleads, mulst, tlst)
+
+
+def make_serial_dot(kerntype, hopping, gamma_l=1.0, gamma_r=0.2, tlst=(0.1, 0.2)):
+    """Serial double dot. Its exceptional point is at hopping = |gamma_l-gamma_r|/4."""
+    hsingle = [[0.1, hopping], [hopping, 0.1]]
+    tleads = np.diag(np.sqrt([gamma_l / (2 * pi), gamma_r / (2 * pi)]))
+    return make_system(kerntype, hsingle, tleads, [0.3, -0.3], tlst)
+
+
+def make_double_dot(kerntype, **kwargs):
+    par = dict(
+        nsingle=2,
+        hsingle={(0, 0): 0.1, (1, 1): 0.2, (0, 1): 0.3},
+        nleads=2,
+        tleads={(0, 0): 0.2, (1, 1): 0.1},
+        mulst=[0.5, -0.5],
+        tlst=[0.1, 0.1],
+        dband=50.0,
+    )
+    par.update(kwargs)
+    return qmeq.Builder(kerntype=kerntype, **par)
+
+
+def integrate(system):
+    """
+    Integrates the transmission over the energy with the trapezoidal rule,
+    which converges exponentially for these integrands.
+    """
+    egrid, step = np.linspace(-40, 40, 4001, retstep=True)
+    trans = system.transmission(egrid)
+    fct = np.array([fermi(egrid, mu, temp) for mu, temp in zip(system.mulst, system.tlst)])
+    current = np.sum(trans * (fct[:, None] - fct), axis=1) / (2 * pi)
+    return step * current.sum(axis=-1), step * (egrid * current).sum(axis=-1)
+
+
+def assert_same_results(system, system_ref, atol=EPS):
+    system.solve()
+    system_ref.solve()
+    for attr in [*CURRENTS, 'dm_single']:
+        assert_allclose(getattr(system, attr), getattr(system_ref, attr), rtol=0, atol=atol)
+
+
+# ---------------------------------------------------------------------------------------------------
+# Energy-resolved functions
+# ---------------------------------------------------------------------------------------------------
+def test_transmission_trace_formula(kerntype):
+    system = make_random_system(kerntype, 4, 5)
+    egrid = np.linspace(-3, 3, 6)
+    trans = system.transmission(egrid)
+    assert trans.shape == (5, 5, 6)
+    assert system.transmission(0.3).shape == (5, 5)
+    assert_allclose(system.transmission(egrid.reshape(2, 3)), trans.reshape(5, 5, 2, 3), rtol=0, atol=EPS)
+
+    green = system.green_function(egrid)
+    assert green.shape == (6, 4, 4)
+    tleads = system.leads.tleads_array
+    gamma = 2 * pi * np.einsum('li,lj->lij', tleads, tleads.conj())
+    trace = np.einsum('aij,ejk,bkl,eil->abe', gamma, green, gamma, green.conj()).real
+    offdiag = ~np.eye(5, dtype=bool)
+    assert_allclose(trans[offdiag], trace[offdiag], rtol=0, atol=EPS)
+
+    # Conservation of particles, and no currents in equilibrium
+    assert_allclose(trans.sum(axis=0), 1, rtol=0, atol=EPS)
+    assert_allclose(trans.sum(axis=1), 1, rtol=0, atol=EPS)
+
+
+def test_transmission_time_reversal(kerntype):
+    system = make_random_system(kerntype, 3, 3)
+    trans = system.transmission(0.2)
+    assert abs(trans[0, 1] - trans[1, 0]) > 1e-4
+    # Reversed magnetic field
+    system.change(
+        hsingle={key: np.conj(value) for key, value in system.hsingle.items()},
+        tleads={key: np.conj(value) for key, value in system.tleads.items()},
+    )
+    assert_allclose(system.transmission(0.2), trans.T, rtol=0, atol=EPS)
+
+
+# ---------------------------------------------------------------------------------------------------
+# Currents and density matrix
+# ---------------------------------------------------------------------------------------------------
+@pytest.mark.parametrize('nsingle, nleads', [(1, 2), (2, 3), (4, 5), (3, 1), (8, 12)])
+def test_currents_integrals(kerntype, nsingle, nleads):
+    system = make_random_system(kerntype, nsingle, nleads, seed=nsingle)
+    system.solve()
+    assert system.success
+    current, energy_current = integrate(system)
+    assert_allclose(system.current, current, rtol=0, atol=EPS)
+    assert_allclose(system.energy_current, energy_current, rtol=0, atol=EPS)
+    assert_allclose(system.heat_current, energy_current - system.mulst * current, rtol=0, atol=EPS)
+    assert_allclose(system.current.sum(), 0, atol=EPS)
+    assert_allclose(system.energy_current.sum(), 0, atol=EPS)
+
+
+def test_density_matrix_integral(kerntype):
+    system = make_random_system(kerntype, 3, 4)
+    system.solve()
+    # The integrand decays as 1/E^2. Use E = tan(x) for the infinite range
+    xgrid, step = np.linspace(-pi / 2, pi / 2, 200002, retstep=True)
+    xgrid = 0.5 * (xgrid[1:] + xgrid[:-1])
+    egrid = np.tan(xgrid)
+    amp = system.green_function(egrid) @ system.leads.tleads_array.T
+    fct = np.array([fermi(egrid, mu, temp) for mu, temp in zip(system.mulst, system.tlst)])
+    dm_single = step * np.einsum('eil,ejl,le->ij', amp, amp.conj(), fct / np.cos(xgrid) ** 2)
+    assert_allclose(system.dm_single, dm_single, rtol=0, atol=1e-8)
+
+    # Equilibrium with a filled band
+    system.change(mulst=[1e9] * 4)
+    system.solve()
+    assert_allclose(system.dm_single, np.eye(3), rtol=0, atol=1e-8)
+    assert_allclose(system.current, 0, atol=1e-8)
+
+
+def test_zero_temperature(kerntype):
+    eps, mul, mur, gamma_l, gamma_r = 0.2, 0.5, -0.4, 0.3, 0.7
+    tleads = np.sqrt(np.array([[gamma_l], [gamma_r]]) / (2 * pi))
+    gamma = gamma_l + gamma_r
+    system = make_system(kerntype, [[eps]], tleads, [mul, mur], [0, 0])
+    system.solve()
+
+    xl, xr = 2 * (mul - eps) / gamma, 2 * (mur - eps) / gamma
+    current = gamma_l * gamma_r / (pi * gamma) * (np.arctan(xl) - np.arctan(xr))
+    energy_current = eps * current + gamma_l * gamma_r / (4 * pi) * np.log((1 + xl**2) / (1 + xr**2))
+    occupation = 0.5 + (gamma_l * np.arctan(xl) + gamma_r * np.arctan(xr)) / (pi * gamma)
+    assert_allclose(system.current, [current, -current], rtol=0, atol=EPS)
+    assert_allclose(system.energy_current, [energy_current, -energy_current], rtol=0, atol=EPS)
+    assert_allclose(system.dm_single, [[occupation]], rtol=0, atol=EPS)
+
+    # Low temperatures approach this limit
+    system_low = make_system(kerntype, [[eps]], tleads, [mul, mur], [1e-7, 1e-7])
+    assert_same_results(system_low, system)
+
+
+@pytest.mark.parametrize('temp', [1e-300, 1e-8, 1e-2, 0.05, 0.3, 1.0, 1e3])
+def test_occupation(kerntype, temp):
+    # The occupation of one level is given by the digamma function
+    width, mulst = 0.6, np.linspace(-3, 3, 61)
+    system = make_system(kerntype, [[0.0]], [[np.sqrt(width / (2 * pi))]], [0], [temp])
+    occupation = []
+    for mu in mulst:
+        system.change(mulst={0: mu})
+        system.solve()
+        occupation.append(system.dm_single[0, 0].real)
+    arg = 0.5 + (0.5 * width - 1j * mulst) / (2 * pi * temp) if temp > 1e-9 else None
+    occupation_ref = 0.5 + (np.arctan(2 * mulst / width) if arg is None else -psi(arg).imag) / pi
+    assert_allclose(occupation, occupation_ref, rtol=0, atol=1e-14)
+
+
+def test_many_levels(kerntype):
+    # The number of the many-body states 2**100 is much larger than any C integer
+    nsingle, hopping = 100, 1.0
+    hsingle = hopping * (np.eye(nsingle, k=1) + np.eye(nsingle, k=-1))
+    tleads = np.zeros((2, nsingle))
+    # An ideal chain between leads, which are the same as the chain at the energy 0
+    tleads[0, 0] = tleads[1, -1] = np.sqrt(hopping / pi)
+    system = make_system(kerntype, hsingle, tleads, [1e-3, -1e-3], [0, 0])
+    system.solve()
+    assert_allclose(system.current, [1e-3 / pi, -1e-3 / pi], rtol=1e-3)
+    assert_allclose(np.trace(system.dm_single), nsingle / 2, rtol=0, atol=1e-3)
+
+
+# ---------------------------------------------------------------------------------------------------
+# Exceptional points and decoupled levels
+# ---------------------------------------------------------------------------------------------------
+@pytest.mark.parametrize('tlst', [(0.1, 0.2), (0.0, 0.0)])
+def test_exceptional_point(kerntype, tlst):
+    # The effective Hamiltonian cannot be diagonalized
+    system = make_serial_dot(kerntype, 0.2, tlst=tlst)
+    system.solve()
+    assert system.appr.is_exceptional
+
+    # The average over two close points, where it can be diagonalized
+    step = 1e-4
+    systems = [make_serial_dot(kerntype, hopping, tlst=tlst) for hopping in (0.2 - step, 0.2 + step)]
+    for system_close in systems:
+        system_close.solve()
+        assert not system_close.appr.is_exceptional
+    for attr in [*CURRENTS, 'dm_single']:
+        average = 0.5 * (getattr(systems[0], attr) + getattr(systems[1], attr))
+        assert_allclose(getattr(system, attr), average, rtol=0, atol=1e-7)
+
+    if tlst[0] > 0:
+        current, energy_current = integrate(system)
+        assert_allclose(system.current, current, rtol=0, atol=EPS)
+        assert_allclose(system.energy_current, energy_current, rtol=0, atol=EPS)
+    assert_allclose(system.transmission(0.4).sum(axis=0), 1, rtol=0, atol=EPS)
+
+
+@pytest.mark.parametrize('seed', range(5))
+def test_exceptional_methods(kerntype, seed, monkeypatch):
+    # The methods for exceptional points have to give the same results for any other parameters
+    tlst = [0.0, 0.2, 0.3]
+    system_ref = make_random_system(kerntype, 4, 3, seed=seed, tlst=tlst)
+    system_ref.solve()
+    assert not system_ref.appr.is_exceptional
+    monkeypatch.setattr(landauer_buttiker, 'MAX_COND', 0)
+    system = make_random_system(kerntype, 4, 3, seed=seed, tlst=tlst)
+    system.solve()
+    assert system.appr.is_exceptional
+    assert_same_results(system, system_ref)
+    egrid = np.linspace(-1, 1, 3)
+    assert_allclose(system.transmission(egrid), system_ref.transmission(egrid), rtol=0, atol=EPS)
+
+
+@pytest.mark.parametrize('max_cond', [0, 1e3])
+def test_decoupled_level(kerntype, max_cond, monkeypatch):
+    # Both levels couple to the leads with the same ratio, so one of their superpositions is decoupled
+    monkeypatch.setattr(landauer_buttiker, 'MAX_COND', max_cond)
+    energy = 0.2
+    amplitudes = np.array([[0.1], [0.2]])
+    system = make_system(kerntype, energy * np.eye(2), amplitudes * [1, 1], [0.5, -0.5], [0.1, 0.2])
+    system.solve()
+    single = make_system(kerntype, [[energy]], amplitudes * np.sqrt(2), [0.5, -0.5], [0.1, 0.2])
+    single.solve()
+
+    assert system.appr.ndecoupled == 1
+    assert single.appr.ndecoupled == 0
+    assert_allclose(system.current, single.current, rtol=0, atol=EPS)
+    assert_allclose(system.energy_current, single.energy_current, rtol=0, atol=EPS)
+    assert_allclose(system.dm_single, single.dm_single[0, 0] / 2 * np.ones((2, 2)), rtol=0, atol=EPS)
+    assert_allclose(system.transmission(energy), single.transmission(energy), rtol=0, atol=EPS)
+
+
+def test_decoupled_level_at_exceptional_point(kerntype):
+    serial = make_serial_dot(kerntype, 0.2)
+    serial.solve()
+    hsingle = np.array([[0.1, 0.2, 0.0], [0.2, 0.1, 0.0], [0.0, 0.0, 0.05]])
+    tleads = np.hstack([serial.leads.tleads_array.real, np.zeros((2, 1))])
+    # Mix the levels
+    rot = np.linalg.qr(np.random.default_rng(1).normal(size=(3, 3)))[0]
+    system = make_system(kerntype, rot @ hsingle @ rot.T, tleads @ rot.T, serial.mulst, serial.tlst)
+    system.solve()
+
+    assert system.appr.is_exceptional
+    assert system.appr.ndecoupled == 1
+    assert_allclose(system.current, serial.current, rtol=0, atol=1e-9)
+    assert_allclose(system.energy_current, serial.energy_current, rtol=0, atol=1e-9)
+    dm_single = rot.T @ system.dm_single @ rot
+    assert_allclose(dm_single[:2, :2], serial.dm_single, rtol=0, atol=1e-6)
+    assert_allclose(dm_single[2], 0, atol=1e-6)
+
+
+def test_no_coupling(kerntype):
+    system = make_system(kerntype, np.diag([0.1, 0.2]), np.zeros((3, 2)), [1, 0, -1], [0.1, 0.1, 0.0])
+    system.solve()
+    assert system.appr.ndecoupled == 2
+    assert_allclose(system.current, 0, atol=EPS)
+    assert_allclose(system.dm_single, 0, atol=EPS)
+    assert_allclose(system.transmission(0.1), np.eye(3), atol=EPS)
+
+
+def test_decoupled_warning(kerntype, capsys):
+    system = make_double_dot(kerntype, hsingle={}, tleads={(0, 0): 0.1, (0, 1): 0.1, (1, 0): 0.1, (1, 1): 0.1})
+    capsys.readouterr()
+    system.solve()
+    assert 'decoupled' in capsys.readouterr().out
+    system.solve()
+    assert capsys.readouterr().out == ''
+    assert system.success
+
+
+# ---------------------------------------------------------------------------------------------------
+# Comparison with the other approaches
+# ---------------------------------------------------------------------------------------------------
+def test_weak_coupling(kerntype):
+    # Three levels with a magnetic flux, coupled to three leads.
+    # The direction of the complex hoppings in hsingle has to be the same as in the other approaches
+    gamma = 1e-5
+    tun = np.sqrt(gamma / (2 * pi))
+    par = dict(
+        nsingle=3,
+        hsingle={(0, 0): 0.0, (1, 1): 0.1, (2, 2): -0.1, (0, 1): -0.3 * np.exp(0.7j), (1, 2): -0.3, (0, 2): -0.3},
+        nleads=3,
+        tleads={(0, 0): tun, (1, 1): tun, (2, 2): tun, (0, 1): 0.5j * tun},
+        mulst=[0.2, -0.2, 0.05],
+        tlst=[0.1, 0.2, 0.15],
+        dband=1e3,
+    )
+    system = qmeq.Builder(kerntype=kerntype, **par)
+    system.solve()
+    system_ref = qmeq.Builder(kerntype='Pauli', itype=3, **par)
+    system_ref.solve()
+    for attr in CURRENTS:
+        assert_allclose(getattr(system, attr) / gamma, getattr(system_ref, attr) / gamma, rtol=0, atol=1e-4)
+
+
+def test_2vN(kerntype):
+    # Without interaction, 2vN approach is exact for the infinite bandwidth
+    tun = np.sqrt(1 / (2 * pi))
+    par = dict(
+        nsingle=2,
+        hsingle={(0, 0): 0.5, (1, 1): -0.3, (0, 1): 0.4},
+        nleads=3,
+        tleads={(0, 0): tun, (1, 1): tun, (2, 0): 0.6 * tun},
+        mulst=[1, -1, 0.2],
+        tlst=[1, 0.5, 1],
+        dband=60,
+    )
+    system = qmeq.Builder(kerntype=kerntype, **par)
+    system.solve()
+    system_ref = qmeq.Builder(kerntype='2vN', kpnt=512, **par)
+    system_ref.solve(niter=7)
+    assert_allclose(system.current, system_ref.current, rtol=0, atol=5e-4)
+    assert_allclose(system.energy_current, system_ref.energy_current, rtol=0, atol=5e-4)
+
+
+# ---------------------------------------------------------------------------------------------------
+# Builder
+# ---------------------------------------------------------------------------------------------------
+def test_symmetry_spin(kerntype):
+    system = make_double_dot(kerntype)
+    system.solve()
+    system_spin = make_double_dot(
+        kerntype, nsingle=4, nleads=4,
+        mulst={0: 0.5, 1: -0.5}, tlst={0: 0.1, 1: 0.1}, dband={0: 50, 1: 50}, symmetry='spin',
+    )  # fmt: skip
+    system_spin.solve()
+    assert_allclose(system_spin.current, np.tile(system.current, 2), rtol=0, atol=EPS)
+    assert_allclose(system_spin.dm_single, np.kron(np.eye(2), system.dm_single), rtol=0, atol=EPS)
+
+
+def test_herm_hs(kerntype):
+    system = make_double_dot(kerntype, hsingle={(0, 0): 0.1, (0, 1): 0.1j})
+    system.solve()
+    system_full = make_double_dot(kerntype, hsingle={(0, 0): 0.1, (0, 1): 0.1j, (1, 0): -0.1j}, herm_hs=False)
+    system_full.solve()
+    assert_allclose(system_full.dm_single, system.dm_single, rtol=0, atol=EPS)
+
+
+def test_change(kerntype):
+    system = make_double_dot(kerntype)
+    system.solve()
+    system.change(hsingle={(0, 1): 0.1}, tleads={(0, 0): 0.4}, mulst={0: 0.7}, tlst={1: 0.3})
+    system.add(hsingle={(0, 0): 0.05})
+    system_ref = make_double_dot(
+        kerntype, hsingle={(0, 0): 0.15, (1, 1): 0.2, (0, 1): 0.1}, tleads={(0, 0): 0.4, (1, 1): 0.1},
+        mulst=[0.7, -0.5], tlst=[0.1, 0.3],
+    )  # fmt: skip
+    assert_same_results(system, system_ref)
+
+    current = system.current
+    system.kerntype = 'Pauli'
+    system.solve()
+    assert abs(system.current[0] - current[0]) > 1e-4
+    system.kerntype = kerntype
+    assert system.current is None and system.dm_single is None and not system.success
+    assert_same_results(system, system_ref)
+
+
+def test_solve_steps(kerntype):
+    system = make_double_dot(kerntype)
+    system.solve(masterq=False)
+    assert system.current is None and system.dm_single is None
+    assert system.appr.has_levels
+    system.solve(currentq=False)
+    assert abs(system.dm_single[0, 0]) > 0.1
+    assert system.current.tolist() == [0, 0]
+    system.solve()
+    current = system.current.copy()
+    assert current[0] > 1e-3
+    # The old levels are used for qdq=False
+    system.change(hsingle={(0, 1): 0.1})
+    system.solve(qdq=False)
+    assert_allclose(system.current, current, rtol=0, atol=1e-15)
+    system.solve()
+    assert abs(system.current[0] - current[0]) > 1e-3
+
+
+def test_keep_levels(kerntype):
+    system = make_double_dot(kerntype)
+    system.solve()
+    vals = system.appr.vals
+    # The levels do not depend on the chemical potentials and temperatures
+    system.change(mulst={0: 0.7}, tlst={1: 0.3})
+    system_ref = make_double_dot(kerntype, mulst=[0.7, -0.5], tlst=[0.1, 0.3])
+    assert_same_results(system, system_ref, atol=1e-15)
+    assert system.appr.vals is vals
+    # The transmission is calculated for the new levels, and dm_single belongs to the last call of solve()
+    system.change(hsingle={(0, 0): 0.3})
+    system_ref.change(hsingle={(0, 0): 0.3})
+    assert_allclose(system.transmission(0.1), system_ref.transmission(0.1), rtol=0, atol=1e-15)
+    assert_allclose(system.dm_single, system_ref.dm_single, rtol=0, atol=1e-15)
+    #
+    for change in [dict(hsingle={(0, 0): 0.4}), dict(tleads={(0, 0): 0.3})]:
+        vals = system.appr.vals
+        system.change(**change)
+        system.solve()
+        assert system.appr.vals is not vals
+
+
+def test_wrong_parameters(kerntype):
+    for par, message in [
+        (dict(coulomb={(0, 1, 1, 0): 1.0}), 'without interaction'),
+        (dict(hsingle={(0, 1): 0.1j}, herm_hs=False), 'Hermitian'),
+        (dict(hsingle={(0, 0): np.nan}), 'finite'),
+        (dict(tleads={(0, 0): np.inf}), 'finite'),
+        (dict(tlst=[0.1, -0.1]), 'negative'),
+    ]:
+        with pytest.raises(ValueError, match=message):
+            make_double_dot(kerntype, **par).solve()
+    # Interaction can be zero, also after a change
+    system = make_double_dot(kerntype, coulomb={(0, 1, 1, 0): 1.0})
+    system.change(coulomb={(0, 1, 1, 0): 0.0})
+    assert_same_results(system, make_double_dot(kerntype))
+
+
+def test_wrong_states(kerntype):
+    system = make_double_dot('Pauli')
+    system.solve()
+    system.remove_states(0.3)
+    system.kerntype = kerntype
+    with pytest.raises(ValueError, match='removed'):
+        system.solve()
+    system.use_all_states()
+    system.solve()
+
+    system = make_double_dot(kerntype)
+    system.remove_fock_states([3])
+    with pytest.raises(ValueError, match='removed'):
+        system.solve()
+
+    system = qmeq.BuilderManyBody(
+        Ea=[0, 0.1], Na=[0, 1], Tba=0.1 * np.ones((2, 2, 2)),
+        mulst=[0.5, -0.5], tlst=[0.1, 0.1], dband=50, kerntype=kerntype,
+    )  # fmt: skip
+    with pytest.raises(ValueError, match='hsingle'):
+        system.solve()

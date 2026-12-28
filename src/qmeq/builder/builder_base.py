@@ -35,6 +35,7 @@ from ..approach.base.redfield import ApproachRedfield as ApproachPyRedfield
 from ..approach.base.neumann1 import Approach1vN as ApproachPy1vN
 from ..approach.base.neumann2 import Approach2vN as ApproachPy2vN
 from ..approach.base.RTD import ApproachPyRTD
+from ..approach.base.landauer_buttiker import ApproachLandauerButtiker  # noqa: F401
 
 # Cython compiled modules
 
@@ -83,6 +84,9 @@ attribute_map = dict(
     kern='appr',
     success='appr',
     make_kern_copy='appr',
+    dm_single='appr',
+    green_function='appr',
+    transmission='appr',
     # FunctionProperties
     kpnt='funcp',
     symq='appr',

@@ -11,11 +11,13 @@ from .specfunc import diff2_phi
 from .specfunc import bose
 from .specfunc import polygamma
 from .specfunc import digamma
+from .specfunc import digamma_mtr
 from .specfunc import integralD
 from .specfunc import integralX
 from .specfunc import BW_Ozaki
 from .specfunc import func_pauli
 from .specfunc import func_1vN
+from .specfunc import func_landauer_buttiker
 from .specfunc import kernel_fredriksen
 from .specfunc import hilbert_fredriksen
 from .specfunc_elph import Func as pyFunc
