@@ -66,6 +66,8 @@ class Builder(BuilderBase):
         For Approach class the possible values are 'Pauli', '1vN', 'Redfield', 'Lindblad', \
                                                    'pyPauli', 'py1vN', 'pyRedfield', 'pyLindblad'.
         For Approach2vN class the possible values are '2vN' and 'py2vN'.
+        For ApproachTransmission class the possible value is 'Transmission'. \
+        It gives exact currents without interaction (coulomb) for infinite bandwidth, so dband and itype are not used.
         The approaches with 'py' in front are not compiled using cython.
         kerntype can also be an Approach class defining a custom approach.
     symq : bool
@@ -146,6 +148,13 @@ class Builder(BuilderBase):
         Values of the energy current having nleads entries.
     heat_current : array
         Values of the heat current having nleads entries.
+    dm_single : array
+        Single-particle density matrix for 'Transmission' approach.
+        The element [i, j] is the average of d_j^dagger d_i.
+    transmission : method
+        transmission(energy) gives the transmission probabilities between the leads for 'Transmission' approach.
+    green_function : method
+        green_function(energy) gives the retarded Green's function for 'Transmission' approach.
     niter : int
         Number of iterations performed when solving integral equation for 2vN approach.
     iters : Iterations2vN

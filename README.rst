@@ -20,4 +20,9 @@ second-order methods
 -  Real Time Diagrammatic approach
 
 which can additionally address cotunneling, pair tunneling, and
-broadening effects.
+broadening effects. Without interaction, the currents can be calculated exactly
+with
+
+-  Transmission (Landauer-Büttiker) formula
+
+for any number of leads, which have infinite bandwidth.

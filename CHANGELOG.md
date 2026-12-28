@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### Added
+
+- Transmission (Landauer-Büttiker) approach, `kerntype='Transmission'`, which
+  gives the exact particle, energy, and heat currents without interaction for
+  any number of leads with infinite bandwidth. It does not use the many-body
+  states, so it works for hundreds of single-particle states. It also gives the
+  transmission functions `system.transmission(energy)`, the Green's function
+  `system.green_function(energy)`, and the single-particle density matrix
+  `system.dm_single`
+
 ### Changed
 
 - The source code moved to the `src` folder (src layout)

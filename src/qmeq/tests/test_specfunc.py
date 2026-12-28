@@ -86,6 +86,43 @@ def test_digamma():
         assert abs(temp.imag) < EPS
 
 
+def test_digamma_mtr():
+    rng = np.random.default_rng(0)
+    vals, vecs = rng.uniform(0.5, 3, size=4) + 1j * rng.normal(size=4), rng.normal(size=(4, 4))
+    inv_vecs = np.linalg.inv(vecs)
+    result = vecs @ np.diag([digamma(val) for val in vals]) @ inv_vecs
+    assert norm(digamma_mtr(vecs @ np.diag(vals) @ inv_vecs) - result) < 1e-11
+    # A matrix, which cannot be diagonalized, contains the derivative
+    result = digamma_mtr(np.array([[0.7, 1.0], [0.0, 0.7]]))
+    assert norm(result - [[digamma(0.7), polygamma(0.7, 1)], [0, digamma(0.7)]]) < 1e-11
+
+
+def test_func_transmission():
+    z, mu, T, D = 0.3 - 0.2j, 0.1, 0.4, 1e3
+    for f in [func_transmission]:
+        # The integral with the bandwidth D
+        def integrand(E, mu):
+            return fermi_func((E - mu) / T) / (E - z)
+
+        integral = quad(integrand, -D, 10, args=(mu,), complex_func=True, points=[0], limit=200)[0]
+        assert abs(f(z, mu, T) - np.log(D) - integral) < 1e-3
+        # The difference of two leads, which does not depend on the bandwidth
+        integral = quad(lambda E: integrand(E, mu) - integrand(E, -mu), -20, 20, complex_func=True)[0]
+        assert abs(f(z, mu, T) - f(z, -mu, T) - integral) < EPS2
+        # Low temperatures
+        zero = f(z, mu, 0)
+        assert abs(zero - np.log(1j * (z - mu)) + 0.5j * np.pi) < EPS
+        assert abs(f(z, mu, 1e-300) - zero) < EPS
+        # The formula changes at this temperature
+        temp = abs(z - mu) / (2e8 * np.pi)
+        assert abs(f(z, mu, 0.99 * temp) - f(z, mu, 1.01 * temp)) < EPS
+    # Arrays
+    z, mu = np.array([0.3 - 0.2j, 0.5 - 0.1j]), np.array([[0.1], [0.2], [0.3]])
+    T = np.array([[0.0], [1e-300], [0.1]])
+    values = [[func_transmission(z[k], mu[l, 0], T[l, 0]) for k in range(2)] for l in range(3)]
+    assert norm(func_transmission(z, mu, T) - values) < EPS
+
+
 def test_polygamma():
     for f in [polygamma, c_polygamma]:
         temp = f(1 + 5j, 0) - (1.612784844615746 + 1.4707963267949677j)
