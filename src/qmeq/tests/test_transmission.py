@@ -113,6 +113,30 @@ def test_transmission_time_reversal(kerntype):
     assert_allclose(system.transmission(0.2), trans.T, rtol=0, atol=EPS)
 
 
+def test_transmission_few_energies(kerntype):
+    # For a few energies and many levels, the transmission is calculated without the levels
+    system, system_ref = make_random_system(kerntype, 60, 2), make_random_system(kerntype, 60, 2)
+    system_ref.solve()
+    egrid = np.linspace(-1, 1, transmission.MAX_LINEAR_ENERGIES)
+    assert_allclose(system.transmission(egrid), system_ref.transmission(egrid), rtol=0, atol=EPS)
+    assert not system.appr.has_levels
+    # All energies are counted for the same Hamiltonian
+    system.change(hsingle={(0, 0): 0.5})
+    system.transmission(egrid)
+    assert not system.appr.has_levels
+    system.transmission(0.1)
+    assert system.appr.has_levels
+
+
+def test_transmission_few_energies_decoupled_level(kerntype):
+    # The equations are singular at the energies of the decoupled levels, here for all levels except the first one
+    tleads = np.zeros((2, 60))
+    tleads[:, 0] = 0.1
+    system = make_system(kerntype, 0.5 * np.eye(60), tleads, [0, 0], [0.1, 0.1])
+    assert_allclose(system.transmission(0.5), [[0, 1], [1, 0]], rtol=0, atol=EPS)
+    assert system.appr.has_levels
+
+
 # ---------------------------------------------------------------------------------------------------
 # Currents and density matrix
 # ---------------------------------------------------------------------------------------------------
