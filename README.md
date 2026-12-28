@@ -29,9 +29,10 @@ Without interaction, the currents can be calculated exactly with
 
 * Landauer-Büttiker (transmission) formula
 
-for any number of leads, which have infinite bandwidth. It is selected with
-`kerntype='LandauerButtiker'`, and works also for hundreds of single-particle
-states.
+for any number of leads. It is selected with `kerntype='LandauerButtiker'`, and
+works also for hundreds of single-particle states. The leads have the bandwidth
+`dband`, infinite bandwidth (`itype=3`), or a Lorentzian density of states
+(`lead_dos`).
 
 For all approaches, the method `system.sweep()` gives the currents for many
 chemical potentials, temperatures, and gate voltages in one call, for example

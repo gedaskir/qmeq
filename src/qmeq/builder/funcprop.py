@@ -111,7 +111,7 @@ class FunctionProperties:
         self.lead_dos = {}
         #
         self.suppress_err = False
-        self.suppress_wrn = [False, False]
+        self.suppress_wrn = [False, False, False]
         #
         self.off_diag_corrections = off_diag_corrections
         #
@@ -170,6 +170,12 @@ class LandauerButtikerProperties:
         The levels are also used if the scattering matrix from the linear equations is not unitary within this error.
     max_sweep_elements : int
         Number of the elements in the arrays for the points of sweep(), which are calculated together.
+    lead_level_difference : float
+        Relative difference between the energies of the lead levels for leads with the same density of states.
+        For equal energies, rounding errors could make the eigenvectors almost linearly dependent.
+    max_outside_weight : float
+        A warning is shown if a larger part of the states of the quantum dot is outside the bandwidths of the leads.
+        The smooth edges of the bands also give a part of about 1e-3 for the tunneling rates close to the bandwidth.
     """
 
     def __init__(self):
@@ -182,3 +188,5 @@ class LandauerButtikerProperties:
         self.min_linear_solve_levels = 50
         self.max_unitary_error = 1e-10
         self.max_sweep_elements = 2**18
+        self.lead_level_difference = 1e-8
+        self.max_outside_weight = 1e-2

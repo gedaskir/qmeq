@@ -2,8 +2,8 @@
 Module for exact transport calculations without interaction on the quantum dot.
 
 The currents are given by the Landauer-Buttiker (transmission) formula for any
-number of leads, assuming energy independent tunneling amplitudes and infinite
-bandwidth of the leads. Then the retarded Green's function of the single-particle
+number of leads, assuming energy independent tunneling amplitudes. For infinite
+bandwidth of the leads, the retarded Green's function of the single-particle
 states is
 
 G(E) = 1/(E-Heff),  Heff = h - i/2*sum_l Gamma_l,  Gamma_l[i, j] = 2*pi*t_li*conj(t_lj),
@@ -14,9 +14,10 @@ dot coupled to the leads. So the energy integrals with the Fermi functions are
 given by digamma functions, and no energy grid is needed. The formula does not give
 the density matrix dm_single, which is calculated from the same G(E).
 
-A lead with an energy dependent density of states is replaced by a lead with
-infinite bandwidth and a few lead levels in front of it, see leaddos.py. They are
-added to the single-particle states, so that the same equations are solved.
+A lead with the bandwidth dband, or with an energy dependent density of states, is
+replaced by a lead with infinite bandwidth and a few lead levels in front of it, see
+leaddos.py. They are added to the single-particle states, so that the same equations
+are solved.
 """
 
 import numpy as np
@@ -27,6 +28,7 @@ from ...wrappers.mytypes import complexnp
 from ...wrappers.mytypes import doublenp
 from ...wrappers.mytypes import longnp
 
+from ...leaddos import SharpBand
 from ...leaddos import add_lead_levels
 from ...leadstun import make_tleads_array
 from ...qdot import make_hsingle_mtr
@@ -45,9 +47,11 @@ class ApproachLandauerButtiker(Approach):
     """
     Exact stationary transport without interaction.
 
-    The leads have infinite bandwidth or the densities of states lead_dos, so dband and itype
-    are not used. The many-body states are not used either: phi0 is not calculated, and
-    dm_single is given instead.
+    The leads have the bandwidths dband or the densities of states lead_dos. The bandwidth is infinite
+    for itype=3, and if dband is not given. The other values of itype give the same results. Rounding errors
+    grow with the bandwidth, so itype=3 is better if dband is more than 1e8 times larger than the other energies.
+
+    The many-body states are not used: phi0 is not calculated, and dm_single is given instead.
 
     Attributes
     ----------
@@ -59,7 +63,7 @@ class ApproachLandauerButtiker(Approach):
     tleads_mtr : array
         nleads by nstates array with the values of leads.tleads, and of the lead levels.
     lead_dos : dict
-        lead_dos[lead] is Lorentzian for a lead, which does not have infinite bandwidth.
+        lead_dos[lead] is SharpBand or Lorentzian for a lead, which does not have infinite bandwidth.
     lead_bonds : LeadBonds or None
         The hoppings between the lead levels and the quantum dot. None if all leads have infinite bandwidth.
     heff : array
@@ -83,6 +87,8 @@ class ApproachLandauerButtiker(Approach):
     ndecoupled : int
         Number of the levels, which are decoupled from all the leads. The leads do not determine
         the occupations of such levels, and in dm_single the levels are empty.
+    outside_weight : float
+        Number of the states of the quantum dot, which are outside the bandwidths of all the leads.
     inv_differences : array
         nstates by nstates array containing 1/(vals[i]-conj(vals[j])).
     currentfct : array
@@ -113,6 +119,7 @@ class ApproachLandauerButtiker(Approach):
         self.vals, self.vecs, self.inv_vecs = None, None, None
         self.amp_in, self.amp_out = None, None
         self.is_exceptional, self.ndecoupled = False, 0
+        self.outside_weight = 0.0
         self.lead_dos, self.lead_bonds = {}, None
         self.inv_differences, self.currentfct, self.leadfct = None, None, None
         self.bond_leads, self.bond_in, self.bond_out = None, None, None
@@ -152,6 +159,8 @@ class ApproachLandauerButtiker(Approach):
                     self.generate_current()
             if self.ndecoupled > 0:
                 self.print_decoupled_warning()
+            if self.outside_weight > self.funcp.landauer_buttiker.max_outside_weight:
+                self.print_outside_warning()
 
     def generate_levels(self, gate=0.0):
         """
@@ -168,6 +177,7 @@ class ApproachLandauerButtiker(Approach):
             self.inv_vecs = np.linalg.inv(self.vecs)
         except np.linalg.LinAlgError:
             self.inv_vecs = np.full(self.vecs.shape, np.inf)
+        self.generate_outside_weight()
         self.generate_amplitudes()
         if self.is_exceptional:
             self.generate_schur_form()
@@ -234,10 +244,38 @@ class ApproachLandauerButtiker(Approach):
         for lead in range(self.si.nleads):
             # For symmetry='spin' nleads_sym is a half of all leads
             lead_sym = lead % self.si.nleads_sym
-            dos = self.funcp.lead_dos.get(lead_sym)
+            dos = self.funcp.lead_dos.get(lead_sym) or self.make_band(lead)
             if dos is not None:
                 lead_dos[lead] = dos
         return lead_dos
+
+    def make_band(self, lead):
+        """Makes the density of states for the bandwidth of the lead, or gives None if the bandwidth is infinite."""
+        dmin, dmax = self.leads.dlst[lead]
+        is_infinite = dmin == -np.inf and dmax == np.inf
+        is_missing = dmin == dmax == 0
+        if self.funcp.itype == 3 or is_infinite or is_missing:
+            return None
+        scale = 1 + lead * self.funcp.landauer_buttiker.lead_level_difference
+        return SharpBand(scale * dmin, scale * dmax)
+
+    def generate_outside_weight(self):
+        """
+        Generates the number of the states of the quantum dot, which are outside the bandwidths of all the leads.
+
+        It is the integral of the spectral function -Im(Tr(G(E)))/pi below the lowest and above the highest band edge.
+        """
+        self.outside_weight = 0.0
+        bands = [dos for dos in self.lead_dos.values() if isinstance(dos, SharpBand)]
+        if len(bands) < self.si.nleads or not np.isfinite(self.inv_vecs).all():
+            return
+        nsingle = self.si.nsingle
+        dmin, dmax = min(band.dmin for band in bands), max(band.dmax for band in bands)
+        # Rounding errors can give a wrong sign of the imaginary part for the decoupled levels
+        vals = self.vals.real - 1j * abs(self.vals.imag)
+        weights = np.sum(self.vecs[:nsingle].T * self.inv_vecs[:, :nsingle], axis=1)
+        integral = weights @ (np.log(dmin - vals) - np.log(dmax - vals))
+        self.outside_weight = nsingle - integral.imag / pi
 
     def generate_amplitudes(self):
         """Generates the tunneling amplitudes between the levels and the leads, and the widths of the levels."""
@@ -389,6 +427,15 @@ class ApproachLandauerButtiker(Approach):
             1,
             'WARNING: Some levels of the quantum dot are decoupled from all the leads. '
             'Their occupations are not determined by the leads and are set to zero in dm_single. '
+            'The currents are not affected. '
+            'This warning will not be shown again.',
+        )
+
+    def print_outside_warning(self):
+        self.funcp.print_warning(
+            2,
+            'WARNING: Some states of the quantum dot are outside the bandwidths dband of the leads. '
+            'Their occupations are not determined by the leads, so dm_single is not reliable. '
             'The currents are not affected. '
             'This warning will not be shown again.',
         )
