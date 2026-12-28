@@ -25,6 +25,7 @@ Cython submodules
    qmeq.approach.base.c_pauli
    qmeq.approach.base.c_redfield
    qmeq.approach.base.c_RTD
+   qmeq.approach.base.c_transmission
 
 Module contents
 ---------------

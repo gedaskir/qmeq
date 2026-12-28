@@ -47,6 +47,7 @@ class CythonExtensionCreator:
         'src/qmeq/approach/base/c_neumann1.c',
         'src/qmeq/approach/base/c_neumann2.c',
         'src/qmeq/approach/base/c_RTD.c',
+        'src/qmeq/approach/base/c_transmission.c',
         'src/qmeq/specfunc/c_specfunc.c',
         # elph
         'src/qmeq/approach/elph/c_pauli.c',

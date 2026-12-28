@@ -66,7 +66,7 @@ class Builder(BuilderBase):
         For Approach class the possible values are 'Pauli', '1vN', 'Redfield', 'Lindblad', \
                                                    'pyPauli', 'py1vN', 'pyRedfield', 'pyLindblad'.
         For Approach2vN class the possible values are '2vN' and 'py2vN'.
-        For ApproachTransmission class the possible value is 'Transmission'. \
+        For ApproachTransmission class the possible values are 'Transmission' and 'pyTransmission'. \
         It gives exact currents without interaction (coulomb) for infinite bandwidth, so dband and itype are not used.
         The approaches with 'py' in front are not compiled using cython.
         kerntype can also be an Approach class defining a custom approach.

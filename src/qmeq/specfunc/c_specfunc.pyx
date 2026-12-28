@@ -209,6 +209,20 @@ cdef int_t func_1vN(
     return 0
 
 
+@cython.cdivision(True)
+cdef complex_t func_transmission(complex_t z, double_t mu, double_t T) noexcept nogil:
+    """The same as func_transmission() in the module specfunc for one value of z."""
+    cdef double_t re = -z.imag, im = z.real - mu
+    cdef double_t fct = 2 * pi * T
+    cdef complex_t rez
+    # For low temperatures digamma(0.5+x) becomes log(x)
+    if re * re + im * im < 1e16 * fct * fct:
+        rez = digamma(0.5 + re / fct + 1j * (im / fct)) + log(fct)
+    else:
+        rez = clog(re + 1j * im)
+    return rez - 0.5j * pi
+
+
 @cython.boundscheck(False)
 @cython.cdivision(True)
 cdef complex_t digamma(complex_t z) noexcept nogil:
@@ -593,6 +607,10 @@ def c_func_1vN(double_t Ecb, double_t mu, double_t T, double_t Dm, double_t Dp, 
     rez = np.zeros(4, dtype=complexnp)
     func_1vN(Ecb, mu, T, Dm, Dp, itype, limit, rez)
     return rez
+
+
+def c_func_transmission(complex_t z, double_t mu, double_t T):
+    return func_transmission(z, mu, T)
 
 
 def c_diff_fermi(double_t x, double_t sign=1):
