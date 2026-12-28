@@ -15,6 +15,8 @@ cdef int_t func_pauli(double_t, double_t, double_t, double_t, double_t, int_t, d
 
 cdef int_t func_1vN(double_t, double_t, double_t, double_t, double_t, int_t, int_t, complex_t [:]) noexcept
 
+cdef complex_t func_landauer_buttiker(complex_t, double_t, double_t) noexcept nogil
+
 cdef complex_t digamma(complex_t) noexcept nogil
 cdef complex_t polygamma(complex_t, long_t) noexcept nogil
 cdef double_t diff_fermi(double_t, double_t sign=*) noexcept nogil

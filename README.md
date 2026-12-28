@@ -30,7 +30,7 @@ Without interaction, the currents can be calculated exactly with
 * Landauer-Büttiker (transmission) formula
 
 for any number of leads, which have infinite bandwidth. It is selected with
-`kerntype='pyLandauerButtiker'`, and works also for hundreds of single-particle
+`kerntype='LandauerButtiker'`, and works also for hundreds of single-particle
 states.
 
 For all approaches, the method `system.sweep()` gives the currents for many

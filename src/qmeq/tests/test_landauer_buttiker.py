@@ -10,8 +10,9 @@ EPS = 1e-11
 CURRENTS = ['current', 'energy_current', 'heat_current']
 
 
-@pytest.fixture(params=['pyLandauerButtiker'])
+@pytest.fixture(params=['pyLandauerButtiker', 'LandauerButtiker'])
 def kerntype(request):
+    """Every test is performed for the Python and for the Cython version."""
     return request.param
 
 

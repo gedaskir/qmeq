@@ -35,6 +35,7 @@ src/qmeq/approach/base/c_redfield.c
 src/qmeq/approach/base/c_neumann1.c
 src/qmeq/approach/base/c_neumann2.c
 src/qmeq/approach/base/c_RTD.c
+src/qmeq/approach/base/c_landauer_buttiker.c
 src/qmeq/approach/base/_complex_redfield.py
 src/qmeq/approach/base/_complex_neumann1.py
 src/qmeq/approach/elph/c_pauli.c
