@@ -152,9 +152,17 @@ class LandauerButtikerProperties:
     min_relative_width : float
         Levels with the width below this fraction of the total width are considered to be decoupled from
         the leads. The width is quadratic in the amplitudes, so rounding errors in them are well below it.
+    max_condition_number : float
+        The eigenvectors of the effective Hamiltonian are used only if the condition numbers of all its eigenvalues
+        are below this value. Otherwise the slower methods for exceptional points are used. For 0 they are always used.
+    min_relative_width_schur : float
+        The same as min_relative_width for the methods for exceptional points, but as a fraction of the norm of the
+        effective Hamiltonian. There the widths are given by the eigenvalues, which have larger rounding errors.
     """
 
     def __init__(self):
         self.reuse_levels = True
         self.max_hermitian_error = 1e-10
         self.min_relative_width = 1e-20
+        self.max_condition_number = 1e3
+        self.min_relative_width_schur = 1e-14

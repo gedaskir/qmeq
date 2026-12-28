@@ -11,6 +11,7 @@ from .specfunc import diff2_phi
 from .specfunc import bose
 from .specfunc import polygamma
 from .specfunc import digamma
+from .specfunc import digamma_mtr
 from .specfunc import integralD
 from .specfunc import integralX
 from .specfunc import BW_Ozaki

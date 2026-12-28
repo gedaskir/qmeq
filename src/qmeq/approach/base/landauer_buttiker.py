@@ -16,12 +16,14 @@ the density matrix dm_single, which is calculated from the same G(E).
 
 import numpy as np
 from numpy import pi
+from scipy import linalg
 
 from ...wrappers.mytypes import complexnp
 from ...wrappers.mytypes import doublenp
 
 from ...leadstun import make_tleads_array
 from ...qdot import make_hsingle_mtr
+from ...specfunc.specfunc import digamma_mtr
 from ...specfunc.specfunc import func_landauer_buttiker
 
 from ..aprclass import Approach
@@ -56,6 +58,9 @@ class ApproachLandauerButtiker(Approach):
     amp_in, amp_out : array
         nsingle by nleads and nleads by nsingle arrays containing the tunneling amplitudes
         from the leads to the levels, and from the levels to the leads.
+    is_exceptional : bool
+        True close to an exceptional point, where two levels and their eigenvectors become equal.
+        Then the arrays with the names schur_* are used, and not the levels.
     ndecoupled : int
         Number of the levels, which are decoupled from all the leads. The leads do not determine
         the occupations of such levels, and in dm_single the levels are empty.
@@ -65,6 +70,9 @@ class ApproachLandauerButtiker(Approach):
         nleads by nsingle array containing the factors, which multiply leadfct of the same lead in the currents.
     leadfct : array
         nleads by nsingle array containing func_landauer_buttiker() for all leads and levels.
+    schur_heff, schur_vecs, schur_amp_out : array
+        Upper triangular matrix of heff for the states, which are coupled to the leads, the orthonormal vectors
+        of these states as columns, and the tunneling amplitudes from them to the leads.
     dm_single : array
         Single-particle density matrix, where dm_single[i, j] is the average of d_j^dagger d_i.
     """
@@ -79,8 +87,9 @@ class ApproachLandauerButtiker(Approach):
         self.level_properties = None
         self.vals, self.vecs, self.inv_vecs = None, None, None
         self.amp_in, self.amp_out = None, None
-        self.ndecoupled = 0
+        self.is_exceptional, self.ndecoupled = False, 0
         self.inv_differences, self.currentfct, self.leadfct = None, None, None
+        self.schur_heff, self.schur_vecs, self.schur_amp_out = None, None, None
         self.dm_single = None
         self.success = False
 
@@ -107,10 +116,13 @@ class ApproachLandauerButtiker(Approach):
         if masterq:
             self.check_temperatures(self.leads.tlst)
             self.prepare_kern()
-            self.generate_fct()
-            self.solve_kern()
-            if currentq:
-                self.generate_current()
+            if self.is_exceptional:
+                self.solve_exceptional()
+            else:
+                self.generate_fct()
+                self.solve_kern()
+                if currentq:
+                    self.generate_current()
             if self.ndecoupled > 0:
                 self.print_decoupled_warning()
 
@@ -121,9 +133,15 @@ class ApproachLandauerButtiker(Approach):
         if self.has_levels and self.level_properties == properties:
             return
         self.vals, self.vecs = np.linalg.eig(self.heff)
-        self.inv_vecs = np.linalg.inv(self.vecs)
+        try:
+            self.inv_vecs = np.linalg.inv(self.vecs)
+        except np.linalg.LinAlgError:
+            self.inv_vecs = np.full(self.vecs.shape, np.inf)
         self.generate_amplitudes()
-        self.generate_currentfct()
+        if self.is_exceptional:
+            self.generate_schur_form()
+        else:
+            self.generate_currentfct()
         self.has_levels, self.level_properties = True, dict(properties)
 
     def generate_heff(self):
@@ -160,6 +178,10 @@ class ApproachLandauerButtiker(Approach):
         properties = self.funcp.landauer_buttiker
         # The columns of vecs are normalized, so these are the condition numbers of the eigenvalues
         cond = np.linalg.norm(self.inv_vecs, axis=1)
+        self.is_exceptional = not cond.max() < properties.max_condition_number
+        if self.is_exceptional:
+            return
+
         self.amp_in = self.inv_vecs @ self.tleads_mtr.T
         self.amp_out = self.tleads_mtr.conj() @ self.vecs
         # For narrow levels, the amplitudes give more accurate widths than the eigenvalues
@@ -315,10 +337,37 @@ class ApproachLandauerButtiker(Approach):
     def make_smatrix(self, egrid):
         """Makes the nleads by nleads by len(egrid) scattering matrix. The identity matrix is not included."""
         self.generate_levels()
+        if self.is_exceptional:
+            return self.make_smatrix_direct(egrid, self.schur_heff, self.schur_amp_out)
         # The scattering matrix is 1 + sum_k residues[:, :, k]/(E-vals[k])
         residues = -2j * pi * self.amp_out[:, None] * self.amp_in.T
         green = 1 / (egrid - self.vals[:, None])
         return residues @ green
+
+    @staticmethod
+    def make_smatrix_direct(egrid, heff, amp_out):
+        """
+        Makes the scattering matrix by solving linear equations for every energy.
+
+        Parameters
+        ----------
+        egrid : ndarray
+            Energies.
+        heff, amp_out : ndarray
+            Effective Hamiltonian, and the tunneling amplitudes from the quantum dot to the leads in the same basis.
+
+        Returns
+        -------
+        ndarray
+            nleads by nleads by len(egrid) array. The identity matrix is not included.
+        """
+        nleads, nstates = amp_out.shape
+        amp_in, one = amp_out.conj().T, np.eye(nstates)
+        smatrix = np.zeros((nleads, nleads, len(egrid)), dtype=complexnp)
+        for i, energy in enumerate(egrid):
+            green_amp = np.linalg.solve(energy * one - heff, amp_in)
+            smatrix[:, :, i] = -2j * pi * amp_out @ green_amp
+        return smatrix
 
     def green_function(self, energy):
         """
@@ -341,3 +390,57 @@ class ApproachLandauerButtiker(Approach):
         return np.linalg.inv(energy * np.eye(self.si.nsingle) - self.heff)
 
     # endregion Energy-resolved functions
+
+    # region Exceptional points
+
+    # Close to an exceptional point the eigenvectors of heff are almost linearly dependent, and would give large
+    # rounding errors. So these methods use functions of the matrix heff instead of its levels
+
+    def generate_schur_form(self):
+        """Generates the upper triangular matrix of heff for the states, which are coupled to the leads."""
+        # The decoupled levels are orthogonal to all the other levels,
+        # so the Schur form, where they are the last ones, splits them off
+        properties = self.funcp.landauer_buttiker
+        min_width = properties.min_relative_width_schur * linalg.norm(self.heff)
+        heff, vecs, ncoupled = linalg.schur(self.heff, output='complex', sort=lambda val: val.imag < -min_width)
+        self.ndecoupled = len(heff) - ncoupled
+        self.schur_heff = heff[:ncoupled, :ncoupled]
+        self.schur_vecs = vecs[:, :ncoupled]
+        self.schur_amp_out = self.tleads_mtr.conj() @ self.schur_vecs
+
+    def solve_exceptional(self):
+        """Calculates the currents and the single-particle density matrix."""
+        results = self.make_solution_exceptional(self.leads.mulst, self.leads.tlst)
+        self.current[:], self.energy_current[:], self.dm_single[:] = results
+        self.heat_current[:] = self.energy_current - self.leads.mulst * self.current
+        self.success = True
+
+    def make_solution_exceptional(self, mulst, tlst):
+        """Makes the currents, the energy currents, and the density matrix for one set of the lead parameters."""
+        heff, vecs, amp_out = self.schur_heff, self.schur_vecs, self.schur_amp_out
+        amp_in = amp_out.conj().T
+        lead_vecs = np.zeros(amp_in.shape, dtype=complexnp)
+        for l, (mu, T) in enumerate(zip(mulst, tlst)):
+            lead_vecs[:, l] = self.make_leadfct_exceptional(heff, mu, T) @ amp_in[:, l]
+        # The same equation as in solve_kern()
+        rhs = lead_vecs @ amp_out
+        rhs -= rhs.conj().T
+        dm = linalg.solve_sylvester(heff, -heff.conj().T, rhs)
+
+        out_vecs, out_energy = amp_out @ lead_vecs, amp_out @ heff
+        current = -2 * np.diagonal(out_vecs).imag
+        current -= 2 * pi * np.diagonal(amp_out @ dm @ amp_in).real
+        energy_current = -2 * np.diagonal(out_energy @ lead_vecs).imag
+        energy_current -= 2 * pi * np.diagonal(out_energy @ dm @ amp_in).real
+        energy_current -= 2 * pi * np.diagonal(amp_out @ amp_in @ out_vecs.conj().T).real
+        return current, energy_current, vecs @ dm @ vecs.conj().T
+
+    def make_leadfct_exceptional(self, heff, mu, T):
+        """Makes the function func_landauer_buttiker() of the upper triangular matrix heff."""
+        one = np.eye(len(heff))
+        arg, fct = 1j * (heff - mu * one), 2 * pi * T
+        if np.all(abs(np.diagonal(arg)) > 1e8 * fct):
+            return linalg.logm(arg) - 0.5j * pi * one
+        return digamma_mtr(0.5 * one + arg / fct) + (np.log(fct) - 0.5j * pi) * one
+
+    # endregion Exceptional points

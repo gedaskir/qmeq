@@ -278,6 +278,39 @@ def digamma(z):
     return psi(z)
 
 
+def digamma_mtr(mtr):
+    """
+    Digamma function of a matrix.
+
+    It does not use the eigenvectors, so the matrix does not have to be diagonalizable.
+
+    Parameters
+    ----------
+    mtr : ndarray
+        Square matrix. The eigenvalues of its Hermitian part have to be positive.
+
+    Returns
+    -------
+    ndarray
+        Matrix of the same size.
+    """
+    one = np.eye(len(mtr))
+    # The recurrence relation digamma(z) = digamma(z+n) - sum_k 1/(z+k)
+    n = 16
+    shifted = mtr + np.arange(n)[:, None, None] * one
+    rez = -np.linalg.inv(shifted).sum(axis=0)
+    # The asymptotic expansion of digamma(z+n)
+    shifted = mtr + n * one
+    inv = np.linalg.inv(shifted)
+    inv2 = inv @ inv
+    rez += linalg.logm(shifted) - inv / 2
+    power = one
+    for coeff in (1 / 12, -1 / 120, 1 / 252, -1 / 240, 1 / 132):
+        power = power @ inv2
+        rez -= coeff * power
+    return rez
+
+
 @lru_cache(MAX_CACHE)
 def phi(x, Dp, Dm, sign=1):
     """

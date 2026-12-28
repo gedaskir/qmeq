@@ -35,6 +35,13 @@ def make_random_system(kerntype, nsingle, nleads, seed=0, tlst=None):
     return make_system(kerntype, hsingle + hsingle.conj().T, tleads, mulst, tlst)
 
 
+def make_serial_dot(kerntype, hopping, gamma_l=1.0, gamma_r=0.2, tlst=(0.1, 0.2)):
+    """Serial double dot. Its exceptional point is at hopping = |gamma_l-gamma_r|/4."""
+    hsingle = [[0.1, hopping], [hopping, 0.1]]
+    tleads = np.diag(np.sqrt([gamma_l / (2 * pi), gamma_r / (2 * pi)]))
+    return make_system(kerntype, hsingle, tleads, [0.3, -0.3], tlst)
+
+
 def make_double_dot(kerntype, **kwargs):
     par = dict(
         nsingle=2,
@@ -188,15 +195,57 @@ def test_many_levels(kerntype):
 
 
 # ---------------------------------------------------------------------------------------------------
-# Decoupled levels
+# Exceptional points and decoupled levels
 # ---------------------------------------------------------------------------------------------------
-def test_decoupled_level(kerntype):
+@pytest.mark.parametrize('tlst', [(0.1, 0.2), (0.0, 0.0)])
+def test_exceptional_point(kerntype, tlst):
+    # The effective Hamiltonian cannot be diagonalized
+    system = make_serial_dot(kerntype, 0.2, tlst=tlst)
+    system.solve()
+    assert system.appr.is_exceptional
+
+    # The average over two close points, where it can be diagonalized
+    step = 1e-4
+    systems = [make_serial_dot(kerntype, hopping, tlst=tlst) for hopping in (0.2 - step, 0.2 + step)]
+    for system_close in systems:
+        system_close.solve()
+        assert not system_close.appr.is_exceptional
+    for attr in [*CURRENTS, 'dm_single']:
+        average = 0.5 * (getattr(systems[0], attr) + getattr(systems[1], attr))
+        assert_allclose(getattr(system, attr), average, rtol=0, atol=1e-7)
+
+    if tlst[0] > 0:
+        current, energy_current = integrate(system)
+        assert_allclose(system.current, current, rtol=0, atol=EPS)
+        assert_allclose(system.energy_current, energy_current, rtol=0, atol=EPS)
+    assert_allclose(system.transmission(0.4).sum(axis=0), 1, rtol=0, atol=EPS)
+
+
+@pytest.mark.parametrize('seed', range(5))
+def test_exceptional_methods(kerntype, seed):
+    # The methods for exceptional points have to give the same results for any other parameters
+    tlst = [0.0, 0.2, 0.3]
+    system_ref = make_random_system(kerntype, 4, 3, seed=seed, tlst=tlst)
+    system_ref.solve()
+    assert not system_ref.appr.is_exceptional
+    system = make_random_system(kerntype, 4, 3, seed=seed, tlst=tlst)
+    system.funcp.landauer_buttiker.max_condition_number = 0
+    system.solve()
+    assert system.appr.is_exceptional
+    assert_same_results(system, system_ref)
+    egrid = np.linspace(-1, 1, 3)
+    assert_allclose(system.transmission(egrid), system_ref.transmission(egrid), rtol=0, atol=EPS)
+
+
+@pytest.mark.parametrize('max_cond', [0, 1e3])
+def test_decoupled_level(kerntype, max_cond):
     # Both levels couple to the leads with the same ratio, so one of their superpositions is decoupled
     energy = 0.2
     amplitudes = np.array([[0.1], [0.2]])
     system = make_system(kerntype, energy * np.eye(2), amplitudes * [1, 1], [0.5, -0.5], [0.1, 0.2])
     single = make_system(kerntype, [[energy]], amplitudes * np.sqrt(2), [0.5, -0.5], [0.1, 0.2])
     for dot in (system, single):
+        dot.funcp.landauer_buttiker.max_condition_number = max_cond
         dot.solve()
 
     assert system.appr.ndecoupled == 1
@@ -205,6 +254,25 @@ def test_decoupled_level(kerntype):
     assert_allclose(system.energy_current, single.energy_current, rtol=0, atol=EPS)
     assert_allclose(system.dm_single, single.dm_single[0, 0] / 2 * np.ones((2, 2)), rtol=0, atol=EPS)
     assert_allclose(system.transmission(energy), single.transmission(energy), rtol=0, atol=EPS)
+
+
+def test_decoupled_level_at_exceptional_point(kerntype):
+    serial = make_serial_dot(kerntype, 0.2)
+    serial.solve()
+    hsingle = np.array([[0.1, 0.2, 0.0], [0.2, 0.1, 0.0], [0.0, 0.0, 0.05]])
+    tleads = np.hstack([serial.leads.tleads_array.real, np.zeros((2, 1))])
+    # Mix the levels
+    rot = np.linalg.qr(np.random.default_rng(1).normal(size=(3, 3)))[0]
+    system = make_system(kerntype, rot @ hsingle @ rot.T, tleads @ rot.T, serial.mulst, serial.tlst)
+    system.solve()
+
+    assert system.appr.is_exceptional
+    assert system.appr.ndecoupled == 1
+    assert_allclose(system.current, serial.current, rtol=0, atol=1e-9)
+    assert_allclose(system.energy_current, serial.energy_current, rtol=0, atol=1e-9)
+    dm_single = rot.T @ system.dm_single @ rot
+    assert_allclose(dm_single[:2, :2], serial.dm_single, rtol=0, atol=1e-6)
+    assert_allclose(dm_single[2], 0, atol=1e-6)
 
 
 def test_no_coupling(kerntype):

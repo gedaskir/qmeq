@@ -86,6 +86,17 @@ def test_digamma():
         assert abs(temp.imag) < EPS
 
 
+def test_digamma_mtr():
+    rng = np.random.default_rng(0)
+    vals, vecs = rng.uniform(0.5, 3, size=4) + 1j * rng.normal(size=4), rng.normal(size=(4, 4))
+    inv_vecs = np.linalg.inv(vecs)
+    result = vecs @ np.diag([digamma(val) for val in vals]) @ inv_vecs
+    assert norm(digamma_mtr(vecs @ np.diag(vals) @ inv_vecs) - result) < 1e-11
+    # A matrix, which cannot be diagonalized, contains the derivative
+    result = digamma_mtr(np.array([[0.7, 1.0], [0.0, 0.7]]))
+    assert norm(result - [[digamma(0.7), polygamma(0.7, 1)], [0, digamma(0.7)]]) < 1e-11
+
+
 def test_func_landauer_buttiker():
     z, mu, T, D = 0.3 - 0.2j, 0.1, 0.4, 1e3
     for f in [func_landauer_buttiker]:
