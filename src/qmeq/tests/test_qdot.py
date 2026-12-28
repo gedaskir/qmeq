@@ -180,6 +180,10 @@ def test_make_hsingle_mtr_and_dict():
     assert make_hsingle_dict(qd, hsingle_list) == hsingle_dict
     assert make_hsingle_dict(qd, np.array(hsingle_mtr)) == hsingle_dict
     assert make_hsingle_dict(qd, hsingle_dict) == hsingle_dict
+    # The conjugated elements
+    hsingle_dict = {(0, 0): 1, (0, 1): 2j}
+    assert make_hsingle_mtr(hsingle_dict, 2, mtype=complex).tolist() == [[1, 2j], [-2j, 0]]
+    assert make_hsingle_mtr(hsingle_dict, 2, mtype=complex, herm_hs=False).tolist() == [[1, 2j], [0, 0]]
 
 
 def test_make_coulomb_dict():

@@ -6,6 +6,7 @@ import numpy as np
 from ..approach.aprclass import Approach
 
 # The indexing classes are looked up by name in globals()
+from ..indexing import StateIndexing  # noqa: F401
 from ..indexing import StateIndexingDM  # noqa: F401
 from ..indexing import StateIndexingDMc  # noqa: F401
 from ..qdot import QuantumDot

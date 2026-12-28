@@ -237,6 +237,20 @@ def test_StateIndexing():
     assert si.get_lst(charge=2, sz=0, ssq=0) == [6, 7, 8]
 
 
+def test_StateIndexing_has_all_states():
+    # The number of the many-body states is much larger than any C integer
+    assert StateIndexing(200, indexing='charge').has_all_states()
+    for StateIndexingClass in [StateIndexing, StateIndexingPauli, StateIndexingDM, StateIndexingDMc]:
+        si = StateIndexingClass(3, indexing='charge')
+        assert si.has_all_states()
+        si.set_statesdm([[0], [1, 2], [4, 5, 6], []])
+        assert not si.has_all_states()
+        si.set_statesdm(si.chargelst)
+        assert si.has_all_states()
+        si.remove_fock_states([3])
+        assert not si.has_all_states()
+
+
 def test_StateIndexingPauli_charge():
     si = StateIndexingPauli(4, indexing='charge')
     assert si.npauli_ == 16

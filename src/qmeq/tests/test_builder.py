@@ -1,6 +1,8 @@
 import numpy as np
 from numpy.linalg import norm
 from qmeq.builder import *
+from qmeq.builder import builder_base
+from qmeq.indexing import StateIndexing
 import qmeq
 import itertools
 
@@ -291,6 +293,20 @@ def test_Builder_double_orbital_spinful():
         system.solve()
         assert norm(system.current - data_current_dT['RTD']) < EPS
         assert norm(system.energy_current - data_energy_current_dT['RTD']) < EPS
+
+
+def test_Builder_many_levels(monkeypatch):
+    # An approach without many-body states can use the class StateIndexing, which makes no lists of these states
+    monkeypatch.setattr(builder_base.ApproachPyPauli, 'indexing_class_name', 'StateIndexing')
+    nsingle = 100
+    par = dict(hsingle=np.eye(nsingle), tleads=np.ones((2, nsingle)), mulst=[1, -1], tlst=[1, 1], dband=10)
+    system = Builder(nsingle=nsingle, nleads=2, kerntype='pyPauli', **par)
+    assert type(system.si) is StateIndexing
+    assert system.si.has_all_states()
+    system.change(hsingle={(0, 1): 2.0}, tleads={(1, 99): 3.0}, mulst={0: 0.5})
+    assert system.hsingle[0, 1] == 2.0
+    assert system.tleads[1, 99] == 3.0
+    assert system.mulst.tolist() == [0.5, -1]
 
 
 def test_Builder_coulomb_symmetry_spin():
