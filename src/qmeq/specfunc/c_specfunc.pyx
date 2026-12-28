@@ -215,27 +215,27 @@ cdef complex_t digamma(complex_t z) noexcept nogil:
     """Returns the complex valued digamma function with argument Z. This
     can also be calculated using polygamma(z, 0), but this way is faster."""
     cdef double_t a, b, b_new, r, s, x, y
-    cdef complex_t t, ret
-    cdef int_t n, v, i
+    cdef double_t rez_re = 0.0, rez_im = 0.0
+    cdef complex_t inv, inv2
+    cdef int_t i
     x, y = z.real, z.imag
 
     if x <= 0.0:
         return polygamma(z, 0)
-    else:
-        ret = 0.0 + 0.0j
 
-    if x < 8:
-        n = 8 - <int>(x)
-        for v in range(0, n):
-            ret -= 1 / (z + v)
-        z += n
+    # The recurrence relation digamma(z) = digamma(z+1) - 1/z is used until |z| >= 8, where the asymptotic
+    # expansion is accurate. Here 1/z is written with real numbers, because a complex division takes longer
+    s = x * x + y * y
+    while s < 64.0:
+        rez_re -= x / s
+        rez_im += y / s
+        x += 1.0
+        s = x * x + y * y
 
-    t = 1 / z
-    ret -= t / 2
-    t = t / z
-    x, y = t.real, t.imag
-    r = x + x
-    s = x**2 + y**2
+    inv = x / s - 1j * (y / s)
+    inv2 = inv * inv
+    r = 2.0 * inv2.real
+    s = 1.0 / (s * s)
 
     a = Digamma_factors[7]
     b = Digamma_factors[6]
@@ -244,7 +244,7 @@ cdef complex_t digamma(complex_t z) noexcept nogil:
         a = b + r * a
         b = b_new
 
-    return ret + t * a + b + clog(z)
+    return rez_re + 1j * rez_im - 0.5 * inv + inv2 * a + b + clog(x + 1j * y)
 
 
 @cython.boundscheck(False)

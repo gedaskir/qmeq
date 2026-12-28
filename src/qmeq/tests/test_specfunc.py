@@ -76,6 +76,16 @@ def test_diff_fermi():
         assert abs(f(0.55) - -0.23200764322418327) < EPS
 
 
+def test_digamma_arguments():
+    # The recurrence relation and the asymptotic expansion are used for different arguments
+    for x in [1e-3, 0.5, 1, 7.99, 8, 30]:
+        for y in [0, 1e-3, 1, 7.9, 8.1, 1e3, 1e100]:
+            for sign in [1, -1]:
+                z = complex(x, sign * y)
+                value = digamma(z)
+                assert abs(c_digamma(z) - value) < 1e-15 * (10 + abs(value))
+
+
 def test_digamma():
     for f in [digamma, c_digamma]:
         temp = f(1 + 5j) - (1.612784844615746 + 1.4707963267949677j)
