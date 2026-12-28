@@ -85,7 +85,7 @@ class ApproachLandauerButtiker(Approach):
         Single-particle density matrix, where dm_single[i, j] is the average of d_j^dagger d_i.
     """
 
-    kerntype = 'LandauerButtiker'
+    kerntype = 'pyLandauerButtiker'
     indexing_class_name = 'StateIndexing'
 
     def restart(self):

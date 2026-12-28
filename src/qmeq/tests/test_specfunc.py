@@ -109,7 +109,7 @@ def test_digamma_mtr():
 
 def test_func_landauer_buttiker():
     z, mu, T, D = 0.3 - 0.2j, 0.1, 0.4, 1e3
-    for f in [func_landauer_buttiker]:
+    for f in [func_landauer_buttiker, c_func_landauer_buttiker]:
         # The integral with the bandwidth D
         def integrand(E, mu):
             return fermi_func((E - mu) / T) / (E - z)
@@ -129,7 +129,7 @@ def test_func_landauer_buttiker():
     # Arrays
     z, mu = np.array([0.3 - 0.2j, 0.5 - 0.1j]), np.array([[0.1], [0.2], [0.3]])
     T = np.array([[0.0], [1e-300], [0.1]])
-    values = [[func_landauer_buttiker(z[k], mu[l, 0], T[l, 0]) for k in range(2)] for l in range(3)]
+    values = [[c_func_landauer_buttiker(z[k], mu[l, 0], T[l, 0]) for k in range(2)] for l in range(3)]
     assert norm(func_landauer_buttiker(z, mu, T) - values) < EPS
 
 

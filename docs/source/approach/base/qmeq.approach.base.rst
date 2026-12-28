@@ -19,6 +19,7 @@ Cython submodules
 
 .. toctree::
 
+   qmeq.approach.base.c_landauer_buttiker
    qmeq.approach.base.c_lindblad
    qmeq.approach.base.c_neumann1
    qmeq.approach.base.c_neumann2

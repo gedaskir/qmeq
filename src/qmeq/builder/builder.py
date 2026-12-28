@@ -66,7 +66,7 @@ class Builder(BuilderBase):
         For Approach class the possible values are 'Pauli', '1vN', 'Redfield', 'Lindblad', \
                                                    'pyPauli', 'py1vN', 'pyRedfield', 'pyLindblad'.
         For Approach2vN class the possible values are '2vN' and 'py2vN'.
-        For ApproachLandauerButtiker class the possible value is 'LandauerButtiker'. \
+        For ApproachLandauerButtiker class the possible values are 'LandauerButtiker' and 'pyLandauerButtiker'. \
         It gives exact currents without interaction (coulomb) for infinite bandwidth, so dband and itype are not used.
         The approaches with 'py' in front are not compiled using cython.
         kerntype can also be an Approach class defining a custom approach.

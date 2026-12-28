@@ -8,8 +8,9 @@ from qmeq.approach.base import landauer_buttiker
 CURRENTS = ['current', 'energy_current', 'heat_current']
 
 
-@pytest.fixture(params=['LandauerButtiker'])
+@pytest.fixture(params=['pyLandauerButtiker', 'LandauerButtiker'])
 def kerntype(request):
+    """Every test is performed for the Python and for the Cython version."""
     return request.param
 
 
