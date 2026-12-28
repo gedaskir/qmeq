@@ -6,13 +6,16 @@
 
 - Transmission (Landauer-Büttiker) approach, `kerntype='Transmission'`, which
   gives the exact particle, energy, and heat currents without interaction for
-  any number of leads with infinite bandwidth. It does not use the many-body
-  states, so it works for hundreds of single-particle states. It also gives the
-  transmission functions `system.transmission(energy)`, the Green's function
+  any number of leads. It does not use the many-body states, so it works for
+  hundreds of single-particle states. It also gives the transmission functions
+  `system.transmission(energy)`, the Green's function
   `system.green_function(energy)`, and the single-particle density matrix
   `system.dm_single`. The version without Cython is `kerntype='pyTransmission'`
+- `kerntype='Transmission'` uses the bandwidth `dband` of the leads with a
+  relative error of about 1e-5. The results are exact for infinite bandwidth,
+  `itype=3`, which is also faster
 - `lead_dos={0: qmeq.Lorentzian(center, width)}` gives a lead a Lorentzian
-  density of states instead of infinite bandwidth. It is available only for
+  density of states instead of the bandwidth `dband`. It is available only for
   `kerntype='Transmission'`, where the results stay exact
 - `system.sweep(mulst, tlst, gate)` calculates the currents for many chemical
   potentials, temperatures, and gate voltages in one call. For now it is

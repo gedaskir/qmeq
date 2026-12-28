@@ -16,6 +16,7 @@ def kerntype(request):
 
 
 def make_system(kerntype, **kwargs):
+    """Without other parameters, the bandwidth is infinite."""
     par = dict(
         nsingle=3,
         hsingle={(0, 0): 0.1, (1, 1): 0.2, (0, 1): 0.3j, (1, 2): 0.5},
@@ -23,7 +24,8 @@ def make_system(kerntype, **kwargs):
         tleads={(0, 0): 0.2, (1, 1): 0.1, (2, 2): 0.3, (2, 0): 0.1j},
         mulst=[0.5, -0.5, 0.2],
         tlst=[0.1, 0.2, 0.3],
-        dband=50.0,
+        dband=5.0,
+        itype=3,
     )
     par.update(kwargs)
     return qmeq.Builder(kerntype=kerntype, **par)
@@ -47,12 +49,12 @@ def assert_same_as_solve(results, system, mulst, tlst, gate):
             assert_allclose(getattr(results, attr)[:, *ind], getattr(system, attr), rtol=0, atol=1e-12)
 
 
-@pytest.mark.parametrize('lead_dos', [{}, {0: qmeq.Lorentzian(0.1, 0.5)}])
+@pytest.mark.parametrize('leads', [dict(), dict(lead_dos={0: qmeq.Lorentzian(0.1, 0.5)}), dict(itype=0)])
 @pytest.mark.parametrize('max_cond', [0, 1e3])
-def test_sweep(kerntype, max_cond, lead_dos, monkeypatch):
+def test_sweep(kerntype, max_cond, leads, monkeypatch):
     # For max_cond=0 the methods for exceptional points are used
     monkeypatch.setattr(transmission, 'MAX_COND', max_cond)
-    system = make_system(kerntype, lead_dos=lead_dos)
+    system = make_system(kerntype, **leads)
     system.solve()
     current, mulst_ref = system.current.copy(), system.mulst.copy()
 
@@ -100,7 +102,7 @@ def test_sweep_symmetry_spin(kerntype):
     par = dict(hsingle={(0, 0): 0.1, (0, 1): 0.3, (1, 1): 0.2}, tleads={(0, 0): 0.2, (1, 1): 0.1})
     system = make_system(kerntype, nsingle=2, nleads=2, mulst=[0, 0], tlst=[0.1, 0.1], **par)
     system_spin = make_system(
-        kerntype, nsingle=4, nleads=4, mulst={0: 0, 1: 0}, tlst={0: 0.1, 1: 0.1}, dband={0: 50, 1: 50},
+        kerntype, nsingle=4, nleads=4, mulst={0: 0, 1: 0}, tlst={0: 0.1, 1: 0.1}, dband={},
         symmetry='spin', **par,
     )  # fmt: skip
     bias = np.linspace(-1, 1, 5)
@@ -122,7 +124,7 @@ def test_sweep_wrong_parameters(kerntype):
 
 @pytest.mark.parametrize('kerntype', ['Pauli', 'pyPauli', 'Redfield', '2vN', 'RTD'])
 def test_sweep_not_available(kerntype):
-    par = dict(kpnt=16) if kerntype == '2vN' else dict(itype=1)
+    par = dict(itype=1, kpnt=16) if kerntype == '2vN' else dict(itype=1)
     system = make_system(kerntype, **par)
     with pytest.raises(NotImplementedError, match=f"kerntype='{kerntype}'"):
         system.sweep(gate=np.linspace(0, 1, 3))

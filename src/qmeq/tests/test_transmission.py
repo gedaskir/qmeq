@@ -24,19 +24,21 @@ def fermi(energy, mu, temp):
 
 
 def make_system(kerntype, hsingle, tleads, mulst, tlst, **kwargs):
+    """Without other parameters, the bandwidth is infinite."""
     nleads, nsingle = np.shape(tleads)
-    par = dict(hsingle=np.array(hsingle), tleads=np.array(tleads), mulst=list(mulst), tlst=list(tlst), dband=50.0)
-    return qmeq.Builder(nsingle=nsingle, nleads=nleads, kerntype=kerntype, **par, **kwargs)
+    par = dict(hsingle=np.array(hsingle), tleads=np.array(tleads), mulst=list(mulst), tlst=list(tlst), itype=3)
+    par.update(kwargs)
+    return qmeq.Builder(nsingle=nsingle, nleads=nleads, kerntype=kerntype, **par)
 
 
-def make_random_system(kerntype, nsingle, nleads, seed=0, tlst=None):
+def make_random_system(kerntype, nsingle, nleads, seed=0, tlst=None, **kwargs):
     """Many leads and complex parameters, so that time reversal symmetry is broken."""
     rng = np.random.default_rng(seed)
     hsingle = rng.normal(size=(nsingle, nsingle)) + 1j * rng.normal(size=(nsingle, nsingle))
     tleads = 0.2 * (rng.normal(size=(nleads, nsingle)) + 1j * rng.normal(size=(nleads, nsingle)))
     mulst = rng.normal(size=nleads)
     tlst = rng.uniform(0.1, 0.5, size=nleads) if tlst is None else tlst
-    return make_system(kerntype, hsingle + hsingle.conj().T, tleads, mulst, tlst)
+    return make_system(kerntype, hsingle + hsingle.conj().T, tleads, mulst, tlst, **kwargs)
 
 
 def make_serial_dot(kerntype, hopping, gamma_l=1.0, gamma_r=0.2, tlst=(0.1, 0.2)):
@@ -47,6 +49,7 @@ def make_serial_dot(kerntype, hopping, gamma_l=1.0, gamma_r=0.2, tlst=(0.1, 0.2)
 
 
 def make_double_dot(kerntype, **kwargs):
+    """Without other parameters, the bandwidth is infinite."""
     par = dict(
         nsingle=2,
         hsingle={(0, 0): 0.1, (1, 1): 0.2, (0, 1): 0.3},
@@ -55,6 +58,7 @@ def make_double_dot(kerntype, **kwargs):
         mulst=[0.5, -0.5],
         tlst=[0.1, 0.1],
         dband=50.0,
+        itype=3,
     )
     par.update(kwargs)
     return qmeq.Builder(kerntype=kerntype, **par)
@@ -78,6 +82,10 @@ def make_lead_functions(system, energy):
     in the self-energy. The imaginary part is the density of states multiplied by -pi.
     """
     functions = np.full((system.nleads, len(energy)), -1j * pi)
+    if system.itype != 3:
+        dmin, dmax = system.leads.dlst.T[..., None]
+        functions[(energy < dmin) | (energy > dmax)] = 0
+        functions += np.log(abs((energy - dmin) / (energy - dmax)))
     for lead, dos in system.lead_dos.items():
         functions[lead] = pi * dos.width / (energy - dos.center + 1j * dos.width)
     return functions
@@ -90,6 +98,29 @@ def make_green_amplitudes(system, energy):
     self_energy = np.einsum('le,li,lj->eij', make_lead_functions(system, energy), tleads, tleads.conj())
     green = np.linalg.inv(energy[:, None, None] * np.eye(system.nsingle) - hsingle - self_energy)
     return green, green @ tleads.T
+
+
+def integrate_bands(system):
+    """
+    Integrates the currents and the density matrix over the energy, if the bandwidth of all leads is finite.
+
+    The function tanh(pi/2*sinh(x)) between the band edges gives exponential convergence also for the logarithmic
+    singularities at these edges.
+    """
+    xgrid, step = np.linspace(-3, 3, 1001, retstep=True)
+    arg = pi / 2 * np.sinh(xgrid)
+    edges = np.unique(system.leads.dlst)[:, None]
+    center, half = (edges[1:] + edges[:-1]) / 2, (edges[1:] - edges[:-1]) / 2
+    egrid = (center + half * np.tanh(arg)).ravel()
+    weights = (half * step * pi / 2 * np.cosh(xgrid) / np.cosh(arg) ** 2).ravel()
+
+    _, amp = make_green_amplitudes(system, egrid)
+    dos = -make_lead_functions(system, egrid).imag / pi
+    fct = np.array([fermi(egrid, mu, temp) for mu, temp in zip(system.mulst, system.tlst)])
+    trans = 2 * pi * dos[:, None] * dos * abs(np.einsum('li,eim->lme', system.leads.tleads_array.conj(), amp)) ** 2
+    current = np.sum(trans * (fct[:, None] - fct), axis=1)
+    dm_single = np.einsum('eil,ejl,le->ij', amp, amp.conj(), dos * fct * weights)
+    return current @ weights, current @ (egrid * weights), dm_single
 
 
 def assert_same_results(system, system_ref, atol=EPS):
@@ -385,21 +416,22 @@ def test_lead_dos_wide(kerntype):
     assert_same_results(system_wide, system, atol=1e-8)
 
 
+@pytest.mark.parametrize('itype, rtol', [(3, 1e-9), (0, 1e-5)])
 @pytest.mark.parametrize('gamma, max_cond', [(1e-6, 1e3), (1e-12, 1e3), (1e-6, 0)])
-def test_lead_dos_weak_coupling(kerntype, gamma, max_cond, monkeypatch):
+def test_lead_dos_weak_coupling(kerntype, gamma, max_cond, itype, rtol, monkeypatch):
     # The relative rounding errors have to be small also for weak tunneling
     monkeypatch.setattr(transmission, 'MAX_COND', max_cond)
     energy, mulst, tlst = 0.3, [0.5, -0.5, 0.1], [0.1, 0.2, 0.3]
     lead_dos = {0: Lorentzian(-1.0, 2.0), 1: Lorentzian(0.0, 1e3)}
     tleads = np.sqrt(gamma / (2 * pi)) * np.ones((3, 1))
-    system = make_system(kerntype, [[energy]], tleads, mulst, tlst, lead_dos=lead_dos)
+    system = make_system(kerntype, [[energy]], tleads, mulst, tlst, lead_dos=lead_dos, itype=itype, dband=5)
     system.solve()
     # The rates between the level and the leads
     rates = -gamma / pi * make_lead_functions(system, np.array([energy]))[:, 0].imag
     occupations = np.array([fermi(energy, mu, temp) for mu, temp in zip(mulst, tlst)])
     current = rates * (occupations - rates @ occupations / rates.sum())
-    assert_allclose(system.current, current, rtol=1e2 * gamma + 1e-9)
-    assert_allclose(system.energy_current, energy * current, rtol=1e2 * gamma + 1e-9)
+    assert_allclose(system.current, current, rtol=1e2 * gamma + rtol)
+    assert_allclose(system.energy_current, energy * current, rtol=1e2 * gamma + rtol)
 
 
 def test_lead_dos_many_leads(kerntype):
@@ -445,7 +477,7 @@ def test_lead_dos_symmetry_spin(kerntype):
     system = make_double_dot(kerntype, lead_dos=lead_dos)
     system.solve()
     system_spin = make_double_dot(
-        kerntype, nsingle=4, nleads=4, mulst={0: 0.5, 1: -0.5}, tlst={0: 0.1, 1: 0.1}, dband={0: 50, 1: 50},
+        kerntype, nsingle=4, nleads=4, mulst={0: 0.5, 1: -0.5}, tlst={0: 0.1, 1: 0.1}, dband={},
         symmetry='spin', lead_dos=lead_dos,
     )  # fmt: skip
     system_spin.solve()
@@ -473,6 +505,102 @@ def test_lead_dos_wrong_parameters(kerntype):
 
 
 # ---------------------------------------------------------------------------------------------------
+# Bandwidth of the leads
+# ---------------------------------------------------------------------------------------------------
+@pytest.mark.parametrize('max_cond', [0, 1e3])
+@pytest.mark.parametrize('dband, atol', [([(-8, 8), (-6, 9), (-10, 7)], 1e-5), ([4, 4, 5], 1e-3)])
+def test_band(kerntype, dband, atol, max_cond, monkeypatch):
+    # For max_cond=0 the methods for exceptional points are used. The last bands end close to the levels
+    monkeypatch.setattr(transmission, 'MAX_COND', max_cond)
+    system = make_random_system(kerntype, 3, 3, itype=0, dband=dband)
+    system.solve()
+    current, energy_current, dm_single = integrate_bands(system)
+    assert_allclose(system.current, current, rtol=0, atol=atol)
+    assert_allclose(system.energy_current, energy_current, rtol=0, atol=atol)
+    assert_allclose(system.dm_single, dm_single, rtol=0, atol=atol)
+    egrid = np.linspace(-3, 3, 6)
+    green, _ = make_green_amplitudes(system, egrid)
+    assert_allclose(system.green_function(egrid), green, rtol=0, atol=10 * atol)
+
+
+def test_band_wide(kerntype):
+    # The corrections to infinite bandwidth are proportional to 1/dband
+    system, system_wide = make_double_dot(kerntype), make_double_dot(kerntype, itype=0, dband=1e6)
+    assert_same_results(system_wide, system, atol=1e-7)
+
+
+@pytest.mark.parametrize('dband', [{}, 0.0, np.inf])
+def test_band_infinite(kerntype, dband):
+    system, system_ref = make_double_dot(kerntype, itype=0, dband=dband), make_double_dot(kerntype)
+    assert_same_results(system, system_ref, atol=0)
+    assert system.appr.nstates == system.nsingle
+
+
+def test_band_many_leads(kerntype):
+    # Many leads with the same parameters are the same as two leads with stronger tunneling
+    system = make_system(kerntype, [[0.2]], [[0.2], [0.2]], [0.5, -0.5], [0.1, 0.2], itype=0, dband=5)
+    system.solve()
+    mulst, tlst, tleads = np.repeat([0.5, -0.5], 4), np.repeat([0.1, 0.2], 4), np.full((8, 1), 0.1)
+    system_many = make_system(kerntype, [[0.2]], tleads, mulst, tlst, itype=0, dband=5)
+    system_many.solve()
+    assert not system_many.appr.is_exceptional
+    assert_allclose(system_many.current, np.repeat(system.current / 4, 4), rtol=0, atol=1e-7)
+    assert_allclose(system_many.dm_single, system.dm_single, rtol=0, atol=1e-7)
+
+
+def test_band_change(kerntype):
+    system, system_ref = make_double_dot(kerntype, itype=0), make_double_dot(kerntype, itype=0, dband=[2, 3])
+    system.solve()
+    current = system.current.copy()
+    system.dband = [2, 3]
+    assert_same_results(system, system_ref)
+    assert abs(system.current[0] - current[0]) > 1e-5
+    # A density of states replaces the band of its lead
+    lead_dos = {0: Lorentzian(0.1, 0.5), 1: Lorentzian(0.0, 2.0)}
+    system.lead_dos = lead_dos
+    assert_same_results(system, make_double_dot(kerntype, lead_dos=lead_dos))
+    system.lead_dos = {}
+    system.itype = 3
+    assert_same_results(system, make_double_dot(kerntype))
+
+
+def test_band_symmetry_spin(kerntype):
+    system = make_double_dot(kerntype, itype=0, dband=[2, 3])
+    system.solve()
+    system_spin = make_double_dot(
+        kerntype, nsingle=4, nleads=4, mulst={0: 0.5, 1: -0.5}, tlst={0: 0.1, 1: 0.1}, dband={0: 2, 1: 3},
+        symmetry='spin', itype=0,
+    )  # fmt: skip
+    system_spin.solve()
+    assert_allclose(system_spin.current, np.tile(system.current, 2), rtol=0, atol=1e-7)
+    assert_allclose(system_spin.dm_single, np.kron(np.eye(2), system.dm_single), rtol=0, atol=1e-7)
+
+
+@pytest.mark.parametrize('max_cond', [0, 1e3])
+@pytest.mark.parametrize('energy', [-3.0, 3.0])
+def test_band_outside_warning(kerntype, energy, max_cond, monkeypatch, capsys):
+    # The second level is outside the bandwidths of both leads
+    monkeypatch.setattr(transmission, 'MAX_COND', max_cond)
+    hsingle = {(0, 0): 0.1, (1, 1): energy}
+    system = make_double_dot(kerntype, hsingle=hsingle, tleads={(0, 0): 0.1, (1, 0): 0.1, (1, 1): 0.1}, itype=0)
+    capsys.readouterr()
+    system.solve()
+    assert capsys.readouterr().out == ''
+    system.dband = [2, 2.5]
+    system.solve()
+    assert 'outside the bandwidths dband' in capsys.readouterr().out
+    assert_allclose(system.appr.outside_weight, 1, rtol=0, atol=2e-2)
+    system.solve()
+    assert capsys.readouterr().out == ''
+
+
+@pytest.mark.parametrize('dband', [[(1, -1), 1], [(2, 2), 1], [(-np.inf, 5), 1], [(-1, np.nan), 1]])
+def test_band_wrong_parameters(kerntype, dband):
+    with pytest.raises(ValueError, match='band edges'):
+        make_double_dot(kerntype, itype=0, dband=dict(enumerate(dband))).solve()
+
+
+# ---------------------------------------------------------------------------------------------------
 # Comparison with the other approaches
 # ---------------------------------------------------------------------------------------------------
 def test_weak_coupling(kerntype):
@@ -489,7 +617,7 @@ def test_weak_coupling(kerntype):
         tlst=[0.1, 0.2, 0.15],
         dband=1e3,
     )
-    system = qmeq.Builder(kerntype=kerntype, **par)
+    system = qmeq.Builder(kerntype=kerntype, itype=3, **par)
     system.solve()
     system_ref = qmeq.Builder(kerntype='Pauli', itype=3, **par)
     system_ref.solve()
@@ -498,7 +626,7 @@ def test_weak_coupling(kerntype):
 
 
 def test_2vN(kerntype):
-    # Without interaction, 2vN approach is exact for the infinite bandwidth
+    # Without interaction, 2vN approach is exact
     tun = np.sqrt(1 / (2 * pi))
     par = dict(
         nsingle=2,
@@ -525,7 +653,7 @@ def test_symmetry_spin(kerntype):
     system.solve()
     system_spin = make_double_dot(
         kerntype, nsingle=4, nleads=4,
-        mulst={0: 0.5, 1: -0.5}, tlst={0: 0.1, 1: 0.1}, dband={0: 50, 1: 50}, symmetry='spin',
+        mulst={0: 0.5, 1: -0.5}, tlst={0: 0.1, 1: 0.1}, dband={}, symmetry='spin',
     )  # fmt: skip
     system_spin.solve()
     assert_allclose(system_spin.current, np.tile(system.current, 2), rtol=0, atol=EPS)

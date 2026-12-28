@@ -67,8 +67,7 @@ class Builder(BuilderBase):
                                                    'pyPauli', 'py1vN', 'pyRedfield', 'pyLindblad'.
         For Approach2vN class the possible values are '2vN' and 'py2vN'.
         For ApproachTransmission class the possible values are 'Transmission' and 'pyTransmission'. \
-        It gives exact currents without interaction (coulomb). The leads have infinite bandwidth or the density of \
-        states lead_dos, so dband and itype are not used.
+        It gives exact currents without interaction (coulomb).
         The approaches with 'py' in front are not compiled using cython.
         kerntype can also be an Approach class defining a custom approach.
     symq : bool
@@ -91,6 +90,9 @@ class Builder(BuilderBase):
                  large bandwidth D.
         itype=2: the principal parts are neglected.
         itype=3: the principal parts are neglected and infinite bandwidth D is assumed.
+        For 'Transmission' approach, the bandwidth is infinite for itype=3, and also if dband is not given. \
+        The other values of itype give the same results for the bandwidth dband with a relative error of \
+        about 1e-5. This needs 15 more levels for each lead, so itype=3 is faster, mainly for many leads.
     dqawc_limit : int
         For itype=0 dqawc_limit determines the maximum number of sub-intervals
         in the partition of the given integration interval.
@@ -124,8 +126,8 @@ class Builder(BuilderBase):
     lead_dos : dict
         Densities of states of the leads for 'Transmission' approach. For example, lead_dos={0: Lorentzian(0.0, 5.0)}
         with qmeq.Lorentzian(center, width). It multiplies the tunneling rates of the lead, and is one at the maximum.
-        The other leads have infinite bandwidth. For a sum of Lorentzians, use one lead with the same chemical
-        potential and temperature for each of them, and add their currents.
+        The bandwidth dband is not used for these leads. For a sum of Lorentzians, use one lead with the same
+        chemical potential and temperature for each of them, and add their currents.
     qd : QuantumDot
         QuantumDot object.
     leads : LeadsTunneling
