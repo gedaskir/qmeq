@@ -158,6 +158,12 @@ class LandauerButtikerProperties:
     min_relative_width_schur : float
         The same as min_relative_width for the methods for exceptional points, but as a fraction of the norm of the
         effective Hamiltonian. There the widths are given by the eigenvalues, which have larger rounding errors.
+    max_linear_solve_energies, min_linear_solve_levels : int
+        For at most this number of energies and at least this number of levels, transmission() solves linear equations
+        for each energy. Finding the levels first takes as long as solving the equations for 20 to 40 energies.
+        For max_linear_solve_energies=0 the levels are always used.
+    max_unitary_error : float
+        The levels are also used if the scattering matrix from the linear equations is not unitary within this error.
     """
 
     def __init__(self):
@@ -166,3 +172,6 @@ class LandauerButtikerProperties:
         self.min_relative_width = 1e-20
         self.max_condition_number = 1e3
         self.min_relative_width_schur = 1e-14
+        self.max_linear_solve_energies = 20
+        self.min_linear_solve_levels = 50
+        self.max_unitary_error = 1e-10

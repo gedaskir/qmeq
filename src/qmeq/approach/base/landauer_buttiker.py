@@ -51,6 +51,8 @@ class ApproachLandauerButtiker(Approach):
         True if the levels of heff are found.
     level_properties : dict
         Values of funcp.landauer_buttiker, for which the levels are found.
+    nenergies : int
+        Number of the energies, for which transmission() was called with this heff.
     vals : array
         Energies of the nsingle levels, which are the eigenvalues of heff. The imaginary part is -1/2 of the width.
     vecs, inv_vecs : array
@@ -83,7 +85,7 @@ class ApproachLandauerButtiker(Approach):
     def restart(self):
         Approach.restart(self)
         self.hsingle_mtr, self.tleads_mtr, self.heff = None, None, None
-        self.has_levels = False
+        self.has_levels, self.nenergies = False, 0
         self.level_properties = None
         self.vals, self.vecs, self.inv_vecs = None, None, None
         self.amp_in, self.amp_out = None, None
@@ -162,7 +164,7 @@ class ApproachLandauerButtiker(Approach):
         self.hsingle_mtr, self.tleads_mtr = hsingle, tleads
         # In QmeQ an electron hops from the state i to the state j with the amplitude hsingle[i, j]
         self.heff = hsingle.T - 1j * pi * tleads.T @ tleads.conj()
-        self.has_levels = False
+        self.has_levels, self.nenergies = False, 0
 
     def check_parameters(self):
         """Checks if the approach is valid for the quantum dot."""
@@ -336,6 +338,19 @@ class ApproachLandauerButtiker(Approach):
 
     def make_smatrix(self, egrid):
         """Makes the nleads by nleads by len(egrid) scattering matrix. The identity matrix is not included."""
+        self.generate_heff()
+        self.nenergies += len(egrid)
+        properties = self.funcp.landauer_buttiker
+        is_few_energies = self.nenergies <= properties.max_linear_solve_energies
+        is_many_levels = self.si.nsingle >= properties.min_linear_solve_levels
+        if is_few_energies and is_many_levels and not self.has_levels:
+            try:
+                smatrix = self.make_smatrix_direct(egrid, self.heff, self.tleads_mtr.conj())
+                if self.is_unitary(smatrix):
+                    return smatrix
+            except np.linalg.LinAlgError:
+                # The equations are singular at the energy of a decoupled level, see is_unitary()
+                pass
         self.generate_levels()
         if self.is_exceptional:
             return self.make_smatrix_direct(egrid, self.schur_heff, self.schur_amp_out)
@@ -368,6 +383,18 @@ class ApproachLandauerButtiker(Approach):
             green_amp = np.linalg.solve(energy * one - heff, amp_in)
             smatrix[:, :, i] = -2j * pi * amp_out @ green_amp
         return smatrix
+
+    def is_unitary(self, smatrix):
+        """
+        Checks if the scattering matrix is unitary for all energies. See make_smatrix() for smatrix.
+
+        At the energy of a level, which is decoupled from the leads, the linear equations can give large rounding
+        errors, and then the matrix is not unitary. Such a level does not contribute if the levels are used.
+        """
+        one = np.eye(len(smatrix))
+        matrices = np.moveaxis(smatrix, -1, 0) + one
+        errors = abs(matrices @ matrices.conj().swapaxes(1, 2) - one)
+        return errors.max(initial=0) < self.funcp.landauer_buttiker.max_unitary_error
 
     def green_function(self, energy):
         """

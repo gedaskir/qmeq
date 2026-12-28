@@ -111,6 +111,44 @@ def test_transmission_time_reversal(kerntype):
     assert_allclose(system.transmission(0.2), trans.T, rtol=0, atol=EPS)
 
 
+def test_transmission_few_energies(kerntype):
+    # For a few energies and many levels, the transmission is calculated without the levels
+    system, system_ref = make_random_system(kerntype, 60, 2), make_random_system(kerntype, 60, 2)
+    system_ref.solve()
+    nenergies = system.funcp.landauer_buttiker.max_linear_solve_energies
+    egrid = np.linspace(-1, 1, nenergies)
+    assert_allclose(system.transmission(egrid), system_ref.transmission(egrid), rtol=0, atol=EPS)
+    assert not system.appr.has_levels
+    # All energies are counted for the same Hamiltonian
+    system.change(hsingle={(0, 0): 0.5})
+    system.transmission(egrid)
+    assert not system.appr.has_levels
+    system.transmission(0.1)
+    assert system.appr.has_levels
+
+
+def test_transmission_few_energies_decoupled_level(kerntype):
+    # The equations are singular at the energies of the decoupled levels, here for all levels except the first one
+    tleads = np.zeros((2, 60))
+    tleads[:, 0] = 0.1
+    system = make_system(kerntype, 0.5 * np.eye(60), tleads, [0, 0], [0.1, 0.1])
+    assert_allclose(system.transmission(0.5), [[0, 1], [1, 0]], rtol=0, atol=EPS)
+    assert system.appr.has_levels
+
+
+def test_transmission_few_energies_degenerate_levels(kerntype):
+    # One combination of the two levels at the energy 0.3 is decoupled from the lead. The equations are not exactly
+    # singular there, but the rounding errors can be large
+    for seed in range(200):
+        rng = np.random.default_rng(seed)
+        hsingle = np.diag([0.3, 0.3, *rng.normal(size=4)])
+        tleads = 0.3 * (rng.normal(size=(1, 6)) + 1j * rng.normal(size=(1, 6)))
+        system = make_system(kerntype, hsingle, tleads, [0], [0.1])
+        system.funcp.landauer_buttiker.min_linear_solve_levels = 1
+        # All electrons are reflected to the same lead
+        assert_allclose(system.transmission([0.1, 0.3]), 1, rtol=0, atol=EPS)
+
+
 # ---------------------------------------------------------------------------------------------------
 # Currents and density matrix
 # ---------------------------------------------------------------------------------------------------
