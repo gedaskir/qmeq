@@ -99,7 +99,7 @@ class ApproachLandauerButtiker(ApproachLandauerButtikerPy):
         if diff2 > 1e-20 * norm2:
             raise ValueError('hsingle has to be Hermitian')
         self.hsingle_mtr, self.tleads_mtr, self.heff = hsingle_np, tleads_np, heff_np
-        self.has_levels = False
+        self.has_levels, self.nenergies = False, 0
 
     def generate_amplitudes(self):
         cdef complex_t [:, ::1] tleads = self.tleads_mtr

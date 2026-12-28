@@ -37,6 +37,10 @@ MAX_COND = 1e3
 MIN_WIDTH = 1e-20
 # Number of the elements in the arrays for the points of a sweep, which are calculated together
 MAX_SWEEP_ELEMENTS = 2**18
+# Finding the levels takes as long as solving the linear equations for 20 to 40 energies. So for fewer energies the
+# transmission is calculated without the levels, if there are enough of them to make it worthwhile
+MAX_LINEAR_ENERGIES = 20
+MIN_LINEAR_NSINGLE = 50
 
 
 # ---------------------------------------------------------------------------------------------------
@@ -59,6 +63,8 @@ class ApproachLandauerButtiker(Approach):
         Effective Hamiltonian Heff for these values.
     has_levels : bool
         True if the levels of heff are found.
+    nenergies : int
+        Number of the energies, for which transmission() was called with this heff.
     vals : array
         Energies of the nsingle levels, which are the eigenvalues of heff. The imaginary part is -1/2 of the width.
     vecs, inv_vecs : array
@@ -91,7 +97,7 @@ class ApproachLandauerButtiker(Approach):
     def restart(self):
         Approach.restart(self)
         self.hsingle_mtr, self.tleads_mtr, self.heff = None, None, None
-        self.has_levels = False
+        self.has_levels, self.nenergies = False, 0
         self.vals, self.vecs, self.inv_vecs = None, None, None
         self.amp_in, self.amp_out = None, None
         self.is_exceptional, self.ndecoupled = False, 0
@@ -166,7 +172,7 @@ class ApproachLandauerButtiker(Approach):
         self.hsingle_mtr, self.tleads_mtr = hsingle, tleads
         # In QmeQ an electron hops from the state i to the state j with the amplitude hsingle[i, j]
         self.heff = hsingle.T - 1j * pi * tleads.T @ tleads.conj()
-        self.has_levels = False
+        self.has_levels, self.nenergies = False, 0
 
     def check_parameters(self):
         """Checks if the approach is valid for the quantum dot."""
@@ -370,6 +376,14 @@ class ApproachLandauerButtiker(Approach):
 
     def make_smatrix(self, egrid):
         """Makes the scattering matrix from the levels, see make_smatrix_direct()."""
+        self.generate_heff()
+        self.nenergies += len(egrid)
+        if self.si.nsingle >= MIN_LINEAR_NSINGLE and self.nenergies <= MAX_LINEAR_ENERGIES and not self.has_levels:
+            try:
+                return self.make_smatrix_direct(egrid, self.heff, self.tleads_mtr.conj())
+            except np.linalg.LinAlgError:
+                # This is the energy of a decoupled level, which does not contribute if the levels are used
+                pass
         self.generate_levels()
         if self.is_exceptional:
             return self.make_smatrix_direct(egrid, self.schur_heff, self.schur_amp_out)
