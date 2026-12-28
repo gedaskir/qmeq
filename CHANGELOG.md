@@ -12,6 +12,9 @@
   `system.green_function(energy)`, and the single-particle density matrix
   `system.dm_single`. The version without Cython is
   `kerntype='pyLandauerButtiker'`
+- `lead_dos={0: qmeq.Lorentzian(center, width)}` gives a lead a Lorentzian
+  density of states instead of infinite bandwidth. It is available only for
+  `kerntype='LandauerButtiker'`, where the results stay exact
 - `system.sweep(mulst, tlst, gate)` calculates the currents for many chemical
   potentials, temperatures, and gate voltages in one call. It works for all
   approaches, and the parameters of the system are not changed

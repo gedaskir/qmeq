@@ -3,7 +3,8 @@ Module for exact transport calculations without interaction on the quantum dot.
 
 The currents are given by the Landauer-Buttiker (transmission) formula for any
 number of leads, assuming energy independent tunneling amplitudes and infinite
-bandwidth of the leads. Then the retarded Green's function of the quantum dot is
+bandwidth of the leads. Then the retarded Green's function of the single-particle
+states is
 
 G(E) = 1/(E-Heff),  Heff = h - i/2*sum_l Gamma_l,  Gamma_l[i, j] = 2*pi*t_li*conj(t_lj),
 
@@ -12,6 +13,10 @@ transmission is a sum over the poles of G(E), which are the levels of the quantu
 dot coupled to the leads. So the energy integrals with the Fermi functions are
 given by digamma functions, and no energy grid is needed. The formula does not give
 the density matrix dm_single, which is calculated from the same G(E).
+
+A lead with an energy dependent density of states is replaced by a lead with
+infinite bandwidth and a few lead levels in front of it, see leaddos.py. They are
+added to the single-particle states, so that the same equations are solved.
 """
 
 import numpy as np
@@ -20,7 +25,9 @@ from scipy import linalg
 
 from ...wrappers.mytypes import complexnp
 from ...wrappers.mytypes import doublenp
+from ...wrappers.mytypes import longnp
 
+from ...leaddos import add_lead_levels
 from ...leadstun import make_tleads_array
 from ...qdot import make_hsingle_mtr
 from ...specfunc.specfunc import digamma_mtr
@@ -38,15 +45,23 @@ class ApproachLandauerButtiker(Approach):
     """
     Exact stationary transport without interaction.
 
-    The leads have infinite bandwidth, so dband and itype are not used. The many-body
-    states are not used either: phi0 is not calculated, and dm_single is given instead.
+    The leads have infinite bandwidth or the densities of states lead_dos, so dband and itype
+    are not used. The many-body states are not used either: phi0 is not calculated, and
+    dm_single is given instead.
 
     Attributes
     ----------
+    nstates : int
+        Number of the single-particle states. The first nsingle states are of the quantum dot,
+        and the others are the lead levels.
     hsingle_mtr : array
-        nsingle by nsingle array with the values of qd.hsingle.
+        nstates by nstates array with the values of qd.hsingle, and of the lead levels.
     tleads_mtr : array
-        nleads by nsingle array with the values of leads.tleads.
+        nleads by nstates array with the values of leads.tleads, and of the lead levels.
+    lead_dos : dict
+        lead_dos[lead] is Lorentzian for a lead, which does not have infinite bandwidth.
+    lead_bonds : LeadBonds or None
+        The hoppings between the lead levels and the quantum dot. None if all leads have infinite bandwidth.
     heff : array
         Effective Hamiltonian Heff for these values.
     has_levels : bool
@@ -56,11 +71,11 @@ class ApproachLandauerButtiker(Approach):
     nenergies : int
         Number of the energies, for which transmission() was called with this heff.
     vals : array
-        Energies of the nsingle levels, which are the eigenvalues of heff. The imaginary part is -1/2 of the width.
+        Energies of the nstates levels, which are the eigenvalues of heff. The imaginary part is -1/2 of the width.
     vecs, inv_vecs : array
-        nsingle by nsingle array, where the columns are the eigenvectors of heff, and its inverse.
+        nstates by nstates array, where the columns are the eigenvectors of heff, and its inverse.
     amp_in, amp_out : array
-        nsingle by nleads and nleads by nsingle arrays containing the tunneling amplitudes
+        nstates by nleads and nleads by nstates arrays containing the tunneling amplitudes
         from the leads to the levels, and from the levels to the leads.
     is_exceptional : bool
         True close to an exceptional point, where two levels and their eigenvectors become equal.
@@ -69,30 +84,38 @@ class ApproachLandauerButtiker(Approach):
         Number of the levels, which are decoupled from all the leads. The leads do not determine
         the occupations of such levels, and in dm_single the levels are empty.
     inv_differences : array
-        nsingle by nsingle array containing 1/(vals[i]-conj(vals[j])).
+        nstates by nstates array containing 1/(vals[i]-conj(vals[j])).
     currentfct : array
-        nleads by nsingle array containing the factors, which multiply leadfct of the same lead in the currents.
+        nleads by nstates array containing the factors, which multiply leadfct of the same lead in the currents.
+    bond_leads : array
+        Array with nbonds entries. A lead has one bond, and a lead with lead levels has two of them.
+    bond_in, bond_out : array
+        nbonds by nstates arrays containing the amplitudes for the current through each bond, see make_currents().
     leadfct : array
-        nleads by nsingle array containing func_landauer_buttiker() for all leads and levels.
+        nleads by nstates array containing func_landauer_buttiker() for all leads and levels.
     schur_heff, schur_vecs, schur_amp_out : array
         Upper triangular matrix of heff for the states, which are coupled to the leads, the orthonormal vectors
         of these states as columns, and the tunneling amplitudes from them to the leads.
     dm_single : array
-        Single-particle density matrix, where dm_single[i, j] is the average of d_j^dagger d_i.
+        Single-particle density matrix of the quantum dot, where dm_single[i, j] is the average of d_j^dagger d_i.
     """
 
     kerntype = 'pyLandauerButtiker'
     indexing_class_name = 'StateIndexing'
+    supports_lead_dos = True
 
     def restart(self):
         Approach.restart(self)
+        self.nstates = 0
         self.hsingle_mtr, self.tleads_mtr, self.heff = None, None, None
         self.has_levels, self.nenergies = False, 0
         self.level_properties = None
         self.vals, self.vecs, self.inv_vecs = None, None, None
         self.amp_in, self.amp_out = None, None
         self.is_exceptional, self.ndecoupled = False, 0
+        self.lead_dos, self.lead_bonds = {}, None
         self.inv_differences, self.currentfct, self.leadfct = None, None, None
+        self.bond_leads, self.bond_in, self.bond_out = None, None, None
         self.schur_heff, self.schur_vecs, self.schur_amp_out = None, None, None
         self.dm_single = None
         self.success = False
@@ -130,9 +153,13 @@ class ApproachLandauerButtiker(Approach):
             if self.ndecoupled > 0:
                 self.print_decoupled_warning()
 
-    def generate_levels(self):
-        """Generates the levels of the effective Hamiltonian, if it or funcp.landauer_buttiker is changed."""
-        self.generate_heff()
+    def generate_levels(self, gate=0.0):
+        """
+        Generates the levels of the effective Hamiltonian, if it or funcp.landauer_buttiker is changed.
+
+        See make_matrices() for gate.
+        """
+        self.generate_heff(gate)
         properties = vars(self.funcp.landauer_buttiker)
         if self.has_levels and self.level_properties == properties:
             return
@@ -146,14 +173,13 @@ class ApproachLandauerButtiker(Approach):
             self.generate_schur_form()
         else:
             self.generate_currentfct()
+            self.generate_bonds()
         self.has_levels, self.level_properties = True, dict(properties)
 
-    def generate_heff(self):
-        """Generates the effective Hamiltonian, if the parameters are changed."""
+    def generate_heff(self, gate=0.0):
+        """Generates the effective Hamiltonian, if the parameters are changed. See make_matrices() for gate."""
         self.check_parameters()
-        qd, si = self.qd, self.si
-        hsingle = make_hsingle_mtr(qd.hsingle, si.nsingle, complexnp, qd.herm_hs)
-        tleads = make_tleads_array(self.leads.tleads, si)
+        hsingle, tleads = self.make_matrices(gate)
         properties = self.funcp.landauer_buttiker
         is_same = np.array_equal(hsingle, self.hsingle_mtr) and np.array_equal(tleads, self.tleads_mtr)
         if is_same and properties.reuse_levels:
@@ -163,7 +189,7 @@ class ApproachLandauerButtiker(Approach):
             raise ValueError('hsingle and tleads have to be finite')
         if np.linalg.norm(hsingle - hsingle.conj().T) > properties.max_hermitian_error * np.linalg.norm(hsingle):
             raise ValueError('hsingle has to be Hermitian')
-        self.hsingle_mtr, self.tleads_mtr = hsingle, tleads
+        self.nstates, self.hsingle_mtr, self.tleads_mtr = len(hsingle), hsingle, tleads
         # In QmeQ an electron hops from the state i to the state j with the amplitude hsingle[i, j]
         self.heff = hsingle.T - 1j * pi * tleads.T @ tleads.conj()
         self.has_levels, self.nenergies = False, 0
@@ -176,6 +202,42 @@ class ApproachLandauerButtiker(Approach):
             raise ValueError('The Landauer-Buttiker approach works only without interaction, but coulomb is not zero')
         if not self.si.has_all_states():
             raise ValueError('The Landauer-Buttiker approach needs all many-body states, but some of them are removed')
+
+    def make_matrices(self, gate):
+        """
+        Makes the single-particle Hamiltonian and the tunneling amplitudes.
+
+        Parameters
+        ----------
+        gate : float
+            Energy which is added to the single-particle states of the quantum dot, but not to the lead levels.
+
+        Returns
+        -------
+        hsingle, tleads : ndarray
+            nstates by nstates and nleads by nstates arrays.
+        """
+        qd, si = self.qd, self.si
+        hsingle = make_hsingle_mtr(qd.hsingle, si.nsingle, complexnp, qd.herm_hs)
+        tleads = make_tleads_array(self.leads.tleads, si)
+        if gate != 0:
+            hsingle += gate * np.eye(si.nsingle)
+        self.lead_dos, self.lead_bonds = self.make_lead_dos(), None
+        if self.lead_dos:
+            lead_levels = {lead: dos.make_levels() for lead, dos in self.lead_dos.items()}
+            hsingle, tleads, self.lead_bonds = add_lead_levels(hsingle, tleads, lead_levels)
+        return hsingle, tleads
+
+    def make_lead_dos(self):
+        """Makes a dictionary with the densities of states of the leads, which do not have infinite bandwidth."""
+        lead_dos = {}
+        for lead in range(self.si.nleads):
+            # For symmetry='spin' nleads_sym is a half of all leads
+            lead_sym = lead % self.si.nleads_sym
+            dos = self.funcp.lead_dos.get(lead_sym)
+            if dos is not None:
+                lead_dos[lead] = dos
+        return lead_dos
 
     def generate_amplitudes(self):
         """Generates the tunneling amplitudes between the levels and the leads, and the widths of the levels."""
@@ -210,7 +272,32 @@ class ApproachLandauerButtiker(Approach):
         vals, amp_in = self.vals, self.amp_in
         self.inv_differences = 1 / (vals[:, None] - vals.conj())
         occupation = amp_in @ amp_in.conj().T * self.inv_differences
-        self.currentfct = self.amp_out.conj() @ occupation.T
+        self.currentfct = 4 * pi * self.amp_out * (self.amp_out.conj() @ occupation.T)
+
+    def generate_bonds(self):
+        """
+        Generates the amplitudes for the current through each bond.
+
+        For infinite bandwidth, these are the amplitudes between the levels and the lead. For a lead with lead levels,
+        they are the amplitudes at both ends of the hopping between the lead levels and the quantum dot. The currents
+        between the lead and its lead levels are the same, but they are the differences of large numbers. For weak
+        tunneling the rounding errors would be larger than the currents.
+        """
+        self.bond_leads = np.arange(self.si.nleads, dtype=longnp)
+        self.bond_in, self.bond_out = self.amp_out, -4 * pi * self.amp_out
+        if self.lead_bonds is None:
+            return
+        leads = self.lead_bonds.leads
+        amp_levels, amp_dot = self.make_bond_amplitudes(self.vecs)
+        self.currentfct[leads] = 0
+        self.bond_leads = np.concatenate([self.bond_leads, leads])
+        self.bond_in = np.concatenate([self.bond_in, amp_levels])
+        self.bond_out = np.concatenate([self.bond_out, 2j * amp_dot])
+        self.bond_in[leads], self.bond_out[leads] = amp_dot, -2j * amp_levels
+
+    def make_bond_amplitudes(self, vecs):
+        """Makes the amplitudes of the states vecs at the end of the lead levels, and at the quantum dot."""
+        return self.lead_bonds.hopping @ vecs, self.lead_bonds.tleads.conj() @ vecs
 
     @staticmethod
     def check_temperatures(tlst):
@@ -252,13 +339,13 @@ class ApproachLandauerButtiker(Approach):
         Returns
         -------
         ndarray
-            Array with the shape mulst.shape + (nsingle,).
+            Array with the shape mulst.shape + (nstates,).
         """
         return func_landauer_buttiker(self.vals, mulst[..., None], tlst[..., None])
 
     def solve_kern(self):
         """Calculates the single-particle density matrix."""
-        vecs, amp_in = self.vecs, self.amp_in
+        vecs, amp_in = self.vecs[: self.si.nsingle], self.amp_in
         # The density matrix solves heff*dm - dm*heff^dagger = rhs - rhs^dagger, which is simple for the levels
         rhs = (self.leadfct.T * amp_in) @ amp_in.conj().T
         rhs -= rhs.conj().T
@@ -279,21 +366,22 @@ class ApproachLandauerButtiker(Approach):
         Parameters
         ----------
         leadfct : ndarray
-            nleads by npoints by nsingle array.
+            nleads by npoints by nstates array.
 
         Returns
         -------
         current, energy_current : ndarray
             nleads by npoints arrays.
         """
-        amp_in, amp_out = self.amp_in, self.amp_out
+        amp_in = self.amp_in
         # The currents are zero if the functions of all leads are equal, so the average can be subtracted.
         # This makes the rounding errors smaller
         fct = leadfct - leadfct.mean(axis=0)
         # Electrons from all the leads, which are on the quantum dot. The first index is the point
         occupation = (amp_in * np.moveaxis(fct, 0, -1)) @ amp_in.conj().T * self.inv_differences
-        outflow = np.moveaxis(occupation @ amp_out.conj().T, -1, 0)
-        levels = 4 * pi * amp_out[:, None] * (self.currentfct[:, None] * fct - outflow)
+        outflow = self.bond_out[:, None] * np.moveaxis(occupation @ self.bond_in.conj().T, -1, 0)
+        levels = self.currentfct[:, None] * fct
+        np.add.at(levels, self.bond_leads, outflow)
         return np.sum(levels, axis=-1).real, (levels @ self.vals).real
 
     def print_decoupled_warning(self):
@@ -315,27 +403,55 @@ class ApproachLandauerButtiker(Approach):
 
         The arguments after gate are not used. The levels are found again only if the Hamiltonian is changed.
         """
-        self.generate_levels()
         points = SweepPoints(self.leads, mulst, tlst, gate)
         self.check_temperatures(points.tlst)
-        # A shift of all levels is the same as the opposite shift of the chemical potentials and of the energies
-        shifted_mulst = points.mulst - points.gate
-        current, energy_current = np.zeros((2, self.si.nleads, points.size), dtype=doublenp)
-        if self.is_exceptional:
-            for i in range(points.size):
-                results = self.make_solution_exceptional(shifted_mulst[:, i], points.tlst[:, i])
-                current[:, i], energy_current[:, i], _ = results
+        if self.make_lead_dos():
+            current, energy_current = np.zeros((2, self.si.nleads, points.size), dtype=doublenp)
+            for value in np.unique(points.gate):
+                selected = points.gate == value
+                self.generate_levels(value)
+                results = self.make_sweep_currents(points.mulst[:, selected], points.tlst[:, selected])
+                current[:, selected], energy_current[:, selected] = results
+            # Restore the levels without the shift
+            self.generate_levels()
         else:
-            max_elements = self.funcp.landauer_buttiker.max_sweep_elements
-            nblock = max(1, max_elements // self.si.nsingle**2)
-            for start in range(0, points.size, nblock):
-                block = slice(start, start + nblock)
-                leadfct = self.make_leadfct(shifted_mulst[:, block], points.tlst[:, block])
-                current[:, block], energy_current[:, block] = self.make_currents(leadfct)
-        energy_current += points.gate * current
+            # For infinite bandwidth, a shift of the quantum dot is the same as the opposite shift of the chemical
+            # potentials and of the energies. So the levels are the same for all points
+            self.generate_levels()
+            current, energy_current = self.make_sweep_currents(points.mulst - points.gate, points.tlst)
+            energy_current += points.gate * current
         heat_current = energy_current - points.mulst * current
         success = np.ones(points.size, dtype=bool)
         return SweepResults(points.shape, current, energy_current, heat_current, success)
+
+    def make_sweep_currents(self, mulst, tlst):
+        """
+        Makes the particle and energy currents for the last levels.
+
+        Parameters
+        ----------
+        mulst, tlst : ndarray
+            nleads by npoints arrays containing chemical potentials and temperatures.
+
+        Returns
+        -------
+        current, energy_current : ndarray
+            nleads by npoints arrays.
+        """
+        npoints = mulst.shape[1]
+        current, energy_current = np.zeros((2, self.si.nleads, npoints), dtype=doublenp)
+        if self.is_exceptional:
+            for i in range(npoints):
+                results = self.make_solution_exceptional(mulst[:, i], tlst[:, i])
+                current[:, i], energy_current[:, i], _ = results
+        else:
+            max_elements = self.funcp.landauer_buttiker.max_sweep_elements
+            nblock = max(1, max_elements // self.nstates**2)
+            for start in range(0, npoints, nblock):
+                block = slice(start, start + nblock)
+                leadfct = self.make_leadfct(mulst[:, block], tlst[:, block])
+                current[:, block], energy_current[:, block] = self.make_currents(leadfct)
+        return current, energy_current
 
     # endregion Sweep
 
@@ -376,7 +492,7 @@ class ApproachLandauerButtiker(Approach):
         self.nenergies += len(egrid)
         properties = self.funcp.landauer_buttiker
         is_few_energies = self.nenergies <= properties.max_linear_solve_energies
-        is_many_levels = self.si.nsingle >= properties.min_linear_solve_levels
+        is_many_levels = self.nstates >= properties.min_linear_solve_levels
         if is_few_energies and is_many_levels and not self.has_levels:
             try:
                 smatrix = self.make_smatrix_direct(egrid, self.heff, self.tleads_mtr.conj())
@@ -448,7 +564,8 @@ class ApproachLandauerButtiker(Approach):
         """
         self.generate_heff()
         energy = np.asarray(energy, dtype=doublenp)[..., None, None]
-        return np.linalg.inv(energy * np.eye(self.si.nsingle) - self.heff)
+        green = np.linalg.inv(energy * np.eye(self.nstates) - self.heff)
+        return green[..., : self.si.nsingle, : self.si.nsingle]
 
     # endregion Energy-resolved functions
 
@@ -478,7 +595,7 @@ class ApproachLandauerButtiker(Approach):
 
     def make_solution_exceptional(self, mulst, tlst):
         """Makes the currents, the energy currents, and the density matrix for one set of the lead parameters."""
-        heff, vecs, amp_out = self.schur_heff, self.schur_vecs, self.schur_amp_out
+        heff, vecs, amp_out = self.schur_heff, self.schur_vecs[: self.si.nsingle], self.schur_amp_out
         amp_in = amp_out.conj().T
         lead_vecs = np.zeros(amp_in.shape, dtype=complexnp)
         for l, (mu, T) in enumerate(zip(mulst, tlst)):
@@ -494,6 +611,13 @@ class ApproachLandauerButtiker(Approach):
         energy_current = -2 * np.diagonal(out_energy @ lead_vecs).imag
         energy_current -= 2 * pi * np.diagonal(out_energy @ dm @ amp_in).real
         energy_current -= 2 * pi * np.diagonal(amp_out @ amp_in @ out_vecs.conj().T).real
+        if self.lead_bonds is not None:
+            # The currents between the lead levels and the quantum dot are more accurate, see generate_bonds()
+            leads = self.lead_bonds.leads
+            amp_levels, amp_dot = self.make_bond_amplitudes(self.schur_vecs)
+            energy_dm = heff @ dm + amp_in @ lead_vecs.conj().T
+            current[leads] = 2 * np.diagonal(amp_levels @ dm @ amp_dot.conj().T).imag
+            energy_current[leads] = 2 * np.diagonal(amp_levels @ energy_dm @ amp_dot.conj().T).imag
         return current, energy_current, vecs @ dm @ vecs.conj().T
 
     def make_leadfct_exceptional(self, heff, mu, T):

@@ -5,6 +5,8 @@ import pytest
 from scipy.special import psi
 
 import qmeq
+from qmeq import Lorentzian
+from qmeq.qdot import make_hsingle_mtr
 
 EPS = 1e-11
 CURRENTS = ['current', 'energy_current', 'heat_current']
@@ -67,6 +69,26 @@ def integrate(system):
     fct = np.array([fermi(egrid, mu, temp) for mu, temp in zip(system.mulst, system.tlst)])
     current = np.sum(trans * (fct[:, None] - fct), axis=1) / (2 * pi)
     return step * current.sum(axis=-1), step * (egrid * current).sum(axis=-1)
+
+
+def make_lead_functions(system, energy):
+    """
+    Integrals of the densities of states of the leads divided by energy-x+i0, which multiply the tunneling amplitudes
+    in the self-energy. The imaginary part is the density of states multiplied by -pi.
+    """
+    functions = np.full((system.nleads, len(energy)), -1j * pi)
+    for lead, dos in system.lead_dos.items():
+        functions[lead] = pi * dos.width / (energy - dos.center + 1j * dos.width)
+    return functions
+
+
+def make_green_amplitudes(system, energy):
+    """Green's function, and its product with the tunneling amplitudes, from the energy dependent self-energy."""
+    hsingle = make_hsingle_mtr(system.hsingle, system.nsingle, complex).T
+    tleads = system.leads.tleads_array
+    self_energy = np.einsum('le,li,lj->eij', make_lead_functions(system, energy), tleads, tleads.conj())
+    green = np.linalg.inv(energy[:, None, None] * np.eye(system.nsingle) - hsingle - self_energy)
+    return green, green @ tleads.T
 
 
 def assert_same_results(system, system_ref, atol=EPS):
@@ -331,6 +353,136 @@ def test_decoupled_warning(kerntype, capsys):
     system.solve()
     assert capsys.readouterr().out == ''
     assert system.success
+
+
+# ---------------------------------------------------------------------------------------------------
+# Density of states of the leads
+# ---------------------------------------------------------------------------------------------------
+@pytest.mark.parametrize('max_cond', [0, 1e3])
+def test_lead_dos(kerntype, max_cond):
+    # For max_cond=0 the methods for exceptional points are used. Two of the leads have infinite bandwidth
+    system = make_random_system(kerntype, 3, 4)
+    system.funcp.landauer_buttiker.max_condition_number = max_cond
+    system.lead_dos = {0: Lorentzian(0.3, 0.5), 2: Lorentzian(-1.0, 3.0)}
+    system.solve()
+    assert system.dm_single.shape == (3, 3)
+
+    egrid = np.linspace(-3, 3, 6)
+    green, amp = make_green_amplitudes(system, egrid)
+    assert_allclose(system.green_function(egrid), green, rtol=0, atol=EPS)
+    dos = -make_lead_functions(system, egrid).imag / pi
+    trans = 4 * pi**2 * dos[:, None] * dos * abs(np.einsum('li,eim->lme', system.leads.tleads_array.conj(), amp)) ** 2
+    offdiag = ~np.eye(4, dtype=bool)
+    assert_allclose(system.transmission(egrid)[offdiag], trans[offdiag], rtol=0, atol=EPS)
+    assert_allclose(system.transmission(egrid).sum(axis=0), 1, rtol=0, atol=EPS)
+
+    current, energy_current = integrate(system)
+    assert_allclose(system.current, current, rtol=0, atol=EPS)
+    assert_allclose(system.energy_current, energy_current, rtol=0, atol=EPS)
+
+    # The integrand decays as 1/E^2. Use E = tan(x) for the infinite range
+    xgrid, step = np.linspace(-pi / 2, pi / 2, 100002, retstep=True)
+    xgrid = 0.5 * (xgrid[1:] + xgrid[:-1])
+    egrid = np.tan(xgrid)
+    _, amp = make_green_amplitudes(system, egrid)
+    dos = -make_lead_functions(system, egrid).imag / pi
+    fct = np.array([fermi(egrid, mu, temp) for mu, temp in zip(system.mulst, system.tlst)])
+    dm_single = step * np.einsum('eil,ejl,le->ij', amp, amp.conj(), dos * fct / np.cos(xgrid) ** 2)
+    assert_allclose(system.dm_single, dm_single, rtol=0, atol=1e-8)
+
+
+def test_lead_dos_wide(kerntype):
+    # A wide density of states is the same as infinite bandwidth, with corrections proportional to 1/width
+    system, system_wide = make_double_dot(kerntype), make_double_dot(kerntype)
+    system_wide.lead_dos = dict.fromkeys(range(2), Lorentzian(0.0, 1e8))
+    assert_same_results(system_wide, system, atol=1e-8)
+
+
+@pytest.mark.parametrize('gamma, max_cond', [(1e-6, 1e3), (1e-12, 1e3), (1e-6, 0)])
+def test_lead_dos_weak_coupling(kerntype, gamma, max_cond):
+    # The relative rounding errors have to be small also for weak tunneling
+    energy, mulst, tlst = 0.3, [0.5, -0.5, 0.1], [0.1, 0.2, 0.3]
+    lead_dos = {0: Lorentzian(-1.0, 2.0), 1: Lorentzian(0.0, 1e3)}
+    tleads = np.sqrt(gamma / (2 * pi)) * np.ones((3, 1))
+    system = make_system(kerntype, [[energy]], tleads, mulst, tlst, lead_dos=lead_dos)
+    system.funcp.landauer_buttiker.max_condition_number = max_cond
+    system.solve()
+    # The rates between the level and the leads
+    rates = -gamma / pi * make_lead_functions(system, np.array([energy]))[:, 0].imag
+    occupations = np.array([fermi(energy, mu, temp) for mu, temp in zip(mulst, tlst)])
+    current = rates * (occupations - rates @ occupations / rates.sum())
+    assert_allclose(system.current, current, rtol=1e2 * gamma + 1e-9)
+    assert_allclose(system.energy_current, energy * current, rtol=1e2 * gamma + 1e-9)
+
+
+def test_lead_dos_many_leads(kerntype):
+    # Many leads with the same parameters are the same as two leads with stronger tunneling
+    lead_dos = dict.fromkeys(range(50), Lorentzian(0.1, 0.5))
+    system = make_system(kerntype, [[0.2]], [[0.2], [0.2]], [0.5, -0.5], [0.1, 0.2])
+    system.lead_dos = {0: lead_dos[0], 1: lead_dos[1]}
+    system.solve()
+    mulst, tlst = np.repeat([0.5, -0.5], 25), np.repeat([0.1, 0.2], 25)
+    system_many = make_system(kerntype, [[0.2]], np.full((50, 1), 0.04), mulst, tlst, lead_dos=lead_dos)
+    system_many.solve()
+    assert_allclose(system_many.current, np.repeat(system.current / 25, 25), rtol=0, atol=EPS)
+    assert_allclose(system_many.dm_single, system.dm_single, rtol=0, atol=EPS)
+
+
+def test_lead_dos_decoupled_level(kerntype):
+    lead_dos = {0: Lorentzian(0.1, 0.7)}
+    amplitudes = np.array([[0.1], [0.2]])
+    system = make_system(kerntype, 0.2 * np.eye(2), amplitudes * [1, 1], [0.5, -0.5], [0.1, 0.2], lead_dos=lead_dos)
+    system.solve()
+    assert system.appr.ndecoupled == 1
+    single = make_system(kerntype, [[0.2]], amplitudes * np.sqrt(2), [0.5, -0.5], [0.1, 0.2], lead_dos=lead_dos)
+    single.solve()
+    assert_allclose(system.current, single.current, rtol=0, atol=EPS)
+    assert_allclose(system.dm_single, single.dm_single[0, 0] / 2 * np.ones((2, 2)), rtol=0, atol=EPS)
+
+
+def test_lead_dos_change(kerntype):
+    lead_dos = {1: Lorentzian(0.1, 0.5)}
+    system, system_ref = make_double_dot(kerntype), make_double_dot(kerntype, lead_dos=lead_dos)
+    system.solve()
+    current = system.current.copy()
+    system.lead_dos = lead_dos
+    assert_same_results(system, system_ref)
+    assert abs(system.current[0] - current[0]) > 1e-3
+    system.lead_dos = {}
+    system.solve()
+    assert_allclose(system.current, current, rtol=0, atol=1e-15)
+
+
+def test_lead_dos_symmetry_spin(kerntype):
+    lead_dos = {1: Lorentzian(0.1, 0.5)}
+    system = make_double_dot(kerntype, lead_dos=lead_dos)
+    system.solve()
+    system_spin = make_double_dot(
+        kerntype, nsingle=4, nleads=4, mulst={0: 0.5, 1: -0.5}, tlst={0: 0.1, 1: 0.1}, dband={0: 50, 1: 50},
+        symmetry='spin', lead_dos=lead_dos,
+    )  # fmt: skip
+    system_spin.solve()
+    assert_allclose(system_spin.current, np.tile(system.current, 2), rtol=0, atol=EPS)
+    assert_allclose(system_spin.dm_single, np.kron(np.eye(2), system.dm_single), rtol=0, atol=EPS)
+
+
+def test_lead_dos_wrong_parameters(kerntype):
+    lead_dos = {0: Lorentzian(0.0, 1.0)}
+    with pytest.raises(IndexError, match='no lead 2 for lead_dos'):
+        make_double_dot(kerntype, lead_dos={2: Lorentzian(0.0, 1.0)})
+    # The other approaches cannot use it
+    with pytest.raises(ValueError, match="kerntype='Pauli' does not support lead_dos"):
+        make_double_dot('Pauli', lead_dos=lead_dos)
+    system = make_double_dot('py1vN')
+    with pytest.raises(ValueError, match="kerntype='py1vN' does not support lead_dos"):
+        system.lead_dos = lead_dos
+    system = make_double_dot(kerntype, lead_dos=lead_dos)
+    with pytest.raises(ValueError, match="kerntype='Pauli' does not support lead_dos"):
+        system.kerntype = 'Pauli'
+    assert system.kerntype == kerntype
+    system.lead_dos = {}
+    system.kerntype = 'Pauli'
+    system.solve()
 
 
 # ---------------------------------------------------------------------------------------------------
