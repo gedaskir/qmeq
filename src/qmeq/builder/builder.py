@@ -67,7 +67,8 @@ class Builder(BuilderBase):
                                                    'pyPauli', 'py1vN', 'pyRedfield', 'pyLindblad'.
         For Approach2vN class the possible values are '2vN' and 'py2vN'.
         For ApproachTransmission class the possible values are 'Transmission' and 'pyTransmission'. \
-        It gives exact currents without interaction (coulomb) for infinite bandwidth, so dband and itype are not used.
+        It gives exact currents without interaction (coulomb). The leads have infinite bandwidth or the density of \
+        states lead_dos, so dband and itype are not used.
         The approaches with 'py' in front are not compiled using cython.
         kerntype can also be an Approach class defining a custom approach.
     symq : bool
@@ -120,6 +121,11 @@ class Builder(BuilderBase):
         energy, for example by a gate voltage. If False, the shifted Hamiltonian is diagonalised again.
         This takes longer, but can show mistakes in an approach, because the currents have to be the same
         for all signs of the eigenvectors, and for each choice of the degenerate states.
+    lead_dos : dict
+        Densities of states of the leads for 'Transmission' approach. For example, lead_dos={0: Lorentzian(0.0, 5.0)}
+        with qmeq.Lorentzian(center, width). It multiplies the tunneling rates of the lead, and is one at the maximum.
+        The other leads have infinite bandwidth. For a sum of Lorentzians, use one lead with the same chemical
+        potential and temperature for each of them, and add their currents.
     qd : QuantumDot
         QuantumDot object.
     leads : LeadsTunneling

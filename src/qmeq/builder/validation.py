@@ -34,6 +34,15 @@ def validate_itype_ph(itype_ph):
     return itype_ph
 
 
+def validate_lead_dos(lead_dos, approach_class, nleads):
+    """Raises an error if lead_dos cannot be used, because the results without it would be wrong."""
+    if lead_dos and not approach_class.supports_lead_dos:
+        raise ValueError(f"kerntype='{approach_class.kerntype}' does not support lead_dos, use lead_dos={{}}")
+    for lead in lead_dos:
+        if lead not in range(nleads):
+            raise IndexError(f'There is no lead {lead} for lead_dos, the number of leads is {nleads}')
+
+
 def validate_mfreeq(kerntype, mfreeq):
     if mfreeq and kerntype in {'RTD', 'pyRTD'}:
         print('WARNING: mfreeq=True is not supported by the RTD approach. Using default mfreeq=False.')

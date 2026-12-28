@@ -25,6 +25,7 @@ from .various import use_all_states
 from .validation import validate_kerntype
 from .validation import validate_itype
 from .validation import validate_indexing
+from .validation import validate_lead_dos
 
 # -----------------------------------------------------------
 # Python modules
@@ -153,6 +154,8 @@ class BuilderBase:
         m_less_n=True,
         # Diagonalisation of the quantum dot
         reuse_eigenvectors_after_shift=True,
+        # Densities of states of the leads
+        lead_dos={},
     ):
 
         self._init_copy_data(locals())
@@ -160,6 +163,7 @@ class BuilderBase:
         self._init_set_globals()
         self._init_set_approach_class()
         self._init_create_setup()
+        self.lead_dos = self.data.lead_dos
         self._init_create_appr()
 
     def _init_copy_data(self, data):
@@ -257,14 +261,16 @@ class BuilderBase:
         if isinstance(value, str):
             if self.appr.kerntype != value:
                 approach_string = value[0].capitalize() + value[1:]
-                self.Approach = self.globals['Approach' + approach_string]
-                self.change_si()
-                self.appr = self.Approach(self)
+                self.change_approach(self.globals['Approach' + approach_string])
         else:
             if issubclass(value, Approach):
-                self.Approach = value
-                self.change_si()
-                self.appr = self.Approach(self)
+                self.change_approach(value)
+
+    def change_approach(self, approach_class):
+        validate_lead_dos(self.lead_dos, approach_class, self.si.nleads_sym)
+        self.Approach = approach_class
+        self.change_si()
+        self.appr = self.Approach(self)
 
     kerntype = property(get_kerntype, set_kerntype)
 
@@ -290,6 +296,16 @@ class BuilderBase:
         self.leads.change(dlst=value)
 
     dband = property(get_dband, set_dband)
+
+    # lead_dos
+    def get_lead_dos(self):
+        return self.funcp.lead_dos
+
+    def set_lead_dos(self, value):
+        validate_lead_dos(value, self.Approach, self.si.nleads_sym)
+        self.funcp.lead_dos = value
+
+    lead_dos = property(get_lead_dos, set_lead_dos)
 
     def add(self, hsingle=None, coulomb=None, tleads=None, mulst=None, tlst=None, dlst=None):
         """

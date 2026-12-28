@@ -50,6 +50,8 @@ class FunctionProperties:
         Bandedge Dmin and Dmax values of the lead electrons.
     ext_fct : float
         Multiplication factor used in neumann2py.get_grid_ext(sys), when determining emin and emax.
+    lead_dos : dict
+        Densities of states of the leads for the transmission approach.
     suppress_err : bool
         Determines whether to print the warning when the inversion of the kernel failed.
     off_diag_corrections: bool
@@ -103,6 +105,8 @@ class FunctionProperties:
         self.dmin, self.dmax = 0, 0
         self.emin, self.emax = 0, 0
         self.ext_fct = 1.1
+        #
+        self.lead_dos = {}
         #
         self.suppress_err = False
         self.suppress_wrn = [False, False]

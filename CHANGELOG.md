@@ -11,6 +11,9 @@
   transmission functions `system.transmission(energy)`, the Green's function
   `system.green_function(energy)`, and the single-particle density matrix
   `system.dm_single`. The version without Cython is `kerntype='pyTransmission'`
+- `lead_dos={0: qmeq.Lorentzian(center, width)}` gives a lead a Lorentzian
+  density of states instead of infinite bandwidth. It is available only for
+  `kerntype='Transmission'`, where the results stay exact
 - `system.sweep(mulst, tlst, gate)` calculates the currents for many chemical
   potentials, temperatures, and gate voltages in one call. For now it is
   available only for `kerntype='Transmission'`

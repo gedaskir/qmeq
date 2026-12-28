@@ -54,6 +54,7 @@ from .indexing import StateIndexing
 from .indexing import StateIndexingPauli
 from .indexing import StateIndexingDM
 from .indexing import StateIndexingDMc
+from .leaddos import Lorentzian
 from .leadstun import LeadsTunneling
 from .baths import PhononBaths
 from .qdot import QuantumDot

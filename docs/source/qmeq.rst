@@ -12,6 +12,7 @@ Modules
    wrappers/qmeq.wrappers
    qmeq.baths
    qmeq.indexing
+   qmeq.leaddos
    qmeq.leadstun
    qmeq.operators
    qmeq.qdot
