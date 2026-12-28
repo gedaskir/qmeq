@@ -1,9 +1,12 @@
 import numpy as np
 from numpy.testing import assert_allclose
 import pytest
+from scipy import signal
 
 from qmeq import Lorentzian
+from qmeq import leaddos
 from qmeq.leaddos import LeadLevels
+from qmeq.leaddos import SharpBand
 from qmeq.leaddos import add_lead_levels
 
 
@@ -22,6 +25,35 @@ def test_Lorentzian():
 def test_Lorentzian_wrong_parameters(center, width):
     with pytest.raises(ValueError, match='positive width'):
         Lorentzian(center, width)
+
+
+def test_SharpBand():
+    band = SharpBand(-3.0, 1.0)
+    assert repr(band) == 'SharpBand(dmin=-3.0, dmax=1.0)'
+    levels = band.make_levels()
+    heff = levels.hsingle.T - 1j * np.pi * np.outer(levels.tleads, levels.tleads.conj())
+    energy = np.linspace(-1.5, 1.5, 151)
+    green = np.linalg.inv((2 * energy[:, None, None] - 1) * np.eye(15) - heff)
+    dos = abs(levels.hopping @ green @ levels.tleads) ** 2
+    assert_allclose(dos[abs(energy) < 0.97], 1, rtol=0, atol=1e-5)
+    assert_allclose(dos[abs(energy) > 1.03], 0, rtol=0, atol=1e-5)
+    # The integral of the density of states is the bandwidth
+    assert_allclose(np.sum(abs(levels.hopping) ** 2), 4, rtol=1e-14)
+
+
+def test_SharpBand_filter():
+    zeros, poles, _ = signal.ellip(15, 1e-5, 60, 1, analog=True, output='zpk')
+    zeros, poles = 1j * zeros, 1j * poles
+    scale = leaddos.BAND_CENTRAL_POLE.imag / poles.imag.min()
+    zeros, poles = scale * np.sort(zeros[zeros.real > 0]), scale * np.sort(poles[poles.real > 1e-3])
+    assert_allclose(leaddos.BAND_ZEROS, zeros, rtol=1e-9)
+    assert_allclose(leaddos.BAND_POLES, poles, rtol=1e-9)
+
+
+@pytest.mark.parametrize('dmin, dmax', [(0, 0), (1, -1), (-np.inf, 1), (0, np.nan)])
+def test_SharpBand_wrong_parameters(dmin, dmax):
+    with pytest.raises(ValueError, match='band edges'):
+        SharpBand(dmin, dmax)
 
 
 def test_add_lead_levels():

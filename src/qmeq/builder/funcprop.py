@@ -109,7 +109,7 @@ class FunctionProperties:
         self.lead_dos = {}
         #
         self.suppress_err = False
-        self.suppress_wrn = [False, False]
+        self.suppress_wrn = [False, False, False]
         #
         self.off_diag_corrections = off_diag_corrections
 

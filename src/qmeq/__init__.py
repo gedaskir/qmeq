@@ -25,7 +25,7 @@ with
 
 * Landauer-Buttiker (transmission) formula
 
-for any number of leads, which have infinite bandwidth.
+for any number of leads.
 
 Physics disclaimer
 ------------------

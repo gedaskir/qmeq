@@ -25,4 +25,4 @@ with
 
 -  Landauer-Büttiker (transmission) formula
 
-for any number of leads, which have infinite bandwidth.
+for any number of leads.
