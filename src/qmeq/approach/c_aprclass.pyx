@@ -287,6 +287,9 @@ cdef class Approach:
             if currentq:
                 self.generate_current()
 
+    def sweep(self, *args, **kwargs):
+        ApproachPy.sweep(self)
+
     # endregion Solution
 
 

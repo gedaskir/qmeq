@@ -31,6 +31,8 @@ Without interaction, the currents can be calculated exactly with
 
 for any number of leads, which have infinite bandwidth. It is selected with
 `kerntype='Transmission'`, and works also for hundreds of single-particle states.
+The method `system.sweep()` gives the currents for many chemical potentials,
+temperatures, and gate voltages in one call.
 
 Physics disclaimer
 ------------------

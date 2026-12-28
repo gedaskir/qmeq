@@ -11,6 +11,9 @@
   transmission functions `system.transmission(energy)`, the Green's function
   `system.green_function(energy)`, and the single-particle density matrix
   `system.dm_single`
+- `system.sweep(mulst, tlst, gate)` calculates the currents for many chemical
+  potentials, temperatures, and gate voltages in one call. For now it is
+  available only for `kerntype='Transmission'`
 
 ### Changed
 

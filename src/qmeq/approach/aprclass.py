@@ -402,6 +402,11 @@ class Approach:
             if currentq:
                 self.generate_current()
 
+    def sweep(self, *args, **kwargs):
+        raise NotImplementedError(
+            f"sweep() is not available for kerntype='{self.kerntype}'. Use change() and solve() for each point"
+        )
+
     # endregion Solution
 
 

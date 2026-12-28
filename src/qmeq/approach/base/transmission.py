@@ -26,12 +26,16 @@ from ...specfunc.specfunc import digamma_mtr
 from ...specfunc.specfunc import func_transmission
 
 from ..aprclass import Approach
+from ..sweep import SweepPoints
+from ..sweep import SweepResults
 
 # The eigenvectors of Heff are used only if the condition numbers of all its eigenvalues are below this value
 MAX_COND = 1e3
 # Levels with the width below this fraction of the total width are considered to be decoupled from
 # the leads. The width is quadratic in the amplitudes, so rounding errors in them are well below it
 MIN_WIDTH = 1e-20
+# Number of the elements in the arrays for the points of a sweep, which are calculated together
+MAX_SWEEP_ELEMENTS = 2**18
 
 
 # ---------------------------------------------------------------------------------------------------
@@ -300,6 +304,31 @@ class ApproachTransmission(Approach):
         )
 
     # endregion Solution
+
+    # region Sweep
+
+    def sweep(self, mulst=None, tlst=None, gate=None):
+        """Calculates the currents for many points in one call, see BuilderBase.sweep()."""
+        self.generate_levels()
+        points = SweepPoints(self.leads, mulst, tlst, gate)
+        self.check_temperatures(points.tlst)
+        # A shift of all levels is the same as the opposite shift of the chemical potentials and of the energies
+        shifted_mulst = points.mulst - points.gate
+        current, energy_current = np.zeros((2, self.si.nleads, points.size), dtype=doublenp)
+        if self.is_exceptional:
+            for i in range(points.size):
+                results = self.make_solution_exceptional(shifted_mulst[:, i], points.tlst[:, i])
+                current[:, i], energy_current[:, i], _ = results
+        else:
+            nblock = max(1, MAX_SWEEP_ELEMENTS // self.si.nsingle**2)
+            for start in range(0, points.size, nblock):
+                block = slice(start, start + nblock)
+                leadfct = self.make_leadfct(shifted_mulst[:, block], points.tlst[:, block])
+                current[:, block], energy_current[:, block] = self.make_currents(leadfct)
+        energy_current += points.gate * current
+        return SweepResults(points, current, energy_current)
+
+    # endregion Sweep
 
     # region Energy-resolved functions
 
