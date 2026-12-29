@@ -37,6 +37,9 @@ from ..approach.base.neumann1 import Approach1vN as ApproachPy1vN
 from ..approach.base.neumann2 import Approach2vN as ApproachPy2vN
 from ..approach.base.RTD import ApproachPyRTD
 from ..approach.base.landauer_buttiker import ApproachLandauerButtiker as ApproachPyLandauerButtiker
+from ..approach.base.landauer_buttiker_integral import (
+    ApproachLandauerButtikerIntegral as ApproachPyLandauerButtikerIntegral,  # noqa: F401, it is found by its name
+)
 
 # Cython compiled modules
 

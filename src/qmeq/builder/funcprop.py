@@ -1,5 +1,7 @@
 """Module containing FunctionProperties class."""
 
+from ..quadrature import QuadratureProperties
+
 
 class FunctionProperties:
     """
@@ -51,7 +53,7 @@ class FunctionProperties:
     ext_fct : float
         Multiplication factor used in neumann2py.get_grid_ext(sys), when determining emin and emax.
     lead_dos : dict
-        Densities of states of the leads for the Landauer-Buttiker approach.
+        Densities of states of the leads for the Landauer-Buttiker approaches.
     suppress_err : bool
         Determines whether to print the warning when the inversion of the kernel failed.
     off_diag_corrections: bool
@@ -59,6 +61,10 @@ class FunctionProperties:
         RTD approach.
     landauer_buttiker : LandauerButtikerProperties
         Parameters of the Landauer-Buttiker approach.
+    landauer_buttiker_integral : LandauerButtikerIntegralProperties
+        Parameters of the Landauer-Buttiker approach with numerical integration over the energy.
+    quadrature : QuadratureProperties
+        Parameters of this integration.
     """
 
     def __init__(
@@ -111,11 +117,13 @@ class FunctionProperties:
         self.lead_dos = {}
         #
         self.suppress_err = False
-        self.suppress_wrn = [False, False, False]
+        self.suppress_wrn = [False, False, False, False]
         #
         self.off_diag_corrections = off_diag_corrections
         #
         self.landauer_buttiker = LandauerButtikerProperties()
+        self.landauer_buttiker_integral = LandauerButtikerIntegralProperties()
+        self.quadrature = QuadratureProperties()
 
     def print_error(self, exept):
         if not self.suppress_err:
@@ -190,3 +198,33 @@ class LandauerButtikerProperties:
         self.max_sweep_elements = 2**18
         self.lead_level_difference = 1e-8
         self.max_outside_weight = 1e-2
+
+
+class LandauerButtikerIntegralProperties:
+    """
+    Class containing the parameters of the Landauer-Buttiker approach with numerical integration over the energy.
+
+    They can be changed for each system in the same way as LandauerButtikerProperties, which also gives
+    max_hermitian_error and max_unitary_error. The accuracy of the integrals is given by QuadratureProperties.
+
+    Attributes
+    ----------
+    min_relative_level_change : float
+        The energies of the levels are found with this error relative to the largest energy of the quantum dot,
+        or with a larger one for wide levels.
+    max_level_steps : int
+        Largest number of the steps to find these energies.
+    min_relative_width : float
+        The same as for LandauerButtikerProperties.
+    max_fermi_argument : float
+        The Fermi function is zero at the energy mu+max_fermi_argument*T, so this is the upper limit of the integral.
+    max_array_elements : int
+        The integral is calculated in blocks to limit the memory. This is the largest number of the array elements.
+    """
+
+    def __init__(self):
+        self.min_relative_level_change = 1e-15
+        self.max_level_steps = 10
+        self.min_relative_width = 1e-20
+        self.max_fermi_argument = 45
+        self.max_array_elements = 1000000

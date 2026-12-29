@@ -24,6 +24,11 @@
 - `system.sweep(mulst, tlst, gate)` calculates the currents for many chemical
   potentials, temperatures, and gate voltages in one call. It works for all
   approaches, and the parameters of the system are not changed
+- `kerntype='pyLandauerButtikerIntegral'` gives the same results as
+  `'LandauerButtiker'` by numerical integration over the energy, which is useful
+  for comparisons. It uses the exact densities of states of the leads, also for
+  the bandwidth `dband` and for `qmeq.FittedDensity`. The energies are chosen
+  automatically, and a warning is shown if the integrals are not accurate
 
 ### Changed
 

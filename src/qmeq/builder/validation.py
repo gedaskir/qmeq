@@ -3,12 +3,22 @@
 
 def validate_kerntype(kerntype):
     c_kerntypes = {'Pauli', 'Lindblad', 'Redfield', '1vN', '2vN', 'RTD', 'LandauerButtiker'}
-    py_kerntypes = {'pyPauli', 'pyLindblad', 'pyRedfield', 'py1vN', 'py2vN', 'pyRTD', 'pyLandauerButtiker'}
+    py_kerntypes = {
+        'pyPauli',
+        'pyLindblad',
+        'pyRedfield',
+        'py1vN',
+        'py2vN',
+        'pyRTD',
+        'pyLandauerButtiker',
+        'pyLandauerButtikerIntegral',
+    }
     if isinstance(kerntype, str) and kerntype not in c_kerntypes | py_kerntypes:
         print(
             'WARNING: Allowed kerntype values are: '
             "'Pauli', 'Lindblad', 'Redfield', '1vN', '2vN', 'RTD', 'LandauerButtiker', "
-            "'pyPauli', 'pyLindblad', 'pyRedfield', 'py1vN', 'py2vN', 'pyRTD', 'pyLandauerButtiker'. "
+            "'pyPauli', 'pyLindblad', 'pyRedfield', 'py1vN', 'py2vN', 'pyRTD', 'pyLandauerButtiker', "
+            "'pyLandauerButtikerIntegral'. "
             "Using default kerntype='Pauli'."
         )
         kerntype = 'Pauli'

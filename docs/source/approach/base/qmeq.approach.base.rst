@@ -7,6 +7,7 @@ Submodules
 .. toctree::
 
    qmeq.approach.base.landauer_buttiker
+   qmeq.approach.base.landauer_buttiker_integral
    qmeq.approach.base.lindblad
    qmeq.approach.base.neumann1
    qmeq.approach.base.neumann2

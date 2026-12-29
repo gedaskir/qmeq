@@ -113,14 +113,14 @@ def make_green_amplitudes(system, energy):
     return green, green @ tleads.T
 
 
-def integrate_bands(system):
+def integrate_bands(system, npoints=1001):
     """
     Integrates the currents and the density matrix over the energy, if the bandwidth of all leads is finite.
 
     The function tanh(pi/2*sinh(x)) between the band edges gives exponential convergence also for the logarithmic
     singularities at these edges.
     """
-    xgrid, step = np.linspace(-3, 3, 1001, retstep=True)
+    xgrid, step = np.linspace(-3, 3, npoints, retstep=True)
     arg = pi / 2 * np.sinh(xgrid)
     edges = np.unique(system.leads.dlst)[:, None]
     center, half = (edges[1:] + edges[:-1]) / 2, (edges[1:] - edges[:-1]) / 2

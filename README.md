@@ -32,7 +32,9 @@ Without interaction, the currents can be calculated exactly with
 for any number of leads. It is selected with `kerntype='LandauerButtiker'`, and
 works also for hundreds of single-particle states. The leads have the bandwidth
 `dband`, infinite bandwidth (`itype=3`), or a density of states given by a
-function of energy (`lead_dos`).
+function of energy (`lead_dos`). The same results by numerical integration over
+the energy are given by `kerntype='pyLandauerButtikerIntegral'`, which is useful
+for comparisons.
 
 For all approaches, the method `system.sweep()` gives the currents for many
 chemical potentials, temperatures, and gate voltages in one call, for example

@@ -68,6 +68,10 @@ class Builder(BuilderBase):
         For Approach2vN class the possible values are '2vN' and 'py2vN'.
         For ApproachLandauerButtiker class the possible values are 'LandauerButtiker' and 'pyLandauerButtiker'. \
         It gives exact currents without interaction (coulomb).
+        For ApproachLandauerButtikerIntegral class the possible value is 'pyLandauerButtikerIntegral'. \
+        It gives the same results by numerical integration over the energy, which is useful for comparisons. \
+        It can be used with the same parameters as 'LandauerButtiker'. It is slower for most systems, but faster \
+        for many leads with a finite bandwidth.
         The approaches with 'py' in front are not compiled using cython.
         kerntype can also be an Approach class defining a custom approach.
     symq : bool
@@ -92,7 +96,8 @@ class Builder(BuilderBase):
         itype=3: the principal parts are neglected and infinite bandwidth D is assumed.
         For 'LandauerButtiker' approach, the bandwidth is infinite for itype=3, and also if dband is not given. \
         The other values of itype give the same results for the bandwidth dband with a relative error of \
-        about 1e-5. This needs 15 more levels for each lead, so itype=3 is faster, mainly for many leads.
+        about 1e-5. This needs 15 more levels for each lead, so itype=3 is faster, mainly for many leads. \
+        For 'pyLandauerButtikerIntegral' the bandwidth dband does not have this error.
     dqawc_limit : int
         For itype=0 dqawc_limit determines the maximum number of sub-intervals
         in the partition of the given integration interval.

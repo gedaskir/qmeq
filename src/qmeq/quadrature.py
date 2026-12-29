@@ -14,6 +14,8 @@ class QuadratureProperties:
     """
     Class containing the parameters of the integration over the energy.
 
+    They can be changed for each system, for example system.funcp.quadrature.max_relative_error = 1e-10.
+
     Attributes
     ----------
     nnodes : int
