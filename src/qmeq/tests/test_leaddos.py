@@ -3,6 +3,8 @@ from numpy.testing import assert_allclose
 import pytest
 from scipy import signal
 
+from qmeq import FittedDensity
+from qmeq import FittedDensityProperties
 from qmeq import Lorentzian
 from qmeq import leaddos
 from qmeq.leaddos import LeadLevels
@@ -31,10 +33,8 @@ def test_SharpBand():
     band = SharpBand(-3.0, 1.0)
     assert repr(band) == 'SharpBand(dmin=-3.0, dmax=1.0)'
     levels = band.make_levels()
-    heff = levels.hsingle.T - 1j * np.pi * np.outer(levels.tleads, levels.tleads.conj())
     energy = np.linspace(-1.5, 1.5, 151)
-    green = np.linalg.inv((2 * energy[:, None, None] - 1) * np.eye(15) - heff)
-    dos = abs(levels.hopping @ green @ levels.tleads) ** 2
+    dos = levels.make_density(2 * energy - 1)
     assert_allclose(dos[abs(energy) < 0.97], 1, rtol=0, atol=1e-5)
     assert_allclose(dos[abs(energy) > 1.03], 0, rtol=0, atol=1e-5)
     # The integral of the density of states is the bandwidth
@@ -54,6 +54,83 @@ def test_SharpBand_filter():
 def test_SharpBand_wrong_parameters(dmin, dmax):
     with pytest.raises(ValueError, match='band edges'):
         SharpBand(dmin, dmax)
+
+
+def test_LeadLevels_make_density():
+    levels = LeadLevels([[0.1, 0.4j], [-0.4j, 0.3]], [0.5, 0.6j], [0.7, 0.8])
+    energies = np.linspace(-2, 2, 5)
+    # The amplitude from the lead through the levels
+    heff = levels.hsingle.T - 1j * np.pi * np.outer(levels.tleads, levels.tleads)
+    greens = [np.linalg.inv(energy * np.eye(2) - heff) for energy in energies]
+    density = [abs(levels.hopping @ green @ levels.tleads) ** 2 for green in greens]
+    assert_allclose(levels.make_density(energies), density, rtol=1e-14)
+    assert_allclose(levels.scale(3).make_density(3 * energies), density, rtol=1e-14)
+
+
+def gauss(energy):
+    return 3 * np.exp(-((energy - 1) ** 2) / 2)
+
+
+@pytest.mark.parametrize('nlevels, max_error', [(4, 3e-3), (15, 2e-4)])
+def test_FittedDensity(nlevels, max_error, capsys):
+    dos = FittedDensity(gauss, -6, 8, nlevels)
+    # The large number of levels is not needed
+    assert dos.nlevels == min(nlevels, 7)
+    assert repr(dos) == f'FittedDensity(dmin=-6, dmax=8, nlevels={dos.nlevels})'
+    energies = np.linspace(-10, 10, 333)
+    assert_allclose(dos.make_levels().make_density(energies), gauss(energies), rtol=0, atol=max_error)
+    assert 0 < dos.max_error < max_error
+    assert capsys.readouterr().out == ''
+
+
+def test_FittedDensity_Lorentzian():
+    # The level is the same as for Lorentzian, except for the small values below dmin and above dmax
+    dos = FittedDensity(lambda energy: 4 / (4 + (energy - 1) ** 2), -199, 201, nlevels=1)
+    levels = Lorentzian(1, 2).make_levels()
+    assert_allclose(dos.levels.hsingle, levels.hsingle, rtol=1e-5)
+    assert_allclose(abs(dos.levels.hopping), levels.hopping, rtol=1e-5)
+    assert_allclose(dos.levels.tleads, levels.tleads, rtol=1e-5)
+
+
+def test_FittedDensity_narrow_peak(capsys):
+    # The peak is too narrow for the given range
+    FittedDensity(lambda energy: 1 / (1 + energy**2), -1e3, 1e3)
+    assert 'at the energy 0,' in capsys.readouterr().out
+
+
+def test_FittedDensity_edge(capsys):
+    # The function is not smooth, and is used only between dmin and dmax
+    dos = FittedDensity(lambda energy: {True: 2.0}[-1 <= energy <= 3], -1, 3, nlevels=10)
+    assert 'has an error of' in capsys.readouterr().out
+    assert dos.max_error > 0.1
+    assert_allclose(dos.levels.make_density([-3, -2, 0, 1, 2, 4, 5]), [0, 0, 2, 2, 2, 0, 0], rtol=0, atol=5e-2)
+
+
+def test_FittedDensity_properties(capsys):
+    dos = FittedDensity(gauss, -6, 8)
+    # Less accurate parameters give fewer levels and a larger error
+    properties = FittedDensityProperties(
+        nfit_energies=256, ncoefficients=50, min_relative_singular_value=1e-2, max_fit_error=1e-4
+    )
+    dos_rough = FittedDensity(gauss, -6, 8, properties=properties)
+    assert dos_rough.nlevels < dos.nlevels
+    assert 10 * dos.max_error < dos_rough.max_error < 0.1
+    assert 'has an error of' in capsys.readouterr().out
+    with pytest.raises(ValueError, match='more than a quarter'):
+        FittedDensityProperties(ncoefficients=300)
+
+
+@pytest.mark.parametrize('function', [lambda energy: energy, lambda energy: 0, lambda energy: np.inf])
+def test_FittedDensity_wrong_function(function):
+    with pytest.raises(ValueError, match='The function has to be finite'):
+        FittedDensity(function, -1, 1)
+
+
+def test_FittedDensity_wrong_parameters():
+    with pytest.raises(ValueError, match='band edges'):
+        FittedDensity(gauss, 1, -1)
+    with pytest.raises(ValueError, match='number of levels'):
+        FittedDensity(gauss, -1, 1, nlevels=0)
 
 
 def test_add_lead_levels():

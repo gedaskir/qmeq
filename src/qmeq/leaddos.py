@@ -3,7 +3,7 @@ Module for the leads with an energy dependent density of states.
 
 Such a lead gives the same results as a lead with infinite bandwidth, which is coupled to the
 quantum dot through a few additional levels. Without interaction, these lead levels are exact for
-a Lorentzian density of states, and a very good approximation for a sharp band.
+a Lorentzian density of states, and a very good approximation for a sharp band or a smooth function.
 """
 
 from functools import cache
@@ -12,6 +12,8 @@ import numpy as np
 
 from .wrappers.mytypes import complexnp
 from .wrappers.mytypes import longnp
+
+from .rationalfit import RationalFit
 
 # Positive zeros and the poles with a positive real part of the electronic filter, which replaces the sharp band from
 # -1 to 1. It is scipy.signal.ellip(15, 1e-5, 60, 1, analog=True, output='zpk') with i*s as the energy, scaled so that
@@ -51,6 +53,41 @@ class LeadLevels:
         self.hopping = np.asarray(hopping, dtype=complexnp)
         self.tleads = np.asarray(tleads, dtype=complexnp)
 
+    @classmethod
+    def from_poles(cls, poles, energies, amplitudes):
+        """
+        Makes the levels, for which the density of states is |B(E)|**2, where B(E) is a sum of simple poles.
+
+        Parameters
+        ----------
+        poles : ndarray
+            Energies of the poles with a negative imaginary part.
+        energies, amplitudes : ndarray
+            Real energies and the values of B(E) there. The number of them has to be at least the number of the poles.
+        """
+        # The effective Hamiltonian of the levels coupled to the lead is a triangular matrix, and its eigenvalues
+        # are the poles
+        tleads = np.sqrt(-poles.imag / np.pi)
+        lower = np.tril(-1j * np.pi * np.outer(tleads, tleads), -1)
+        hamiltonian = np.diag(poles.real) + lower + lower.conj().T
+        levels = cls(hamiltonian.T, np.zeros(len(poles)), tleads)
+        levels.hopping = np.linalg.lstsq(levels.make_states(energies), amplitudes, rcond=None)[0]
+        return levels
+
+    def make_states(self, energies):
+        """Makes the amplitudes from the lead to the levels. The first index is the energy."""
+        heff = self.hsingle.T - 1j * np.pi * np.outer(self.tleads, self.tleads.conj())
+        matrices = np.asarray(energies)[:, None, None] * np.eye(len(self.tleads)) - heff
+        return np.linalg.solve(matrices, self.tleads[:, None])[:, :, 0]
+
+    def make_density(self, energies):
+        """Makes the density of states for an array of energies."""
+        return abs(self.make_states(energies) @ self.hopping) ** 2
+
+    def scale(self, factor):
+        """Makes the levels, for which the energies of the density of states are multiplied by the factor."""
+        return LeadLevels(factor * self.hsingle, np.sqrt(factor) * self.hopping, np.sqrt(factor) * self.tleads)
+
 
 class Lorentzian:
     """
@@ -80,6 +117,12 @@ class Lorentzian:
         return LeadLevels([[self.center]], [np.sqrt(np.pi * self.width)], [np.sqrt(self.width / np.pi)])
 
 
+def check_band_edges(dmin, dmax):
+    """Raises an error if there is no band between dmin and dmax."""
+    if not (np.isfinite(dmin) and np.isfinite(dmax) and dmin < dmax):
+        raise ValueError(f'The band edges have to be finite, and the first one has to be lower: {dmin} and {dmax}')
+
+
 class SharpBand:
     """
     Density of states of a lead, which is one between the energies dmin and dmax, and zero for the other energies.
@@ -95,8 +138,7 @@ class SharpBand:
     """
 
     def __init__(self, dmin, dmax):
-        if not (np.isfinite(dmin) and np.isfinite(dmax) and dmin < dmax):
-            raise ValueError(f'The band edges have to be finite, and the first one has to be lower: {dmin} and {dmax}')
+        check_band_edges(dmin, dmax)
         self.dmin = dmin
         self.dmax = dmax
 
@@ -106,9 +148,9 @@ class SharpBand:
     def make_levels(self):
         """Makes the levels, which give approximately this density of states."""
         center, scale = (self.dmax + self.dmin) / 2, (self.dmax - self.dmin) / 2
-        levels = make_unit_band_levels()
-        hsingle = center * np.eye(len(levels.tleads)) + scale * levels.hsingle
-        return LeadLevels(hsingle, np.sqrt(scale) * levels.hopping, np.sqrt(scale) * levels.tleads)
+        levels = make_unit_band_levels().scale(scale)
+        levels.hsingle += center * np.eye(len(levels.tleads))
+        return levels
 
 
 @cache
@@ -116,18 +158,131 @@ def make_unit_band_levels():
     """Makes LeadLevels for the sharp band from -1 to 1."""
     zeros = np.concatenate([-BAND_ZEROS[::-1], BAND_ZEROS])
     poles = np.concatenate([-BAND_POLES[::-1].conj(), [BAND_CENTRAL_POLE], BAND_POLES])
-    # The effective Hamiltonian of the levels coupled to the lead is a triangular matrix, and its eigenvalues are poles
-    tleads = np.sqrt(-poles.imag / np.pi)
-    lower = np.tril(-1j * np.pi * np.outer(tleads, tleads), -1)
-    hamiltonian = np.diag(poles.real) + lower + lower.conj().T
-    heff = hamiltonian - 1j * np.pi * np.outer(tleads, tleads)
-    # The amplitude from the lead through the levels has to be the filter. A rational function with
-    # these poles is determined by its values at nlevels energies
+    # A function with these poles is determined by its values at the same number of energies
     energies = poles.real[:, None]
     amplitudes = np.prod((energies - zeros) / abs(zeros), axis=1) / np.prod((energies - poles) / abs(poles), axis=1)
-    states = [np.linalg.solve(energy * np.eye(len(poles)) - heff, tleads) for energy in poles.real]
-    hopping = np.linalg.solve(states, amplitudes)
-    return LeadLevels(hamiltonian.T, hopping, tleads)
+    return LeadLevels.from_poles(poles, poles.real, amplitudes)
+
+
+class FittedDensityProperties:
+    """
+    Class containing the parameters for the fit of FittedDensity.
+
+    The fit is performed when FittedDensity is made, so they are not a part of FunctionProperties. For example, use
+    FittedDensity(function, dmin, dmax, properties=FittedDensityProperties(max_fit_error=0.01)).
+
+    Attributes
+    ----------
+    max_fit_error : float
+        A warning is shown if the error of the fit relative to the maximum of the function is larger than this value.
+    ncheck_energies : int
+        Number of the energies, where this error is calculated.
+    nfit_energies : int
+        Number of the energies for the fit. Half of them are between dmin and dmax.
+    min_relative_value : float
+        The logarithm of the function is needed, so smaller values relative to the maximum are replaced by this value.
+    ncoefficients : int
+        Size of the matrix with the coefficients of a power series, which gives the first poles. It can be at most a
+        quarter of nfit_energies.
+    min_relative_singular_value : float
+        A singular value of this matrix, which is smaller relative to the largest one, does not need its own pole.
+        With more poles some of them become almost equal.
+    max_fit_evaluations : int
+        Number of the evaluations in the last fit. More of them give only a slightly smaller error.
+    """
+
+    def __init__(
+        self,
+        max_fit_error=0.05,
+        ncheck_energies=5001,
+        nfit_energies=1024,
+        min_relative_value=1e-8,
+        ncoefficients=200,
+        min_relative_singular_value=5e-5,
+        max_fit_evaluations=50,
+    ):
+        if 4 * ncoefficients > nfit_energies:
+            raise ValueError(f'ncoefficients={ncoefficients} is more than a quarter of nfit_energies={nfit_energies}')
+        self.max_fit_error = max_fit_error
+        self.ncheck_energies = ncheck_energies
+        self.nfit_energies = nfit_energies
+        self.min_relative_value = min_relative_value
+        self.ncoefficients = ncoefficients
+        self.min_relative_singular_value = min_relative_singular_value
+        self.max_fit_evaluations = max_fit_evaluations
+
+
+class FittedDensity:
+    """
+    Density of states of a lead, which is given by any function of energy.
+
+    The function is fitted once, when the object is made. The error is small for a smooth function, which is zero
+    at dmin and dmax. An edge or a kink gives an error close to it. For a constant density of states, use dband.
+
+    Attributes
+    ----------
+    dmin, dmax : float
+        The density of states is zero below dmin and above dmax.
+    properties : FittedDensityProperties
+        Parameters for the fit.
+    levels : LeadLevels
+        The levels, which give approximately this density of states. For example, levels.make_density(energies)
+        can be plotted together with the function.
+    nlevels : int
+        Number of the levels.
+    max_error : float
+        The largest difference between the function and the density of states of the levels.
+    """
+
+    def __init__(self, function, dmin, dmax, nlevels=15, properties=None):
+        """
+        Initialization of the FittedDensity class.
+
+        Parameters
+        ----------
+        function : callable
+            Gives the density of states for one energy. It multiplies the tunneling rates.
+        dmin, dmax : float
+            The function is used only between these energies. Its peaks and steps have to be wider than about
+            1/100 of this range.
+        nlevels : int
+            Largest number of the levels. Fewer of them are used if they give an error of about 3e-5.
+        properties : FittedDensityProperties
+            Parameters for the fit. They are needed only for a function, which is not fitted well.
+        """
+        check_band_edges(dmin, dmax)
+        if nlevels < 1:
+            raise ValueError(f'The number of levels has to be positive, not {nlevels}')
+        self.dmin = dmin
+        self.dmax = dmax
+        self.properties = properties or FittedDensityProperties()
+        fit = RationalFit(function, dmin, dmax, nlevels, self.properties)
+        self.levels = LeadLevels.from_poles(fit.poles, fit.energies, fit.amplitudes)
+        self.nlevels = len(fit.poles)
+        self.max_error = self.check_error(function)
+
+    def __repr__(self):
+        return f'FittedDensity(dmin={self.dmin}, dmax={self.dmax}, nlevels={self.nlevels})'
+
+    def check_error(self, function):
+        """Gives the largest error of the fit, and prints a warning if it is large."""
+        # There are more energies than in the fit, so that the errors between them are also found
+        margin = (self.dmax - self.dmin) / 4
+        energies = np.linspace(self.dmin - margin, self.dmax + margin, self.properties.ncheck_energies)
+        values = RationalFit.make_values(function, self.dmin, self.dmax, energies)
+        errors = abs(self.levels.make_density(energies) - values)
+        ind = errors.argmax()
+        if errors[ind] > self.properties.max_fit_error * values.max():
+            print(
+                f'WARNING: The fitted density of states has an error of {errors[ind]:.2g} at the energy '
+                f'{energies[ind]:.6g}, and the largest value is {values.max():.2g}. '
+                'The results are not reliable, if the energies close to it are important.'
+            )
+        return errors[ind]
+
+    def make_levels(self):
+        """Gives the levels, which are the same for each call."""
+        return self.levels
 
 
 class LeadBonds:

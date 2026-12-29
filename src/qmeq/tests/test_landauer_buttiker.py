@@ -1,3 +1,5 @@
+from functools import cache
+
 import numpy as np
 from numpy import pi
 from numpy.testing import assert_allclose
@@ -5,6 +7,7 @@ import pytest
 from scipy.special import psi
 
 import qmeq
+from qmeq import FittedDensity
 from qmeq import Lorentzian
 from qmeq.qdot import make_hsingle_mtr
 
@@ -86,8 +89,19 @@ def make_lead_functions(system, energy):
         functions[(energy < dmin) | (energy > dmax)] = 0
         functions += np.log(abs((energy - dmin) / (energy - dmax)))
     for lead, dos in system.lead_dos.items():
-        functions[lead] = pi * dos.width / (energy - dos.center + 1j * dos.width)
+        if isinstance(dos, FittedDensity):
+            # Only make_semicircle() is used
+            arg = energy / dos.dmax + 0j
+            functions[lead] = pi * (arg - 1j * np.sqrt(1 - arg) * np.sqrt(1 + arg))
+        else:
+            functions[lead] = pi * dos.width / (energy - dos.center + 1j * dos.width)
     return functions
+
+
+@cache
+def make_semicircle(dband):
+    """Density of states of a lead, which is a chain of sites."""
+    return FittedDensity(lambda energy: np.sqrt(1 - (energy / dband) ** 2), -dband, dband)
 
 
 def make_green_amplitudes(system, energy):
@@ -517,6 +531,37 @@ def test_lead_dos_wrong_parameters(kerntype):
     system.solve()
 
 
+@pytest.mark.parametrize('max_cond', [0, 1e3])
+def test_lead_dos_fitted(kerntype, max_cond):
+    # For max_cond=0 the methods for exceptional points are used. The lead 1 has a sharp band
+    lead_dos = {0: make_semicircle(8.0), 2: make_semicircle(10.0)}
+    system = make_random_system(kerntype, 3, 3, itype=0, dband=[8, 9, 10], lead_dos=lead_dos)
+    system.funcp.landauer_buttiker.max_condition_number = max_cond
+    system.solve()
+    current, energy_current, dm_single = integrate_bands(system)
+    assert_allclose(system.current, current, rtol=0, atol=1e-5)
+    assert_allclose(system.energy_current, energy_current, rtol=0, atol=1e-5)
+    assert_allclose(system.dm_single, dm_single, rtol=0, atol=1e-5)
+
+
+def test_lead_dos_fitted_Lorentzians(kerntype):
+    # A sum of Lorentzians is the same as one lead for each of them with the same chemical potential and temperature
+    def density(energy):
+        return 0.7 / (1 + (energy - 0.5) ** 2) + 1.3 / (1 + (energy + 1) ** 2 / 4)
+
+    lead_dos = {0: Lorentzian(0.5, 1.0), 1: Lorentzian(-1.0, 2.0)}
+    tleads, tleads_ref = [[0.2], [0.3]], [[0.2 * np.sqrt(0.7)], [0.2 * np.sqrt(1.3)], [0.3]]
+    system_ref = make_system(kerntype, [[0.2]], tleads_ref, [0.5, 0.5, -0.5], [0.1, 0.1, 0.2], lead_dos=lead_dos)
+    system_ref.solve()
+    lead_dos = {0: FittedDensity(density, -200, 200)}
+    system = make_system(kerntype, [[0.2]], tleads, [0.5, -0.5], [0.1, 0.2], lead_dos=lead_dos)
+    system.solve()
+    current, energy_current = system_ref.current, system_ref.energy_current
+    assert_allclose(system.current, [current[0] + current[1], current[2]], rtol=0, atol=1e-6)
+    assert_allclose(system.energy_current, [energy_current[0] + energy_current[1], energy_current[2]], atol=1e-6)
+    assert_allclose(system.dm_single, system_ref.dm_single, rtol=0, atol=1e-6)
+
+
 # ---------------------------------------------------------------------------------------------------
 # Bandwidth of the leads
 # ---------------------------------------------------------------------------------------------------
@@ -549,12 +594,15 @@ def test_band_infinite(kerntype, dband):
     assert system.appr.nstates == system.nsingle
 
 
-def test_band_many_leads(kerntype):
+@pytest.mark.parametrize('is_fitted', [False, True])
+def test_band_many_leads(kerntype, is_fitted):
     # Many leads with the same parameters are the same as two leads with stronger tunneling
+    lead_dos = dict.fromkeys(range(8), make_semicircle(5.0)) if is_fitted else {}
     system = make_system(kerntype, [[0.2]], [[0.2], [0.2]], [0.5, -0.5], [0.1, 0.2], itype=0, dband=5)
+    system.lead_dos = {lead: dos for lead, dos in lead_dos.items() if lead < 2}
     system.solve()
     mulst, tlst, tleads = np.repeat([0.5, -0.5], 4), np.repeat([0.1, 0.2], 4), np.full((8, 1), 0.1)
-    system_many = make_system(kerntype, [[0.2]], tleads, mulst, tlst, itype=0, dband=5)
+    system_many = make_system(kerntype, [[0.2]], tleads, mulst, tlst, itype=0, dband=5, lead_dos=lead_dos)
     system_many.solve()
     assert not system_many.appr.is_exceptional
     assert_allclose(system_many.current, np.repeat(system.current / 4, 4), rtol=0, atol=1e-7)
@@ -601,10 +649,14 @@ def test_band_outside_warning(kerntype, energy, max_cond, capsys):
     assert capsys.readouterr().out == ''
     system.dband = [2, 2.5]
     system.solve()
-    assert 'outside the bandwidths dband' in capsys.readouterr().out
+    assert 'outside the bandwidths of the leads' in capsys.readouterr().out
     assert_allclose(system.appr.outside_weight, 1, rtol=0, atol=2e-2)
     system.solve()
     assert capsys.readouterr().out == ''
+    # The same for a function, which is zero at the energy of the level
+    system.lead_dos = dict.fromkeys(range(2), make_semicircle(2.0))
+    system.solve()
+    assert_allclose(system.appr.outside_weight, 1, rtol=0, atol=2e-2)
 
 
 @pytest.mark.parametrize('dband', [[(1, -1), 1], [(2, 2), 1], [(-np.inf, 5), 1], [(-1, np.nan), 1]])
