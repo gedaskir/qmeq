@@ -16,4 +16,5 @@ Modules
    qmeq.leadstun
    qmeq.operators
    qmeq.qdot
+   qmeq.quadrature
    qmeq.rationalfit
