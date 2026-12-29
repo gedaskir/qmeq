@@ -17,6 +17,9 @@
 - `lead_dos={0: qmeq.Lorentzian(center, width)}` gives a lead a Lorentzian
   density of states instead of the bandwidth `dband`. It is available only for
   `kerntype='Transmission'`, where the results stay exact
+- `lead_dos={0: qmeq.FittedDensity(function, dmin, dmax)}` gives a lead any smooth
+  density of states between the energies `dmin` and `dmax`. The error of the
+  fit is about 3e-5 for a smooth function, and is given by `max_error`
 - `system.sweep(mulst, tlst, gate)` calculates the currents for many chemical
   potentials, temperatures, and gate voltages in one call. For now it is
   available only for `kerntype='Transmission'`

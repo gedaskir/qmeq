@@ -31,7 +31,8 @@ Without interaction, the currents can be calculated exactly with
 
 for any number of leads. It is selected with `kerntype='Transmission'`, and works
 also for hundreds of single-particle states. The leads have the bandwidth `dband`,
-infinite bandwidth (`itype=3`), or a Lorentzian density of states (`lead_dos`).
+infinite bandwidth (`itype=3`), or a density of states given by a function of
+energy (`lead_dos`).
 The method `system.sweep()` gives the currents for many chemical potentials,
 temperatures, and gate voltages in one call.
 

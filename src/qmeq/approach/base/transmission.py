@@ -27,6 +27,7 @@ from ...wrappers.mytypes import complexnp
 from ...wrappers.mytypes import doublenp
 from ...wrappers.mytypes import longnp
 
+from ...leaddos import FittedDensity
 from ...leaddos import SharpBand
 from ...leaddos import add_lead_levels
 from ...leadstun import make_tleads_array
@@ -43,9 +44,9 @@ MAX_COND = 1e3
 # Levels with the width below this fraction of the total width are considered to be decoupled from
 # the leads. The width is quadratic in the amplitudes, so rounding errors in them are well below it
 MIN_WIDTH = 1e-20
-# Relative difference between the bandwidths of the leads with the same dband. Without it, the lead levels of different
-# leads would have equal energies, and rounding errors could make their eigenvectors almost linearly dependent
-BAND_DIFFERENCE = 1e-8
+# Relative difference between the energies of the lead levels for leads with the same density of states. For equal
+# energies, rounding errors could make the eigenvectors almost linearly dependent
+LEVEL_DIFFERENCE = 1e-8
 # A warning is shown if a larger part of the states of the quantum dot is outside the bandwidths of the leads.
 # The smooth edges of the bands also give a part of about 1e-3 for the tunneling rates close to the bandwidth
 MAX_OUTSIDE_WEIGHT = 1e-2
@@ -80,7 +81,7 @@ class ApproachTransmission(Approach):
     tleads_mtr : array
         nleads by nstates array with the values of leads.tleads, and of the lead levels.
     lead_dos : dict
-        lead_dos[lead] is SharpBand or Lorentzian for a lead, which does not have infinite bandwidth.
+        lead_dos[lead] is SharpBand, Lorentzian, or FittedDensity for a lead, which does not have infinite bandwidth.
     lead_bonds : LeadBonds or None
         The hoppings between the lead levels and the quantum dot. None if all leads have infinite bandwidth.
     heff : array
@@ -241,8 +242,7 @@ class ApproachTransmission(Approach):
             hsingle += gate * np.eye(si.nsingle)
         self.lead_dos, self.lead_bonds = self.make_lead_dos(), None
         if self.lead_dos:
-            lead_levels = {lead: dos.make_levels() for lead, dos in self.lead_dos.items()}
-            hsingle, tleads, self.lead_bonds = add_lead_levels(hsingle, tleads, lead_levels)
+            hsingle, tleads, self.lead_bonds = add_lead_levels(hsingle, tleads, self.make_lead_levels())
         return hsingle, tleads
 
     def make_lead_dos(self):
@@ -263,8 +263,18 @@ class ApproachTransmission(Approach):
         is_missing = dmin == dmax == 0
         if self.funcp.itype == 3 or is_infinite or is_missing:
             return None
-        scale = 1 + lead * BAND_DIFFERENCE
-        return SharpBand(scale * dmin, scale * dmax)
+        return SharpBand(dmin, dmax)
+
+    def make_lead_levels(self):
+        """Makes a dictionary with LeadLevels for the densities of states of the leads."""
+        lead_levels = {}
+        for lead, dos in self.lead_dos.items():
+            levels = dos.make_levels()
+            # A single level for each lead has no such problem, and stays exact
+            if len(levels.tleads) > 1:
+                levels = levels.scale(1 + lead * LEVEL_DIFFERENCE)
+            lead_levels[lead] = levels
+        return lead_levels
 
     def generate_outside_weight(self):
         """
@@ -273,7 +283,7 @@ class ApproachTransmission(Approach):
         It is the integral of the spectral function -Im(Tr(G(E)))/pi below the lowest and above the highest band edge.
         """
         self.outside_weight = 0.0
-        bands = [dos for dos in self.lead_dos.values() if isinstance(dos, SharpBand)]
+        bands = [dos for dos in self.lead_dos.values() if isinstance(dos, (SharpBand, FittedDensity))]
         if len(bands) < self.si.nleads or not np.isfinite(self.inv_vecs).all():
             return
         nsingle = self.si.nsingle
@@ -440,7 +450,7 @@ class ApproachTransmission(Approach):
     def print_outside_warning(self):
         self.funcp.print_warning(
             2,
-            'WARNING: Some states of the quantum dot are outside the bandwidths dband of the leads. '
+            'WARNING: Some states of the quantum dot are outside the bandwidths of the leads. '
             'Their occupations are not determined by the leads, so dm_single is not reliable. '
             'The currents are not affected. '
             'This warning will not be shown again.',

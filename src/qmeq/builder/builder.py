@@ -125,9 +125,9 @@ class Builder(BuilderBase):
         for all signs of the eigenvectors, and for each choice of the degenerate states.
     lead_dos : dict
         Densities of states of the leads for 'Transmission' approach. For example, lead_dos={0: Lorentzian(0.0, 5.0)}
-        with qmeq.Lorentzian(center, width). It multiplies the tunneling rates of the lead, and is one at the maximum.
-        The bandwidth dband is not used for these leads. For a sum of Lorentzians, use one lead with the same
-        chemical potential and temperature for each of them, and add their currents.
+        with qmeq.Lorentzian(center, width), which is one at the maximum. It multiplies the tunneling rates of the lead.
+        For any other smooth function of energy, use qmeq.FittedDensity(function, dmin, dmax), which is zero below dmin
+        and above dmax. The bandwidth dband is not used for these leads.
     qd : QuantumDot
         QuantumDot object.
     leads : LeadsTunneling
