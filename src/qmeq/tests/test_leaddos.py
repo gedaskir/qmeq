@@ -7,6 +7,7 @@ from qmeq import FittedDensity
 from qmeq import FittedDensityProperties
 from qmeq import Lorentzian
 from qmeq import leaddos
+from qmeq.leaddos import InfiniteBand
 from qmeq.leaddos import LeadLevels
 from qmeq.leaddos import SharpBand
 from qmeq.leaddos import add_lead_levels
@@ -131,6 +132,34 @@ def test_FittedDensity_wrong_parameters():
         FittedDensity(gauss, 1, -1)
     with pytest.raises(ValueError, match='number of levels'):
         FittedDensity(gauss, -1, 1, nlevels=0)
+
+
+def test_make_green():
+    egrid = np.array([[-7.0, -5.0, -2.3], [0.0, 4.999, 5.0]])
+    assert InfiniteBand().make_green(egrid).tolist() == [[-1j * np.pi] * 3] * 2
+    # The imaginary part gives the density of states of the Lorentzian
+    green = Lorentzian(1.0, 2.0).make_green(egrid)
+    assert_allclose(-green.imag / np.pi, 4 / ((egrid - 1) ** 2 + 4), rtol=1e-13)
+    # A constant function is the same as the sharp band, also outside the band and at its edges
+    band = SharpBand(-5.0, 5.0).make_green(egrid)
+    assert (-band.imag / np.pi).tolist() == [[0, 0, 1], [1, 1, 0]]
+    assert_allclose(band.real[1, 1], np.log(9.999 / 0.001), rtol=1e-12)
+    dos = FittedDensity(lambda energy: 1.0, -5.0, 5.0)
+    assert_allclose(dos.make_green(egrid), band, rtol=1e-13)
+
+
+def test_make_green_semicircle():
+    # The Green's function of a semicircle is linear inside the band
+    egrid = np.array([-7.0, -5.0, -2.3, 0.0, 4.999, 5.0])
+    arg = egrid / 5 + 0j
+    green = np.pi * (arg - 1j * np.sqrt(1 - arg) * np.sqrt(1 + arg))
+    errors = []
+    for properties in (None, FittedDensityProperties(nband_intervals=8, nband_nodes=4)):
+        dos = FittedDensity(lambda energy: np.sqrt(1 - (energy / 5) ** 2), -5.0, 5.0, properties=properties)
+        errors.append(abs(dos.make_green(egrid) - green).max())
+    assert errors[0] < 1e-7
+    # Fewer energies give a larger error
+    assert 1e-6 < errors[1] < 0.1
 
 
 def test_add_lead_levels():

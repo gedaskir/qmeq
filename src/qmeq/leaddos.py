@@ -4,6 +4,8 @@ Module for the leads with an energy dependent density of states.
 Such a lead gives the same results as a lead with infinite bandwidth, which is coupled to the
 quantum dot through a few additional levels. Without interaction, these lead levels are exact for
 a Lorentzian density of states, and a very good approximation for a sharp band or a smooth function.
+
+For the integration over the energy, the Green's functions of the leads are given without this approximation.
 """
 
 from functools import cache
@@ -11,6 +13,7 @@ from functools import cache
 import numpy as np
 
 from .wrappers.mytypes import complexnp
+from .wrappers.mytypes import doublenp
 from .wrappers.mytypes import longnp
 
 from .rationalfit import RationalFit
@@ -89,6 +92,17 @@ class LeadLevels:
         return LeadLevels(factor * self.hsingle, np.sqrt(factor) * self.hopping, np.sqrt(factor) * self.tleads)
 
 
+class InfiniteBand:
+    """Density of states of a lead, which is one for all energies."""
+
+    dmin, dmax = -np.inf, np.inf
+    break_points = ()
+
+    def make_green(self, energies):
+        """Makes the Green's function of the lead, see make_band_green()."""
+        return np.full(energies.shape, -1j * np.pi)
+
+
 class Lorentzian:
     """
     Lorentzian density of states of a lead, width**2/((E-center)**2 + width**2).
@@ -101,13 +115,18 @@ class Lorentzian:
         Energy of the maximum, where the density of states is one.
     width : float
         Half width at half maximum.
+    break_points : tuple
+        Energies, close to which the Green's function changes fast.
     """
+
+    dmin, dmax = -np.inf, np.inf
 
     def __init__(self, center, width):
         if not (np.isfinite(center) and np.isfinite(width) and width > 0):
             raise ValueError(f'Lorentzian needs a finite center and a positive width, not {center} and {width}')
         self.center = center
         self.width = width
+        self.break_points = (center,)
 
     def __repr__(self):
         return f'Lorentzian(center={self.center}, width={self.width})'
@@ -116,11 +135,28 @@ class Lorentzian:
         """Makes the level, which gives this density of states."""
         return LeadLevels([[self.center]], [np.sqrt(np.pi * self.width)], [np.sqrt(self.width / np.pi)])
 
+    def make_green(self, energies):
+        """Makes the Green's function of the lead, see make_band_green()."""
+        return np.pi * self.width / (energies - self.center + 1j * self.width)
+
 
 def check_band_edges(dmin, dmax):
     """Raises an error if there is no band between dmin and dmax."""
     if not (np.isfinite(dmin) and np.isfinite(dmax) and dmin < dmax):
         raise ValueError(f'The band edges have to be finite, and the first one has to be lower: {dmin} and {dmax}')
+
+
+def make_band_green(dmin, dmax, energies):
+    """
+    Makes the Green's function of a lead, which has the density of states one between dmin and dmax.
+
+    The self-energy of the quantum dot is this function multiplied by the tunneling amplitudes. It is the integral of
+    the density of states divided by energies-x+i0 over x, so the imaginary part is -pi times the density of states.
+    """
+    # The function diverges at the edges. There the smallest positive number gives a finite value
+    tiny = np.finfo(float).tiny
+    green = np.log(np.maximum(abs(energies - dmin), tiny)) - np.log(np.maximum(abs(energies - dmax), tiny))
+    return green - 1j * np.pi * ((energies > dmin) & (energies < dmax))
 
 
 class SharpBand:
@@ -135,12 +171,15 @@ class SharpBand:
     ----------
     dmin, dmax : float
         Energies of the band edges.
+    break_points : tuple
+        Energies, close to which the Green's function changes fast.
     """
 
     def __init__(self, dmin, dmax):
         check_band_edges(dmin, dmax)
         self.dmin = dmin
         self.dmax = dmax
+        self.break_points = (dmin, dmax)
 
     def __repr__(self):
         return f'SharpBand(dmin={self.dmin}, dmax={self.dmax})'
@@ -151,6 +190,35 @@ class SharpBand:
         levels = make_unit_band_levels().scale(scale)
         levels.hsingle += center * np.eye(len(levels.tleads))
         return levels
+
+    def make_green(self, energies):
+        """Makes the Green's function of the lead for the exact density of states, see make_band_green()."""
+        return make_band_green(self.dmin, self.dmax, energies)
+
+
+@cache
+def make_band_nodes(nintervals, nnodes):
+    """
+    Makes the nodes and weights for the integral over a band from 0 to 1.
+
+    The nodes are dense close to the edges, where the function can be proportional to the square root of the energy.
+
+    Parameters
+    ----------
+    nintervals, nnodes : int
+        Numbers of the intervals and of the nodes in each interval.
+
+    Returns
+    -------
+    nodes, weights : ndarray
+        Arrays with nintervals*nnodes entries.
+    """
+    nodes, weights = np.polynomial.legendre.leggauss(nnodes)
+    nodes, weights = (nodes + 1) / 2, weights / 2
+    starts = np.arange(nintervals)[:, None]
+    angles = np.pi * ((starts + nodes) / nintervals).ravel()
+    weights = np.tile(weights / nintervals, nintervals)
+    return (1 - np.cos(angles)) / 2, np.pi / 2 * np.sin(angles) * weights
 
 
 @cache
@@ -166,9 +234,9 @@ def make_unit_band_levels():
 
 class FittedDensityProperties:
     """
-    Class containing the parameters for the fit of FittedDensity.
+    Class containing the parameters for the fit and for the Green's function of FittedDensity.
 
-    The fit is performed when FittedDensity is made, so they are not a part of FunctionProperties. For example, use
+    They are used when FittedDensity is made, so they are not a part of FunctionProperties. For example, use
     FittedDensity(function, dmin, dmax, properties=FittedDensityProperties(max_fit_error=0.01)).
 
     Attributes
@@ -189,6 +257,9 @@ class FittedDensityProperties:
         With more poles some of them become almost equal.
     max_fit_evaluations : int
         Number of the evaluations in the last fit. More of them give only a slightly smaller error.
+    nband_intervals, nband_nodes : int
+        Numbers of the intervals and of the energies in each interval for the integral over the energies
+        between dmin and dmax, which gives the Green's function of the lead.
     """
 
     def __init__(
@@ -200,6 +271,8 @@ class FittedDensityProperties:
         ncoefficients=200,
         min_relative_singular_value=5e-5,
         max_fit_evaluations=50,
+        nband_intervals=128,
+        nband_nodes=8,
     ):
         if 4 * ncoefficients > nfit_energies:
             raise ValueError(f'ncoefficients={ncoefficients} is more than a quarter of nfit_energies={nfit_energies}')
@@ -210,6 +283,8 @@ class FittedDensityProperties:
         self.ncoefficients = ncoefficients
         self.min_relative_singular_value = min_relative_singular_value
         self.max_fit_evaluations = max_fit_evaluations
+        self.nband_intervals = nband_intervals
+        self.nband_nodes = nband_nodes
 
 
 class FittedDensity:
@@ -221,10 +296,14 @@ class FittedDensity:
 
     Attributes
     ----------
+    function : callable
+        Gives the density of states for one energy.
     dmin, dmax : float
         The density of states is zero below dmin and above dmax.
+    break_points : tuple
+        Energies, close to which the Green's function changes fast.
     properties : FittedDensityProperties
-        Parameters for the fit.
+        Parameters for the fit and for the Green's function.
     levels : LeadLevels
         The levels, which give approximately this density of states. For example, levels.make_density(energies)
         can be plotted together with the function.
@@ -232,6 +311,9 @@ class FittedDensity:
         Number of the levels.
     max_error : float
         The largest difference between the function and the density of states of the levels.
+    band_energies, band_weights, band_values : ndarray
+        Energies between dmin and dmax, their weights in an integral, and the values of the function there.
+        They are used by make_green().
     """
 
     def __init__(self, function, dmin, dmax, nlevels=15, properties=None):
@@ -248,28 +330,35 @@ class FittedDensity:
         nlevels : int
             Largest number of the levels. Fewer of them are used if they give an error of about 3e-5.
         properties : FittedDensityProperties
-            Parameters for the fit. They are needed only for a function, which is not fitted well.
+            Parameters for the fit and for the Green's function. They are needed only for a function, which is
+            not fitted well.
         """
         check_band_edges(dmin, dmax)
         if nlevels < 1:
             raise ValueError(f'The number of levels has to be positive, not {nlevels}')
+        self.function = function
         self.dmin = dmin
         self.dmax = dmax
+        self.break_points = (dmin, dmax)
         self.properties = properties or FittedDensityProperties()
         fit = RationalFit(function, dmin, dmax, nlevels, self.properties)
         self.levels = LeadLevels.from_poles(fit.poles, fit.energies, fit.amplitudes)
         self.nlevels = len(fit.poles)
-        self.max_error = self.check_error(function)
+        self.max_error = self.check_error()
+        nodes, weights = make_band_nodes(self.properties.nband_intervals, self.properties.nband_nodes)
+        self.band_energies = dmin + (dmax - dmin) * nodes
+        self.band_weights = (dmax - dmin) * weights
+        self.band_values = self.make_values(self.band_energies)
 
     def __repr__(self):
         return f'FittedDensity(dmin={self.dmin}, dmax={self.dmax}, nlevels={self.nlevels})'
 
-    def check_error(self, function):
+    def check_error(self):
         """Gives the largest error of the fit, and prints a warning if it is large."""
         # There are more energies than in the fit, so that the errors between them are also found
         margin = (self.dmax - self.dmin) / 4
         energies = np.linspace(self.dmin - margin, self.dmax + margin, self.properties.ncheck_energies)
-        values = RationalFit.make_values(function, self.dmin, self.dmax, energies)
+        values = RationalFit.make_values(self.function, self.dmin, self.dmax, energies)
         errors = abs(self.levels.make_density(energies) - values)
         ind = errors.argmax()
         if errors[ind] > self.properties.max_fit_error * values.max():
@@ -283,6 +372,21 @@ class FittedDensity:
     def make_levels(self):
         """Gives the levels, which are the same for each call."""
         return self.levels
+
+    def make_green(self, energies):
+        """Makes the Green's function of the lead for the function, and not for the fit, see make_band_green()."""
+        egrid = energies.ravel()
+        # Subtracting the value at the same energy removes the singularity of the integral
+        nearest = np.clip(egrid, self.dmin, self.dmax)
+        densities = self.make_values(nearest)
+        differences = self.band_values - densities[:, None]
+        integrals = differences / (egrid[:, None] - self.band_energies) @ self.band_weights
+        band = make_band_green(self.dmin, self.dmax, egrid)
+        return (integrals + densities * band).reshape(energies.shape)
+
+    def make_values(self, energies):
+        """Makes the values of the function for the energies between dmin and dmax."""
+        return np.array([self.function(energy) for energy in energies], dtype=doublenp)
 
 
 class LeadBonds:
