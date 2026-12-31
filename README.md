@@ -25,6 +25,15 @@ Additionally, the 2vN approach can describe broadening of quantum dot states.
 The advantage of RTD approach is that it requires a lot less memory and
 computation time resources.
 
+For all approaches, the method `system.sweep()` gives the currents for many
+chemical potentials, temperatures, and gate voltages in one call, for example
+a stability diagram:
+
+```python
+results = system.sweep(mulst=[vbias / 2, -vbias / 2], gate=vgate[:, np.newaxis])
+results.current[0]  # current from lead 0, len(vgate) by len(vbias) array
+```
+
 Physics disclaimer
 ------------------
 

@@ -287,6 +287,9 @@ cdef class Approach:
             if currentq:
                 self.generate_current()
 
+    def sweep(self, mulst=None, tlst=None, gate=None, qdq=True, rotateq=True, **options):
+        return ApproachPy.sweep(self, mulst, tlst, gate, qdq, rotateq, **options)
+
     # endregion Solution
 
 

@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Added
+
+- `system.sweep(mulst, tlst, gate)` calculates the currents for many chemical
+  potentials, temperatures, and gate voltages in one call. It works for all
+  approaches, and the parameters of the system are not changed
+
 ### Changed
 
 - The source code moved to the `src` folder (src layout)

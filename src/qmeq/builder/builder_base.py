@@ -316,6 +316,47 @@ class BuilderBase:
         if not (tleads is None and mulst is None and tlst is None and dlst is None):
             self.leads.change(tleads, mulst, tlst, dlst)
 
+    def sweep(self, mulst=None, tlst=None, gate=None, qdq=True, rotateq=True, niter=None, func_iter=None):
+        """
+        Solves the system for many points in one call.
+
+        At each point the leads can have other chemical potentials and temperatures, and a gate voltage can shift all
+        levels. The currents are the same as with change() and solve() for each point, but the quantum dot is solved
+        only once for each gate voltage. The parameters of the system and the results of the last solve() stay as they
+        are. For example, a stability diagram for a dot between two leads with the chemical potentials vbias/2 and
+        -vbias/2:
+
+        >>> results = system.sweep(mulst=[vbias / 2, -vbias / 2], gate=vgate[:, np.newaxis])
+        >>> results.current[0]  # len(vgate) by len(vbias) array
+
+        Parameters
+        ----------
+        mulst, tlst : dict, list, array, or number
+            Chemical potentials and temperatures of the leads in the same form as for change(), but the value for a
+            lead can be a number or an array with the values for all points. Leads which are not in the dictionary
+            keep their values. One number is used for all leads.
+        gate : number or array
+            Energy which is added to all single-particle levels, like hsingle[(i, i)] + gate.
+        qdq, rotateq : bool
+            The same as for solve(). Use qdq=False for a system from many-body states (BuilderManyBody).
+        niter : int
+            Number of iterations for each point. It is needed only for the 2vN approach.
+        func_iter : function
+            Function which is performed after every iteration of the 2vN approach.
+
+        All arrays are broadcast to the same shape, which is the shape of the points.
+
+        Returns
+        -------
+        results : SweepResults
+            Contains current, energy_current, heat_current, and success. The first index of the currents is the lead,
+            and the others are the indices of the point.
+        """
+        options = dict(niter=niter, func_iter=func_iter)
+        # An approach of the user may not have the options of 2vN
+        options = {name: value for name, value in options.items() if value is not None}
+        return self.appr.sweep(mulst, tlst, gate, qdq, rotateq, **options)
+
     def get_phi0(self, b, bp):
         """
         Get the reduced density matrix element corresponding to

@@ -10,6 +10,8 @@ from ..wrappers.mytypes import complexnp
 
 from .kernel_handler import KernelHandler
 from .kernel_handler import KernelHandlerMatrixFree
+from .sweep import Sweep
+from .sweep import SweepPoints
 
 
 class Approach:
@@ -401,6 +403,12 @@ class Approach:
                 self.solve_matrix_free()
             if currentq:
                 self.generate_current()
+
+    def sweep(self, mulst=None, tlst=None, gate=None, qdq=True, rotateq=True, **options):
+        """Solves the system for many points, see BuilderBase.sweep(). The options are other arguments of solve()."""
+        points = SweepPoints(self.leads, mulst, tlst, gate)
+        sweep = Sweep(self, points, qdq, rotateq, **options)
+        return sweep.solve()
 
     # endregion Solution
 
