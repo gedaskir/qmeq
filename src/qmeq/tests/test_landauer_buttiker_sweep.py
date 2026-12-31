@@ -1,0 +1,117 @@
+import numpy as np
+from numpy.testing import assert_allclose
+import pytest
+
+import qmeq
+
+CURRENTS = ['current', 'energy_current', 'heat_current']
+
+
+@pytest.fixture(params=['pyLandauerButtiker', 'LandauerButtiker'])
+def kerntype(request):
+    """Every test is performed for the Python and for the Cython version."""
+    return request.param
+
+
+def make_system(kerntype, **kwargs):
+    par = dict(
+        nsingle=3,
+        hsingle={(0, 0): 0.1, (1, 1): 0.2, (0, 1): 0.3j, (1, 2): 0.5},
+        nleads=3,
+        tleads={(0, 0): 0.2, (1, 1): 0.1, (2, 2): 0.3, (2, 0): 0.1j},
+        mulst=[0.5, -0.5, 0.2],
+        tlst=[0.1, 0.2, 0.3],
+        dband=50.0,
+    )
+    par.update(kwargs)
+    return qmeq.Builder(kerntype=kerntype, **par)
+
+
+def assert_same_as_solve(results, system, mulst, tlst, gate):
+    """Compares with change() and solve() for each point."""
+    shape = results.current.shape[1:]
+    nsingle = system.nsingle
+    last_gate = 0
+    for ind in np.ndindex(shape):
+        point_gate = np.broadcast_to(gate, shape)[ind]
+        system.add(hsingle={(i, i): point_gate - last_gate for i in range(nsingle)})
+        last_gate = point_gate
+        system.change(
+            mulst={lead: np.broadcast_to(value, shape)[ind] for lead, value in mulst.items()},
+            tlst={lead: np.broadcast_to(value, shape)[ind] for lead, value in tlst.items()},
+        )
+        system.solve()
+        for attr in CURRENTS:
+            assert_allclose(getattr(results, attr)[:, *ind], getattr(system, attr), rtol=0, atol=1e-12)
+
+
+@pytest.mark.parametrize('max_cond', [0, 1e3])
+def test_sweep(kerntype, max_cond):
+    # For max_cond=0 the methods for exceptional points are used
+    system = make_system(kerntype)
+    system.funcp.landauer_buttiker.max_condition_number = max_cond
+    system.solve()
+    current, mulst_ref = system.current.copy(), system.mulst.copy()
+
+    # The lead 2 has the values of the system, and the arrays have different shapes
+    mulst = {0: np.array([1.0, 0.0, -0.3]), 1: 0.4}
+    tlst = {0: np.array([[0.0], [0.7]])}
+    gate = np.array([[0.2], [-0.5]])
+    results = system.sweep(mulst, tlst, gate)
+    assert results.current.shape == (3, 2, 3)
+    assert results.success.shape == (2, 3)
+    assert results.success.all()
+
+    # The system is not changed
+    assert_allclose(system.current, current, rtol=0, atol=0)
+    assert_allclose(system.mulst, mulst_ref, rtol=0, atol=0)
+    assert_same_as_solve(results, system, mulst, tlst, gate)
+
+
+def test_sweep_one_point(kerntype):
+    system = make_system(kerntype)
+    system.solve()
+    results = system.sweep()
+    for attr in CURRENTS:
+        assert getattr(results, attr).shape == (3,)
+        assert_allclose(getattr(results, attr), getattr(system, attr), rtol=0, atol=1e-14)
+    # The same chemical potential and temperature for all leads
+    results = system.sweep(mulst=0.3, tlst=0.2)
+    for attr in CURRENTS:
+        assert_allclose(getattr(results, attr), 0, atol=1e-14)
+
+
+def test_sweep_many_points(kerntype):
+    system = make_system(kerntype)
+    bias = np.linspace(-1, 1, 23)
+    results_ref = system.sweep(mulst={0: bias})
+    # The points are calculated in blocks. The last value is too small for one point
+    for nelements in [10 * system.nsingle**2, 1]:
+        system.funcp.landauer_buttiker.max_sweep_elements = nelements
+        results = system.sweep(mulst={0: bias})
+        for attr in CURRENTS:
+            assert_allclose(getattr(results, attr), getattr(results_ref, attr), rtol=0, atol=1e-14)
+
+
+def test_sweep_symmetry_spin(kerntype):
+    par = dict(hsingle={(0, 0): 0.1, (0, 1): 0.3, (1, 1): 0.2}, tleads={(0, 0): 0.2, (1, 1): 0.1})
+    system = make_system(kerntype, nsingle=2, nleads=2, mulst=[0, 0], tlst=[0.1, 0.1], **par)
+    system_spin = make_system(
+        kerntype, nsingle=4, nleads=4, mulst={0: 0, 1: 0}, tlst={0: 0.1, 1: 0.1}, dband={0: 50, 1: 50},
+        symmetry='spin', **par,
+    )  # fmt: skip
+    bias = np.linspace(-1, 1, 5)
+    results, results_spin = (s.sweep(mulst=[bias, -bias], gate=0.1) for s in (system, system_spin))
+    assert_allclose(results_spin.current, np.tile(results.current, (2, 1)), rtol=0, atol=1e-13)
+
+
+def test_sweep_wrong_parameters(kerntype):
+    system = make_system(kerntype)
+    with pytest.raises(ValueError, match='mulst has to contain .* 3 leads'):
+        system.sweep(mulst=[0, 1])
+    with pytest.raises(IndexError, match='no lead 3 for tlst'):
+        system.sweep(tlst={3: 0.1})
+    with pytest.raises(ValueError, match='negative'):
+        system.sweep(tlst={0: np.array([0.1, -0.1])})
+    with pytest.raises(ValueError, match='shape'):
+        system.sweep(mulst={0: np.zeros(2)}, gate=np.zeros(3))

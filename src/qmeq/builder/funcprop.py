@@ -164,6 +164,8 @@ class LandauerButtikerProperties:
         For max_linear_solve_energies=0 the levels are always used.
     max_unitary_error : float
         The levels are also used if the scattering matrix from the linear equations is not unitary within this error.
+    max_sweep_elements : int
+        Number of the elements in the arrays for the points of sweep(), which are calculated together.
     """
 
     def __init__(self):
@@ -175,3 +177,4 @@ class LandauerButtikerProperties:
         self.max_linear_solve_energies = 20
         self.min_linear_solve_levels = 50
         self.max_unitary_error = 1e-10
+        self.max_sweep_elements = 2**18

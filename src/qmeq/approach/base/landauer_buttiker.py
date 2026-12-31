@@ -27,6 +27,8 @@ from ...specfunc.specfunc import digamma_mtr
 from ...specfunc.specfunc import func_landauer_buttiker
 
 from ..aprclass import Approach
+from ..sweep import SweepPoints
+from ..sweep import SweepResults
 
 
 # ---------------------------------------------------------------------------------------------------
@@ -304,6 +306,38 @@ class ApproachLandauerButtiker(Approach):
         )
 
     # endregion Solution
+
+    # region Sweep
+
+    def sweep(self, mulst=None, tlst=None, gate=None, qdq=True, rotateq=True, **options):
+        """
+        Calculates the currents for all points together, see BuilderBase.sweep().
+
+        The arguments after gate are not used. The levels are found again only if the Hamiltonian is changed.
+        """
+        self.generate_levels()
+        points = SweepPoints(self.leads, mulst, tlst, gate)
+        self.check_temperatures(points.tlst)
+        # A shift of all levels is the same as the opposite shift of the chemical potentials and of the energies
+        shifted_mulst = points.mulst - points.gate
+        current, energy_current = np.zeros((2, self.si.nleads, points.size), dtype=doublenp)
+        if self.is_exceptional:
+            for i in range(points.size):
+                results = self.make_solution_exceptional(shifted_mulst[:, i], points.tlst[:, i])
+                current[:, i], energy_current[:, i], _ = results
+        else:
+            max_elements = self.funcp.landauer_buttiker.max_sweep_elements
+            nblock = max(1, max_elements // self.si.nsingle**2)
+            for start in range(0, points.size, nblock):
+                block = slice(start, start + nblock)
+                leadfct = self.make_leadfct(shifted_mulst[:, block], points.tlst[:, block])
+                current[:, block], energy_current[:, block] = self.make_currents(leadfct)
+        energy_current += points.gate * current
+        heat_current = energy_current - points.mulst * current
+        success = np.ones(points.size, dtype=bool)
+        return SweepResults(points.shape, current, energy_current, heat_current, success)
+
+    # endregion Sweep
 
     # region Energy-resolved functions
 
