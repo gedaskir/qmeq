@@ -1,3 +1,7 @@
+import _thread
+import threading
+import time
+
 import numpy as np
 from numpy.testing import assert_allclose
 from numpy.testing import assert_array_equal
@@ -350,6 +354,30 @@ def test_error_in_a_point():
     with pytest.raises(TypeError):
         system.sweep(gate=BIAS)
     del system.appr.generate_current
+    for old, new in zip(before, get_state(system)):
+        assert_array_equal(old, new)
+
+
+def test_keyboard_interrupt():
+    """Ctrl-C stops a sweep, in which all steps are compiled."""
+    system = make_system('Pauli')
+    system.solve()
+    before = get_state(system)
+    timer = threading.Timer(0.1, _thread.interrupt_main)
+    prepare_solver = system.appr.prepare_solver
+
+    def prepare_solver_and_start_timer():
+        prepare_solver()
+        timer.start()
+
+    # This step is done only for the first point, so the interrupt comes when the loop is running
+    system.appr.prepare_solver = prepare_solver_and_start_timer
+    # All points take several seconds
+    bias = np.linspace(-1, 1, 1000000)
+    start = time.perf_counter()
+    with pytest.raises(KeyboardInterrupt):
+        system.sweep(mulst={0: bias})
+    assert time.perf_counter() - start < 2.0
     for old, new in zip(before, get_state(system)):
         assert_array_equal(old, new)
 

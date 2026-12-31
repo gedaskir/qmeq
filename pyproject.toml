@@ -91,6 +91,7 @@ cache-keys = [
     { file = "src/qmeq/rotation.py" },
     { file = "src/qmeq/leadstun.py" },
     { file = "src/qmeq/baths.py" },
+    { file = "src/qmeq/approach/sweep.py" },
 ]
 
 [tool.ruff]

@@ -28,6 +28,7 @@ src/qmeq/specfunc/c_specfunc.c
 src/qmeq/specfunc/c_specfunc_elph.c
 src/qmeq/approach/c_aprclass.c
 src/qmeq/approach/c_kernel_handler.c
+src/qmeq/approach/sweep.c
 src/qmeq/approach/base/c_pauli.c
 src/qmeq/approach/base/c_lindblad.c
 src/qmeq/approach/base/c_redfield.c

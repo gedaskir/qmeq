@@ -1,8 +1,15 @@
+# cython: boundscheck=False
+# cython: cdivision=True
+# cython: initializedcheck=False
+# cython: wraparound=False
+
 """
 Module for the solution of a system for many points in one call, see BuilderBase.sweep().
 
 At each point the leads can have other chemical potentials and temperatures, and all single-particle levels can be
 shifted by the same energy (gate voltage).
+
+Sweep is a Cython class, and its attributes are declared in sweep.pxd.
 """
 
 import copy
@@ -10,9 +17,15 @@ import math
 import numbers
 from contextlib import contextmanager
 
+import cython
 import numpy as np
 
 from ..wrappers.mytypes import doublenp
+
+from cython.cimports.cpython.exc import PyErr_CheckSignals
+from cython.cimports.qmeq.wrappers.c_mytypes import double_t
+from cython.cimports.qmeq.wrappers.c_mytypes import int_t
+from cython.cimports.qmeq.wrappers.c_mytypes import long_t
 
 
 class SweepPoints:
@@ -136,6 +149,7 @@ class SweepResults:
         self.success = success.reshape(shape)
 
 
+@cython.cclass
 class Sweep:
     """
     Solves a system for all points, one after another.
@@ -211,25 +225,34 @@ class Sweep:
 
     def solve_points(self):
         """Solves the dot for each gate voltage, and the master equation for each point. Returns the results."""
-        appr, gate = self.appr, self.points.gate
-        currents = np.zeros((3, self.points.size, appr.si.nleads), dtype=doublenp)
-        current, energy_current, heat_current = currents
-        success = np.zeros(self.points.size, dtype=bool)
-        last_gate = 0.0
-        self.solve_dot()
+        appr, points, options = self.appr, self.points, self.options
+        size: long_t = points.size
+        gate: double_t[::1] = points.gate
         # Points with the same gate voltage are next to each other in this order
-        for point in np.argsort(gate, kind='stable'):
+        order: int_t[::1] = np.argsort(points.gate, kind='stable')
+        last_gate: double_t = 0.0
+        point: long_t
+        i: long_t
+        current, energy_current, heat_current = np.zeros((3, size, appr.si.nleads), dtype=doublenp)
+        success = np.zeros(size, dtype=bool)
+        self.mulst, self.tlst = appr.leads.mulst, appr.leads.tlst
+        self.all_mulst, self.all_tlst = points.mulst, points.tlst
+        self.solve_dot()
+        for i in range(size):
+            # Allows to stop a long sweep with Ctrl-C
+            PyErr_CheckSignals()
+            point = order[i]
             if gate[point] != last_gate:
                 self.shift_levels(gate[point] - last_gate)
                 self.solve_dot()
                 last_gate = gate[point]
             self.set_leads(point)
-            appr.solve(qdq=False, **self.options)
+            appr.solve(qdq=False, **options)
             current[point] = appr.current
             energy_current[point] = appr.energy_current
             heat_current[point] = appr.heat_current
             success[point] = getattr(appr, 'success', False)
-        return SweepResults(self.points.shape, current.T, energy_current.T, heat_current.T, success)
+        return SweepResults(points.shape, current.T, energy_current.T, heat_current.T, success)
 
     def solve_dot(self):
         """Finds the eigenstates of the dot and rotates the tunneling amplitudes, the same as solve()."""
@@ -251,6 +274,8 @@ class Sweep:
 
     def set_leads(self, point):
         """Sets the chemical potentials and temperatures of the leads."""
-        leads = self.appr.leads
-        leads.mulst[:] = self.points.mulst[:, point]
-        leads.tlst[:] = self.points.tlst[:, point]
+        lead: long_t
+        for lead in range(self.mulst.shape[0]):
+            self.mulst[lead] = self.all_mulst[lead, point]
+        for lead in range(self.tlst.shape[0]):
+            self.tlst[lead] = self.all_tlst[lead, point]

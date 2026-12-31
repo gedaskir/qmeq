@@ -40,6 +40,7 @@ class CythonExtensionCreator:
         'src/qmeq/baths.c',
         'src/qmeq/approach/c_aprclass.c',
         'src/qmeq/approach/c_kernel_handler.c',
+        'src/qmeq/approach/sweep.c',
         # base
         'src/qmeq/approach/base/c_pauli.c',
         'src/qmeq/approach/base/c_lindblad.c',
